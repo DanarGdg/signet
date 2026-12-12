@@ -114,6 +114,24 @@ class DocumentType extends Model {
     }
 
     /**
+     * Predikat tunggal untuk menentukan apakah Jenis Dokumen menggunakan jalur Pengajuan Langsung ke Dosen.
+     *
+     * @param array<string, mixed>|null $docType
+     */
+    public static function isDirectToDosen(?array $docType): bool {
+        if ($docType === null) {
+            return false;
+        }
+        $category = self::resolveCategory($docType);
+        $reviewScope = strtolower(trim((string) ($docType['review_scope'] ?? '')));
+        $code = strtoupper(trim((string) ($docType['code'] ?? '')));
+
+        return $category === self::CATEGORY_LANGSUNG_DOSEN
+            || $reviewScope === self::REVIEW_SCOPE_DOSEN
+            || $code === self::CODE_LAINNYA_DOSEN;
+    }
+
+    /**
      * Mengembalikan Lingkup Pemeriksaan Staff TU ('prodi' | 'jurusan') bila Jenis Dokumen
      * melalui pemeriksaan TU, atau null untuk jalur non-pejabat / lingkup selain prodi/jurusan.
      *
@@ -825,8 +843,8 @@ class DocumentType extends Model {
      * - tipe milik Jurusan: terlihat oleh seluruh Prodi anak, termasuk jika pemeriksaan awalnya di Prodi
      * - tipe global (NULL): terlihat oleh semua
      */
-    public function getActiveTypesForStudent(int $prodiId): array {
-        $visibility = $this->studentVisibilitySql($prodiId);
+    public function getActiveTypesForStudent(int $prodiId, bool $includeSelfSign = false): array {
+        $visibility = $this->studentVisibilitySql($prodiId, $includeSelfSign);
 
         $stmt = $this->db->prepare($visibility['sql'] . " ORDER BY dt.name ASC");
         $stmt->execute($visibility['params']);
@@ -928,8 +946,9 @@ class DocumentType extends Model {
      *
      * @return array{sql: string, params: array<string, int>}
      */
-    private function studentVisibilitySql(int $prodiId): array {
+    private function studentVisibilitySql(int $prodiId, bool $includeSelfSign = false): array {
         $parentId = $this->resolveParentJurusanId($prodiId);
+        $selfSignClause = $includeSelfSign ? '' : "AND dt.category <> 'tanda_tangan_mandiri'";
 
         $sql = "
             SELECT dt.*,
@@ -939,7 +958,7 @@ class DocumentType extends Model {
             LEFT JOIN academic_units au ON au.id = dt.academic_unit_id
             WHERE dt.is_active = 1
               AND dt.code <> 'SYS-LAINNYA-DOSEN'
-              AND dt.category <> 'tanda_tangan_mandiri'
+              {$selfSignClause}
               AND (
                   dt.academic_unit_id IS NULL
                   OR dt.academic_unit_id = :prodi_id

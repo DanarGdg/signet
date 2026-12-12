@@ -348,8 +348,53 @@ $totalTemplatesCount = count($templates);
         });
     }
 
+    const categoryPills = document.querySelectorAll('.category-pills a.pill-item');
+
+    function syncCategoryPillLinks() {
+        const rawSearch = searchInput ? searchInput.value.trim() : '';
+        categoryPills.forEach(pill => {
+            const cat = pill.getAttribute('data-category') || 'semua';
+            const url = new URL(pill.getAttribute('href'), window.location.origin);
+            url.searchParams.set('category', cat);
+            if (rawSearch !== '') {
+                url.searchParams.set('search', rawSearch);
+            } else {
+                url.searchParams.delete('search');
+            }
+            pill.setAttribute('href', url.pathname + '?' + url.searchParams.toString());
+        });
+    }
+
+    const serverSearch = <?= json_encode($currentSearch) ?>;
+    const serverCategory = <?= json_encode($currentCategory) ?>;
+
+    function navigateWithCurrentSearch() {
+        const rawSearch = searchInput ? searchInput.value.trim() : '';
+        const url = new URL(window.location.href);
+        if (serverCategory && serverCategory !== 'semua') {
+            url.searchParams.set('category', serverCategory);
+        }
+        if (rawSearch !== '') {
+            url.searchParams.set('search', rawSearch);
+        } else {
+            url.searchParams.delete('search');
+        }
+        window.location.href = url.pathname + (url.searchParams.toString() ? '?' + url.searchParams.toString() : '');
+    }
+
     if (searchInput) {
+        searchInput.addEventListener('keydown', function(e) {
+            if (e.key === 'Enter') {
+                e.preventDefault();
+                navigateWithCurrentSearch();
+            }
+        });
         searchInput.addEventListener('input', function() {
+            syncCategoryPillLinks();
+            if (serverSearch !== '' && searchInput.value.trim() === '') {
+                navigateWithCurrentSearch();
+                return;
+            }
             clearTimeout(debounceTimer);
             debounceTimer = setTimeout(function() {
                 currentLimit = PAGE_SIZE;
@@ -359,6 +404,7 @@ $totalTemplatesCount = count($templates);
     }
 
     // Inisialisasi awal saat halaman dimuat
+    syncCategoryPillLinks();
     updateCardVisibility();
 })();
 </script>

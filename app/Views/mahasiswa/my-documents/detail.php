@@ -63,10 +63,14 @@ if (!function_exists('signetStatusBadge')) {
 if (!function_exists('signetStepInfo')) {
     function signetStepInfo(array $s, array $doc): array {
         $unit = $doc['prodi_name'] ?? $doc['unit_name'] ?? '';
+        $jurusanLabel = trim((string) ($doc['jurusan_name'] ?? $doc['unit_name'] ?? ''));
+        $jurusanShort = str_starts_with(strtolower($jurusanLabel), 'jurusan ')
+            ? trim(substr($jurusanLabel, 8))
+            : $jurusanLabel;
         if ($s['action'] === 'review') {
             $sub = match ($s['reviewer_type'] ?? '') {
-                'admin_jurusan'  => 'Admin Jurusan ' . ($doc['unit_name'] ?? ''),
-                default          => 'Admin Prodi ' . $unit,
+                'admin_jurusan'  => trim('Admin Jurusan ' . $jurusanShort),
+                default          => trim('Admin Prodi ' . $unit),
             };
             return ['name' => 'Diperiksa TU', 'sub' => $s['actor_name'] ?? $sub,
                     'chip' => 'Periksa', 'active' => 'Sedang diperiksa'];
@@ -88,19 +92,16 @@ $badge       = signetStatusBadge($status);
 $steps       = $steps ?? [];
 
 // Langkah aktif / ditolak (untuk "Posisi saat ini" dan notifikasi)
-$activeStep = null; $rejectedStep = null; $anySignDone = false;
+$activeStep = null; $rejectedStep = null;
 foreach ($steps as $st) {
     if ($st['status'] === 'active'   && $activeStep   === null) $activeStep   = $st;
     if ($st['status'] === 'rejected' && $rejectedStep === null) $rejectedStep = $st;
-    if ($st['action'] === 'sign' && $st['status'] === 'done')   $anySignDone  = true;
 }
 $rejectedByName = $rejectedStep['actor_name'] ?? ($rejectedStep['holder_name'] ?? ($rejectedStep['position_name'] ?? 'Pemeriksa'));
 $rejectedAt     = $rejectedStep['acted_at'] ?? $doc['updated_at'] ?? null;
 
-// Tarik Pengajuan: hanya selama belum ada yang tanda tangan dan dokumen masih berjalan
-$canWithdraw = !$isClosed && !$anySignDone;
-
 $docNumber = $doc['document_number'] ?? null;
+$downloadUrl = $downloadUrl ?? base_url('/my-documents/' . $doc['id'] . '/download');
 ?>
 
 <style>
@@ -161,15 +162,14 @@ $docNumber = $doc['document_number'] ?? null;
         <div style="display: flex; align-items: center; gap: 12px; flex-wrap: wrap;">
             <?php
                 // Ditarik ikut daftar "Ditolak" agar dapat diajukan baru
-                $backUrl = match ($status) {
-                    'completed'            => base_url('/my-documents/completed'),
-                    'rejected', 'withdrawn' => base_url('/my-documents/rejected'),
-                    default                => base_url('/my-documents/in-progress'),
-                };
+                $backUrl = (($doc['route_type'] ?? '') === 'tanda_tangan_mandiri')
+                    ? base_url('/my-documents/self-signed')
+                    : match ($status) {
+                        'completed'             => base_url('/my-documents/completed'),
+                        'rejected', 'withdrawn' => base_url('/my-documents/rejected'),
+                        default                 => base_url('/my-documents/in-progress'),
+                    };
             ?>
-
-            <?php if ($canWithdraw): ?>
-            <?php endif; ?>
         </div>
     </div>
 
@@ -186,12 +186,13 @@ $docNumber = $doc['document_number'] ?? null;
             $activeFileName = $activeRawPath !== '' ? basename($activeRawPath) : (($doc['title'] ?? 'dokumen') . '.pdf');
             $activeFileSize = resolve_document_file_size($doc, $activeVersion ?? null);
             $displayStudentFileInfo = $activeFileName . ' · ' . format_file_size($activeFileSize);
-            $studentBaseDownloadUrl = base_url('/my-documents/' . $doc['id'] . '/download?inline=1');
+            $studentBasePreviewUrl = base_url('/my-documents/' . $doc['id'] . '/download?inline=1');
+            $studentBaseAttachmentUrl = base_url('/my-documents/' . $doc['id'] . '/download');
             $studentVersionMap = \App\Models\DocumentVersion::buildVersionPreviewMap(
                 $studentVersionOptions,
                 $doc,
-                static fn(bool $isPartial, int $vNo): string => ($isPartial ? $studentBaseDownloadUrl : $studentBaseDownloadUrl . '&version=' . $vNo) . '#toolbar=1&navpanes=0',
-                static fn(bool $isPartial, int $vNo): string => ($isPartial ? $studentBaseDownloadUrl : $studentBaseDownloadUrl . '&version=' . $vNo) . '#toolbar=1&navpanes=0',
+                static fn(bool $isPartial, int $vNo): string => ($isPartial ? $studentBasePreviewUrl : $studentBasePreviewUrl . '&version=' . $vNo) . '#toolbar=1&navpanes=0',
+                static fn(bool $isPartial, int $vNo): string => $isPartial ? $studentBaseAttachmentUrl : $studentBaseAttachmentUrl . '?version=' . $vNo,
                 $activeFileName,
                 format_file_size($activeFileSize),
                 static function (array $opt, bool $isCurrentPartial): array {
@@ -246,7 +247,7 @@ $docNumber = $doc['document_number'] ?? null;
 
         <div class="pdf-preview-actions" style="margin-bottom: 12px;">
             <a id="studentDocOpenPdfBtn" href="<?= e($pdfUrl) ?>" target="_blank" rel="noopener" class="btn btn-outline btn-sm">Buka PDF</a>
-            <a id="studentDocDownloadPdfBtn" href="<?= e($pdfUrl) ?>" download class="btn btn-outline btn-sm">Unduh PDF</a>
+            <a id="studentDocDownloadPdfBtn" href="<?= e($downloadUrl) ?>" download class="btn btn-outline btn-sm">Unduh PDF</a>
         </div>
 
         <div class="student-doc-preview-box" style="width: 100%; height: 85vh; min-height: 720px; border: 1px solid var(--stroke); border-radius: 4px; overflow: hidden; background: #525659;">
@@ -269,8 +270,8 @@ $docNumber = $doc['document_number'] ?? null;
                     openPdfBtn.href = meta.url;
                 }
                 const downloadPdfBtn = document.getElementById('studentDocDownloadPdfBtn');
-                if (downloadPdfBtn && meta.url) {
-                    downloadPdfBtn.href = meta.url;
+                if (downloadPdfBtn && (meta.download_url || meta.url)) {
+                    downloadPdfBtn.href = meta.download_url || meta.url;
                 }
                 const infoEl = document.getElementById('studentDocPreviewFileInfo');
                 if (infoEl && meta.info) {
@@ -339,7 +340,7 @@ $docNumber = $doc['document_number'] ?? null;
                 <div style="background: #F1F5F9; border-left: 3px solid #64748B; border-radius: 4px; padding: 16px 18px;">
                     <div style="font-size: 16px; font-weight: 700; color: #334155; margin-bottom: 4px;">Pengajuan ditarik</div>
                     <div style="font-size: 15px; color: #475569; line-height: 1.5;">
-                        Ditarik pada <?= formatTanggalDetail($doc['withdrawn_at'] ?? null, 'shortyear') ?>.
+                        Ditarik<?= !empty($doc['withdrawn_by_name']) ? ' oleh ' . e($doc['withdrawn_by_name']) : '' ?> pada <?= formatTanggalDetail($doc['withdrawn_at'] ?? null, 'shortyear') ?>.
                         <?= !empty($doc['withdrawn_reason']) ? e($doc['withdrawn_reason']) : '' ?>
                         Anda dapat membuat pengajuan baru apabila masih memerlukan surat ini.
                     </div>
@@ -486,7 +487,7 @@ $docNumber = $doc['document_number'] ?? null;
                         <?php if (!empty($doc['route_customized'])): ?>
                             Alur disesuaikan untuk dokumen ini
                         <?php else: ?>
-                            Sesuai pengaturan Jurusan <?= e($doc['unit_name'] ?? '') ?><?= !empty($doc['route_version_seq']) ? ' · alur v' . (int) $doc['route_version_seq'] : '' ?>
+                            Sesuai pengaturan <?= e(\App\Models\AcademicUnit::formatDisplayLabel((string) ($doc['jurusan_name'] ?? $doc['unit_name'] ?? ''), 'jurusan')) ?><?= !empty($doc['route_version_seq']) ? ' · alur v' . (int) $doc['route_version_seq'] : '' ?>
                         <?php endif; ?>
                     </p>
                 </div>
@@ -511,6 +512,8 @@ $docNumber = $doc['document_number'] ?? null;
                                 </div>
                                 <?php if ($isFinalDone): ?>
                                     <span style="font-size: 14px; color: #15803D; font-weight: 600; white-space: nowrap;"><?= $r['date'] ? e(formatTanggalDetail($r['date'], 'short')) : 'Selesai' ?></span>
+                                <?php elseif ($isRejected || $isWithdrawn): ?>
+                                    <span style="<?= $chipStyle ?> background: #F1F5F9; color: #64748B;">Dihentikan</span>
                                 <?php else: ?>
                                     <span style="font-size: 14px; color: #94A3B8; white-space: nowrap;">Menunggu</span>
                                 <?php endif; ?>
@@ -558,6 +561,7 @@ $docNumber = $doc['document_number'] ?? null;
                             </div>
 
                         <?php else: /* pending / stopped */ ?>
+                            <?php $isStepStopped = ($r['state'] === 'stopped') || $isRejected || $isWithdrawn; ?>
                             <div style="position: relative; z-index: 1; display: flex; align-items: center; justify-content: space-between; gap: 12px;">
                                 <div style="display: flex; align-items: center; gap: 14px;">
                                     <div style="<?= $circleBase ?> background: #F1F5F9; color: #94A3B8; border: 1px solid #CBD5E1; font-size: 14px;"><?= $n ?></div>
@@ -566,7 +570,9 @@ $docNumber = $doc['document_number'] ?? null;
                                         <div style="font-size: 14px; color: #8A95A5;"><?= e($r['sub']) ?></div>
                                     </div>
                                 </div>
-                                <?php if (!empty($r['chip'])): ?>
+                                <?php if ($isStepStopped): ?>
+                                    <span style="<?= $chipStyle ?> background: #F1F5F9; color: #64748B;">Dihentikan</span>
+                                <?php elseif (!empty($r['chip'])): ?>
                                     <span style="<?= $chipStyle ?> background: #EEF2F6; color: #64748B;"><?= e($r['chip']) ?></span>
                                 <?php else: ?>
                                     <span style="font-size: 14px; color: #94A3B8;">Menunggu</span>

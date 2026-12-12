@@ -60,10 +60,44 @@ class DocumentTemplate extends Model {
     }
 
     /**
-     * Mengambil template dokumen yang aktif untuk unit akademik mahasiswa.
-     * Mengisolasi data berdasarkan unit akademik (Boxing Jurusan).
+     * Mengambil template dokumen yang aktif sesuai cakupan unit pengguna.
+     * - $academicUnitId === null: Master Admin (seluruh unit).
+     * - $academicUnitId === 0: pengguna tanpa unit (hanya template global NULL).
+     * - $academicUnitId > 0: unit sendiri + jurusan induk (bila prodi) / prodi anak (bila jurusan) + global.
      */
-    public function getTemplatesForUser(int $academicUnitId, ?string $search = null, ?string $categoryBadge = null): array {
+    public function getTemplatesForUser(?int $academicUnitId, ?string $search = null, ?string $categoryBadge = null): array {
+        $params = [];
+        $unitJoin = '';
+        $unitWhere = '';
+
+        if ($academicUnitId !== null) {
+            if ($academicUnitId > 0) {
+                $unitJoin = "LEFT JOIN academic_units student_unit ON student_unit.id = :student_unit_id";
+                $unitWhere = "
+              AND (
+                  dt.academic_unit_id IS NULL
+                  OR dt.academic_unit_id = student_unit.id
+                  OR (LOWER(student_unit.type) = 'prodi' AND dt.academic_unit_id = student_unit.parent_id)
+                  OR (LOWER(student_unit.type) = 'jurusan' AND dt.academic_unit_id IN (
+                      SELECT child_au.id FROM academic_units child_au WHERE child_au.parent_id = student_unit.id
+                  ))
+              )
+              AND (
+                  dty.academic_unit_id IS NULL
+                  OR dty.academic_unit_id = student_unit.id
+                  OR (LOWER(student_unit.type) = 'prodi' AND dty.academic_unit_id = student_unit.parent_id)
+                  OR (LOWER(student_unit.type) = 'jurusan' AND dty.academic_unit_id IN (
+                      SELECT child_au2.id FROM academic_units child_au2 WHERE child_au2.parent_id = student_unit.id
+                  ))
+              )";
+                $params['student_unit_id'] = $academicUnitId;
+            } else {
+                $unitWhere = "
+              AND dt.academic_unit_id IS NULL
+              AND dty.academic_unit_id IS NULL";
+            }
+        }
+
         $sql = "
             SELECT dt.*, 
                    dty.name AS type_name, 
@@ -84,27 +118,17 @@ class DocumentTemplate extends Model {
             LEFT JOIN students su ON su.user_id = u.id
             LEFT JOIN lecturers lu ON lu.user_id = u.id
             LEFT JOIN staff stu ON stu.user_id = u.id
-            LEFT JOIN academic_units student_unit ON student_unit.id = :student_unit_id
+            {$unitJoin}
             WHERE dt.is_active = 1
               AND dty.is_active = 1
-              AND (
-                  dt.academic_unit_id IS NULL
-                  OR dt.academic_unit_id = student_unit.id
-                  OR (student_unit.type = 'prodi' AND dt.academic_unit_id = student_unit.parent_id)
-              )
-              AND (
-                  dty.academic_unit_id IS NULL
-                  OR dty.academic_unit_id = student_unit.id
-                  OR (student_unit.type = 'prodi' AND dty.academic_unit_id = student_unit.parent_id)
-              )
+              {$unitWhere}
         ";
 
-        $params = ['student_unit_id' => $academicUnitId];
-
         if (!empty($search)) {
-            $sql .= " AND (dt.name ILIKE :search_name OR dt.description ILIKE :search_desc)";
+            $sql .= " AND (dt.name ILIKE :search_name OR dt.description ILIKE :search_desc OR COALESCE(dt.category_label, '') ILIKE :search_cat)";
             $params['search_name'] = "%{$search}%";
             $params['search_desc'] = "%{$search}%";
+            $params['search_cat']  = "%{$search}%";
         }
 
         $sql .= " ORDER BY dt.id ASC";
@@ -691,19 +715,33 @@ class DocumentTemplate extends Model {
                   AND (
                       dt.academic_unit_id IS NULL
                       OR dt.academic_unit_id = student_unit.id
-                      OR (student_unit.type = 'prodi' AND dt.academic_unit_id = student_unit.parent_id)
+                      OR (LOWER(student_unit.type) = 'prodi' AND dt.academic_unit_id = student_unit.parent_id)
+                      OR (LOWER(student_unit.type) = 'jurusan' AND dt.academic_unit_id IN (
+                          SELECT child_au.id FROM academic_units child_au WHERE child_au.parent_id = student_unit.id
+                      ))
                   )
                   AND (
                       dty.academic_unit_id IS NULL
                       OR dty.academic_unit_id = student_unit.id
-                      OR (student_unit.type = 'prodi' AND dty.academic_unit_id = student_unit.parent_id)
+                      OR (LOWER(student_unit.type) = 'prodi' AND dty.academic_unit_id = student_unit.parent_id)
+                      OR (LOWER(student_unit.type) = 'jurusan' AND dty.academic_unit_id IN (
+                          SELECT child_au2.id FROM academic_units child_au2 WHERE child_au2.parent_id = student_unit.id
+                      ))
                   )
             ";
             $params['student_unit_id'] = $academicUnitId;
+        } elseif ($academicUnitId === 0) {
+            $sql .= "
+                WHERE dt.id = :id
+                  AND dt.is_active = 1
+                  AND dty.is_active = 1
+                  AND dt.academic_unit_id IS NULL
+                  AND dty.academic_unit_id IS NULL
+            ";
         } else {
             $sql .= " WHERE dt.id = :id";
             if ($onlyActive) {
-                $sql .= " AND dt.is_active = 1";
+                $sql .= " AND dt.is_active = 1 AND dty.is_active = 1";
             }
         }
         $sql .= " LIMIT 1";

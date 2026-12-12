@@ -96,6 +96,9 @@ class Submission extends Model {
         ?array $assignedStaff = null
     ): array {
         $category = DocumentType::resolveCategory($docType, DocumentType::CATEGORY_PEJABAT);
+        if (DocumentType::isDirectToDosen($docType)) {
+            $category = DocumentType::CATEGORY_LANGSUNG_DOSEN;
+        }
         $nonPejabatSteps = self::resolveNonPejabatDisplaySteps($category);
         if ($nonPejabatSteps !== null) {
             return $nonPejabatSteps;
@@ -116,32 +119,26 @@ class Submission extends Model {
             $roleLabel = (string) ($ar['role_label'] ?? '');
             $roleType  = (string) ($ar['role_type'] ?? 'verifikator');
             $isSign    = ($ar['action_type'] ?? '') === 'sign' || $roleType === 'penandatangan';
+            $assignedUserId = !empty($ar['approver_user_id']) ? (int) $ar['approver_user_id'] : null;
 
-            if (stripos($roleLabel, 'kaprodi') !== false) {
+            $structuralRole = DocumentType::classifyStructuralRole($roleLabel);
+            if ($structuralRole === 'kaprodi') {
                 $unitScope = DocumentType::REVIEW_SCOPE_PRODI;
-                $officialRole = 'prodi';
-            } elseif (
-                stripos($roleLabel, 'sekretaris jurusan') !== false
-                || stripos($roleLabel, 'sekjur') !== false
-            ) {
+                $fallbackUnit = $unitNames['prodi_label'];
+                $official = $this->resolveOfficialForDisplay($unitNames['prodi_id'], 'prodi', $assignedUserId);
+            } elseif ($structuralRole === 'sekjur') {
                 $unitScope = DocumentType::REVIEW_SCOPE_JURUSAN;
-                $officialRole = 'sekjur';
-            } elseif (stripos($roleLabel, 'kajur') !== false) {
+                $fallbackUnit = $unitNames['jurusan_label'];
+                $official = $this->resolveOfficialForDisplay($unitNames['jurusan_id'], 'sekjur', $assignedUserId);
+            } elseif ($structuralRole === 'kajur') {
                 $unitScope = DocumentType::REVIEW_SCOPE_JURUSAN;
-                $officialRole = 'jurusan';
+                $fallbackUnit = $unitNames['jurusan_label'];
+                $official = $this->resolveOfficialForDisplay($unitNames['jurusan_id'], 'jurusan', $assignedUserId);
             } else {
-                $unitScope = $isSign
-                    ? DocumentType::REVIEW_SCOPE_JURUSAN
-                    : ($reviewScope === DocumentType::REVIEW_SCOPE_JURUSAN ? DocumentType::REVIEW_SCOPE_JURUSAN : DocumentType::REVIEW_SCOPE_PRODI);
-                $officialRole = $unitScope;
+                // Peran generik (mis. 'Dosen'): prioritaskan assigned_user_id tanpa menimpa dengan Kajur/Kaprodi
+                $fallbackUnit = $unitNames['jurusan_label'] ?: $unitNames['prodi_label'];
+                $official = $this->resolveAssignedUserForDisplay($assignedUserId);
             }
-            $fallbackUnit = $unitScope === DocumentType::REVIEW_SCOPE_JURUSAN ? $unitNames['jurusan_label'] : $unitNames['prodi_label'];
-
-            $official = $this->resolveOfficialForDisplay(
-                $unitScope === DocumentType::REVIEW_SCOPE_JURUSAN ? $unitNames['jurusan_id'] : $unitNames['prodi_id'],
-                $officialRole,
-                !empty($ar['approver_user_id']) ? (int) $ar['approver_user_id'] : null
-            );
 
             $sub = $official !== null
                 ? $official['name'] . "\n" . ($official['unit_name'] ?: $fallbackUnit)
@@ -255,23 +252,27 @@ class Submission extends Model {
             }
         }
 
-        if ($assignedUserId !== null && $assignedUserId > 0) {
-            $uStmt = $this->db->prepare("
-                SELECT COALESCE(l.name, s.name, u.email) AS name, au.name AS unit_name
-                FROM users u
-                LEFT JOIN lecturers l ON l.user_id = u.id
-                LEFT JOIN staff s ON s.user_id = u.id
-                LEFT JOIN academic_units au ON au.id = COALESCE(l.academic_unit_id, s.academic_unit_id)
-                WHERE u.id = :uid AND u.is_active = 1
-                LIMIT 1
-            ");
-            $uStmt->execute(['uid' => $assignedUserId]);
-            $uRow = $uStmt->fetch();
-            if ($uRow && !empty($uRow['name'])) {
-                return ['name' => (string) $uRow['name'], 'unit_name' => (string) ($uRow['unit_name'] ?? '')];
-            }
-        }
+        return $this->resolveAssignedUserForDisplay($assignedUserId);
+    }
 
+    private function resolveAssignedUserForDisplay(?int $assignedUserId): ?array {
+        if ($assignedUserId === null || $assignedUserId <= 0) {
+            return null;
+        }
+        $uStmt = $this->db->prepare("
+            SELECT COALESCE(l.name, s.name, u.email) AS name, au.name AS unit_name
+            FROM users u
+            LEFT JOIN lecturers l ON l.user_id = u.id
+            LEFT JOIN staff s ON s.user_id = u.id
+            LEFT JOIN academic_units au ON au.id = COALESCE(l.academic_unit_id, s.academic_unit_id)
+            WHERE u.id = :uid AND u.is_active = 1
+            LIMIT 1
+        ");
+        $uStmt->execute(['uid' => $assignedUserId]);
+        $uRow = $uStmt->fetch();
+        if ($uRow && !empty($uRow['name'])) {
+            return ['name' => (string) $uRow['name'], 'unit_name' => (string) ($uRow['unit_name'] ?? '')];
+        }
         return null;
     }
 

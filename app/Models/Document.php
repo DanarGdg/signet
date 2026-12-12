@@ -15,7 +15,7 @@ class Document extends Model {
         $sql = "
             SELECT 
                 COUNT(CASE WHEN d.status IN ('checking_staff', 'in_verification', 'waiting_signature') THEN 1 END) AS count_in_progress,
-                COUNT(CASE WHEN d.status = 'signed' THEN 1 END) AS count_completed,
+                COUNT(CASE WHEN d.status = 'signed' AND d.route_type <> 'tanda_tangan_mandiri' THEN 1 END) AS count_completed,
                 COUNT(CASE WHEN d.status = 'rejected' THEN 1 END) AS count_rejected
             FROM {$this->table} d
             WHERE d.applicant_user_id = :user_id
@@ -456,7 +456,9 @@ class Document extends Model {
             } elseif ($st['raw_step_status'] === 'rejected') {
                 $viewStatus = 'rejected';
             } else {
-                if (in_array($rawStatus, $terminalOrHalted, true)) {
+                if (in_array($rawStatus, ['rejected', 'withdrawn'], true)) {
+                    $viewStatus = 'stopped';
+                } elseif (in_array($rawStatus, $terminalOrHalted, true)) {
                     $viewStatus = 'pending';
                 } elseif ($isStaffTu) {
                     $viewStatus = ($rawStatus === 'checking_staff') ? 'active' : 'pending';
@@ -735,22 +737,34 @@ class Document extends Model {
                    d.title,
                    dt.name AS document_type_name,
                    dt.category AS document_category,
+                   tpl_cat.category_label AS template_category_label,
                    COALESCE(ln.letter_number, d.letter_number, '-') AS letter_number,
-                   COALESCE(verifier_info.name, 'Admin Jurusan') AS assigned_staff_name,
-                   COALESCE(signer_info.name, 'Ketua Jurusan') AS target_signer_name,
+                   COALESCE(verifier_info.name, '-') AS assigned_staff_name,
+                   COALESCE(signer_info.name, '-') AS target_signer_name,
                    d.created_at,
                    d.updated_at
             FROM {$this->table} d
             JOIN document_types dt ON d.document_type_id = dt.id
+            LEFT JOIN (
+                SELECT document_type_id, MAX(category_label) AS category_label
+                FROM document_templates
+                WHERE is_active = 1 AND category_label IS NOT NULL
+                GROUP BY document_type_id
+            ) tpl_cat ON tpl_cat.document_type_id = dt.id
             LEFT JOIN letter_numbers ln ON d.id = ln.document_id
             {$signerInfoSql}
             LEFT JOIN (
                 SELECT das_v.document_id,
-                       COALESCE(MAX(lect_v.name), MAX(staff_v.name)) AS name
+                       STRING_AGG(
+                           COALESCE(lect_v.name, staff_v.name),
+                           ', '
+                           ORDER BY das_v.step_order ASC
+                       ) AS name
                 FROM document_approval_steps das_v
                 LEFT JOIN lecturers lect_v ON lect_v.user_id = das_v.approver_user_id
                 LEFT JOIN staff staff_v ON staff_v.user_id = das_v.approver_user_id
-                WHERE das_v.action_type = 'verify' AND das_v.step_order = 1
+                WHERE das_v.action_type = 'verify'
+                  AND das_v.role_type != 'staff_tu'
                 GROUP BY das_v.document_id
             ) verifier_info ON verifier_info.document_id = d.id
             WHERE d.applicant_user_id = :user_id
@@ -758,12 +772,6 @@ class Document extends Model {
               AND d.route_type != 'tanda_tangan_mandiri'
         ";
         $params = ['user_id' => $userId];
-
-        if (!empty($category) && $category !== 'semua') {
-            $sql .= " AND (dt.category = :category OR dt.name ILIKE :cat_search)";
-            $params['category'] = $category;
-            $params['cat_search'] = "%{$category}%";
-        }
 
         if (!empty($period) && $period !== 'all') {
             if ($period === '30_days') {
@@ -779,38 +787,71 @@ class Document extends Model {
         }
 
         if (!empty($search)) {
-            $sql .= " AND (d.title ILIKE :search_title OR d.submission_code ILIKE :search_code OR d.letter_number ILIKE :search_letter)";
-            $params['search_title']  = "%{$search}%";
-            $params['search_code']   = "%{$search}%";
-            $params['search_letter'] = "%{$search}%";
+            $sql .= " AND (
+                d.title ILIKE :search_title
+                OR d.submission_code ILIKE :search_code
+                OR COALESCE(d.letter_number, '') ILIKE :search_letter
+                OR COALESCE(ln.letter_number, '') ILIKE :search_ln_letter
+            )";
+            $params['search_title']     = "%{$search}%";
+            $params['search_code']      = "%{$search}%";
+            $params['search_letter']    = "%{$search}%";
+            $params['search_ln_letter'] = "%{$search}%";
         }
 
         $sql .= " ORDER BY d.updated_at DESC";
         $stmt = $this->db->prepare($sql);
         $stmt->execute($params);
-        return $stmt->fetchAll();
+        $rows = $stmt->fetchAll();
+
+        $normalizedCat = strtolower(trim((string) ($category ?? 'semua')));
+        if ($normalizedCat !== '' && $normalizedCat !== 'semua') {
+            $rows = array_values(array_filter($rows, static function (array $row) use ($normalizedCat): bool {
+                $badge = DocumentTemplate::resolveCategoryBadge(
+                    (string) ($row['document_type_name'] ?? ''),
+                    (string) ($row['document_category'] ?? ''),
+                    isset($row['template_category_label']) ? (string) $row['template_category_label'] : null
+                );
+                return strtolower($badge) === $normalizedCat
+                    || strtolower((string) ($row['document_category'] ?? '')) === $normalizedCat;
+            }));
+        }
+
+        return $rows;
     }
 
     /**
-     * Mengambil dokumen tanda tangan mandiri (Layar 3).
+     * Mengambil dokumen tanda tangan mandiri yang telah disahkan (Layar 3).
      */
-    public function getSelfSigned(int $userId, ?string $period = 'all', ?string $search = null): array {
+    public function getSelfSigned(int $userId, ?string $period = 'all', ?string $search = null, ?int $typeId = null): array {
         $sql = "
             SELECT d.id, 
                    d.submission_code,
                    d.submission_code AS tracking_number,
                    d.title,
+                   d.document_type_id,
                    dt.name AS document_type_name,
                    COALESCE(ln.letter_number, d.letter_number, d.submission_code) AS letter_number,
                    d.status,
                    d.file_path,
+                   latest_ver.file_size,
                    d.created_at,
                    d.updated_at
             FROM {$this->table} d
             JOIN document_types dt ON d.document_type_id = dt.id
             LEFT JOIN letter_numbers ln ON d.id = ln.document_id
+            LEFT JOIN (
+                SELECT dv1.document_id, dv1.file_size
+                FROM document_versions dv1
+                JOIN (
+                    SELECT document_id, MAX(version_number) AS max_v
+                    FROM document_versions
+                    GROUP BY document_id
+                ) dv2 ON dv1.document_id = dv2.document_id AND dv1.version_number = dv2.max_v
+            ) latest_ver ON d.id = latest_ver.document_id
             WHERE d.applicant_user_id = :user_id
               AND d.route_type = 'tanda_tangan_mandiri'
+              AND d.status = 'signed'
         ";
         $params = ['user_id' => $userId];
 
@@ -818,6 +859,11 @@ class Document extends Model {
             $sql .= " AND d.created_at >= NOW() - INTERVAL '30 days'";
         } elseif ($period === 'older') {
             $sql .= " AND d.created_at < NOW() - INTERVAL '30 days'";
+        }
+
+        if (!empty($typeId)) {
+            $sql .= " AND d.document_type_id = :type_id";
+            $params['type_id'] = $typeId;
         }
 
         if (!empty($search)) {
@@ -891,7 +937,11 @@ class Document extends Model {
             LEFT JOIN academic_units au ON COALESCE(s.academic_unit_id, l.academic_unit_id, sf.academic_unit_id, d.applicant_academic_unit_id) = au.id
             LEFT JOIN academic_units au_parent ON au.parent_id = au_parent.id
             LEFT JOIN letter_numbers ln ON d.id = ln.document_id
-            LEFT JOIN signatures sig ON d.id = sig.document_id
+            LEFT JOIN (
+                SELECT document_id, MAX(signed_at) AS signed_at
+                FROM signatures
+                GROUP BY document_id
+            ) sig ON d.id = sig.document_id
             LEFT JOIN (
                 SELECT dv1.document_id, dv1.file_path, dv1.file_size, dv1.version_number
                 FROM document_versions dv1
@@ -951,6 +1001,32 @@ class Document extends Model {
             $doc['redirected_to_tu'] = true;
             if (preg_match('/\[Dialihkan ke TU oleh Dosen\]:\s*(.+)$/m', (string) $doc['notes'], $m)) {
                 $doc['redirect_reason'] = trim($m[1]);
+            }
+        }
+
+        if (($doc['raw_status'] ?? '') === 'withdrawn') {
+            $withdrawStmt = $this->db->prepare("
+                SELECT COALESCE(st.name, l.name, u.email, 'Staff TU') AS actor_name,
+                       al.description,
+                       al.created_at
+                FROM audit_logs al
+                LEFT JOIN users u ON u.id = al.user_id
+                LEFT JOIN staff st ON st.user_id = u.id
+                LEFT JOIN lecturers l ON l.user_id = u.id
+                WHERE al.document_id = :doc_id
+                  AND al.action = 'WITHDRAW_DOCUMENT'
+                ORDER BY al.id DESC
+                LIMIT 1
+            ");
+            $withdrawStmt->execute(['doc_id' => $documentId]);
+            $withdrawRow = $withdrawStmt->fetch(\PDO::FETCH_ASSOC);
+
+            $doc['withdrawn_at'] = $withdrawRow['created_at'] ?? ($doc['updated_at'] ?? null);
+            $doc['withdrawn_reason'] = trim((string) ($doc['rejection_reason'] ?? '')) !== ''
+                ? (string) $doc['rejection_reason']
+                : (string) ($withdrawRow['description'] ?? '');
+            if ($withdrawRow && !empty($withdrawRow['actor_name'])) {
+                $doc['withdrawn_by_name'] = (string) $withdrawRow['actor_name'];
             }
         }
 
