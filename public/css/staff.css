@@ -3385,7 +3385,12 @@ body.modal-open #docIframeContainer {
 
 @media (max-width: 1024px) {
     .doc-type-grid {
-        grid-template-columns: 1fr;
+        grid-template-columns: minmax(0, 1fr);
+    }
+
+    .doc-type-grid > * {
+        min-width: 0;
+        max-width: 100%;
     }
 }
 
@@ -3397,6 +3402,9 @@ body.modal-open #docIframeContainer {
     padding: 24px;
     box-shadow: 0 1px 2px rgba(0, 0, 0, 0.05);
     margin-bottom: 24px;
+    min-width: 0;
+    max-width: 100%;
+    box-sizing: border-box;
 }
 
 .form-section-card:last-child {
@@ -4288,7 +4296,12 @@ body.modal-open #docIframeContainer {
     }
 
     .doc-type-grid {
-        grid-template-columns: 1fr;
+        grid-template-columns: minmax(0, 1fr);
+    }
+
+    .doc-type-grid > * {
+        min-width: 0;
+        max-width: 100%;
     }
 
     .staff-detail-header-row {
@@ -4402,6 +4415,22 @@ body.modal-open #docIframeContainer {
 }
 
 @media (max-width: 576px) {
+    .form-section-card {
+        padding: 16px;
+    }
+
+    .radio-cards-row {
+        grid-template-columns: minmax(0, 1fr);
+        gap: 12px;
+    }
+
+    .form-control-signet {
+        min-width: 0;
+        max-width: 100%;
+        width: 100%;
+        box-sizing: border-box;
+    }
+
     .staff-modal-backdrop {
         padding: 12px;
     }

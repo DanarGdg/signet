@@ -261,6 +261,21 @@
     position: relative;
 }
 
+.minta-surat-step-label {
+    font-family: 'DM Sans', sans-serif;
+    font-size: 14px;
+    font-weight: 500;
+    color: #0A7088;
+}
+
+.minta-surat-step-label--start {
+    padding-left: 2px;
+}
+
+.minta-surat-step-label--end {
+    text-align: right;
+}
+
 .minta-surat-status-col {
     display: flex;
     flex-direction: column;
@@ -544,6 +559,25 @@
         width: 100%;
         justify-content: center;
         box-sizing: border-box;
+    }
+    .minta-surat-tabs {
+        padding: 0;
+    }
+    .minta-surat-stepper {
+        overflow-x: visible;
+        gap: 6px;
+        padding-bottom: 0;
+    }
+    .minta-surat-stepper > div {
+        min-width: 0;
+        flex: 1 1 0;
+        flex-shrink: 1;
+    }
+    .minta-surat-step-label {
+        font-size: 11px;
+        line-height: 1.25;
+        white-space: normal;
+        word-break: break-word;
     }
     .minta-surat-search-form {
         flex-wrap: wrap;

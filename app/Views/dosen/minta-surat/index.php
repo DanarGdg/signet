@@ -264,7 +264,7 @@
                                 <!-- Connector 1 -> 2 -->
                                 <div style="flex: 1; height: 2px; background: <?= $line1_2 ?>; margin: 0 4px;"></div>
                             </div>
-                            <span style="font-family: 'DM Sans', sans-serif; font-size: 14px; font-weight: 500; color: #0A7088; padding-left: 2px;">
+                            <span class="minta-surat-step-label minta-surat-step-label--start">
                                 Diminta
                             </span>
                         </div>
@@ -312,7 +312,7 @@
                                 <!-- Connector 2 -> 3 -->
                                 <div style="flex: 1; height: 2px; background: <?= $line2_3 ?>; margin: 0 4px;"></div>
                             </div>
-                            <span style="font-family: 'DM Sans', sans-serif; font-size: 14px; font-weight: 500; color: #0A7088;">
+                            <span class="minta-surat-step-label">
                                 Diproses TU
                             </span>
                         </div>
@@ -345,7 +345,7 @@
                                 <!-- Connector 3 -> 4 -->
                                 <div style="flex: 1; height: 2px; background: <?= $line3_4 ?>; margin: 0 4px;"></div>
                             </div>
-                            <span style="font-family: 'DM Sans', sans-serif; font-size: 14px; font-weight: 500; color: #0A7088;">
+                            <span class="minta-surat-step-label">
                                 Surat Diajukan
                             </span>
                         </div>
@@ -370,7 +370,7 @@
                                     </div>
                                 <?php endif; ?>
                             </div>
-                            <span style="font-family: 'DM Sans', sans-serif; font-size: 14px; font-weight: 500; color: #0A7088; text-align: right;">
+                            <span class="minta-surat-step-label minta-surat-step-label--end">
                                 Terkirim ke Anda
                             </span>
                         </div>

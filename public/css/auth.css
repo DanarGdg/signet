@@ -662,6 +662,14 @@
     .auth-container,
     .auth-container:has(.auth-card[style*="520px"]) {
         max-width: 100%;
+        min-width: 0;
+    }
+
+    .auth-card {
+        width: 100%;
+        max-width: 100% !important;
+        min-width: 0;
+        box-sizing: border-box;
     }
 
     .auth-logo-header {
@@ -772,8 +780,12 @@
     }
 
     .auth-form-grid {
-        grid-template-columns: 1fr;
+        grid-template-columns: minmax(0, 1fr);
         gap: 0;
+    }
+
+    .auth-form-grid > .form-group {
+        min-width: 0;
     }
 }
 

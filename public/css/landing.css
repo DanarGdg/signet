@@ -1513,7 +1513,7 @@
     }
 
     .public-footer-grid {
-        gap: 24px;
+        gap: 20px;
     }
 
     .public-footer-logo {
@@ -1521,7 +1521,12 @@
     }
 
     .public-footer-col {
-        min-width: 120px;
+        min-width: 0;
+        flex: 1 1 120px;
+    }
+
+    .public-footer-link {
+        overflow-wrap: anywhere;
     }
 
     .verif-page-header .landing-page-title {
@@ -1567,5 +1572,16 @@
 @media (max-width: 1024px) {
     .verif-page-grid {
         grid-template-columns: 1fr;
+    }
+}
+
+@media (max-width: 400px) {
+    .public-footer-grid {
+        gap: 16px;
+    }
+
+    .public-footer-col {
+        flex: 1 1 100%;
+        min-width: 0;
     }
 }
