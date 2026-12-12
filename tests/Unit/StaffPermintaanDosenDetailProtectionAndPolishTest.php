@@ -362,6 +362,15 @@ PHP;
             'Stepper status pada tiket baru tidak boleh menyalakan indikator aktif pada tahap Diproses TU.'
         );
 
+        // 1b. Data historis dengan prefiks "Admin Jurusan Jurusan ..." juga tidak boleh menggandakan kata Jurusan
+        $adminDupId = $this->insertTempTicket([
+            'status'      => 'baru',
+            'directed_to' => 'Admin Jurusan Jurusan Teknik Informatika dan Komputer',
+        ]);
+        $adminDupHtml = $this->runControllerGetDetail(2, $adminDupId);
+        $this->assertTrue(!str_contains($adminDupHtml, 'Jurusan Jurusan'), 'Detail HTML tidak boleh mengulang kata "Jurusan Jurusan" pada prefiks Admin.');
+        $this->assertTrue(str_contains($adminDupHtml, 'Admin Jurusan Teknik Informatika dan Komputer'), 'Detail HTML harus menormalisasi "Admin Jurusan Jurusan ..." menjadi "Admin Jurusan ...".');
+
         // 2. Tiket selesai kirim langsung: hitung mundur disembunyikan, dan tidak ada pengulangan 3 kartu (Surat terkait disembunyikan)
         $selesaiDirectId = $this->insertTempTicket([
             'status'                   => 'selesai',

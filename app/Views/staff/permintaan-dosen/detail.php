@@ -21,13 +21,7 @@ $hasActiveLinkedDoc = \App\Models\PermintaanDosen::hasActiveLinkedDocument($item
 $isFinal = \App\Models\PermintaanDosen::isFinalStatus($currentStatus);
 $code = $item['request_code'] ?? '-';
 $title = $item['title'] ?? '-';
-$rawCategory = trim((string) ($item['document_type_category'] ?? ($item['document_type_name'] ?? 'Umum')));
-$categoryLabelMap = [
-    'langsung_dosen'       => 'Langsung ke Dosen',
-    'tanda_tangan_mandiri' => 'Tanda Tangan Mandiri',
-    'pejabat'              => 'Penandatanganan Pejabat',
-];
-$category = $categoryLabelMap[strtolower($rawCategory)] ?? $rawCategory;
+$category = \App\Models\PermintaanDosen::categoryLabel((string) ($item['document_type_category'] ?? ($item['document_type_name'] ?? '')));
 $requesterName = $item['requester_name'] ?? '-';
 $requesterUnitRaw = trim((string) ($item['requester_unit'] ?? '-'));
 $requesterUnit = $requesterUnitRaw !== '' && $requesterUnitRaw !== '-'
@@ -53,9 +47,12 @@ if (!$isFinal && !empty($item['needed_by'])) {
     }
 }
 $directedToRaw = trim((string) ($item['directed_to'] ?? '-'));
-if (preg_match('/^staff\s+tu\s+(jurusan|program\s+studi|prodi)\s+/i', $directedToRaw, $unitMatch)) {
-    $directedScope = strtolower($unitMatch[1]) === 'jurusan' ? 'jurusan' : 'prodi';
-    $directedTo = format_staff_tu_unit_label(strip_unit_prefix($directedToRaw), $directedScope);
+if (preg_match('/^(staff\s+tu|admin)\s+(jurusan|program\s+studi|prodi)\s+(.+)$/i', $directedToRaw, $unitMatch)) {
+    $actorPrefix = strcasecmp($unitMatch[1], 'admin') === 0 ? 'Admin' : 'Staff TU';
+    $unitKindRaw = strtolower($unitMatch[2]);
+    $labelPrefix = $unitKindRaw === 'jurusan' ? 'Jurusan' : ($unitKindRaw === 'prodi' ? 'Prodi' : 'Program Studi');
+    $cleanUnit = strip_unit_prefix($unitMatch[3]);
+    $directedTo = $actorPrefix . ' ' . format_unit_label($cleanUnit !== '' ? $cleanUnit : $unitMatch[3], $labelPrefix);
 } else {
     $directedTo = $directedToRaw !== '' && $directedToRaw !== '-'
         ? format_unit_label(strip_unit_prefix($directedToRaw))
