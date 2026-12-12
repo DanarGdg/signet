@@ -22,6 +22,13 @@ class ResponsiveFoundationAndMobileShellTest
         }
     }
 
+    private function readResponsiveCss(): string
+    {
+        $responsiveCss = file_get_contents($this->root . '/public/css/responsive.css');
+        $this->assertTrue($responsiveCss !== false, 'public/css/responsive.css harus dapat dibaca');
+        return $responsiveCss;
+    }
+
     public function runAll(): array
     {
         $tests = [
@@ -29,6 +36,9 @@ class ResponsiveFoundationAndMobileShellTest
             'testPublicLayoutHasResponsiveClasses',
             'testAppJsHandlesMobileSidebarDrawerBackdropScrollLockAndEscape',
             'testResponsiveCssHasFourBreakpointsAndNoConflictingAuthCardPadding',
+            'testTopbarTightensSpacingAndPreservesBreadcrumbEllipsisOnSmallScreens',
+            'testUltrawideContentAreaBoundsPreserveStandardDesktopLayout',
+            'testCoarsePointerTouchTargetsMeetMinimum44pxWithoutAffectingDesktop',
         ];
 
         $results = [];
@@ -104,5 +114,56 @@ class ResponsiveFoundationAndMobileShellTest
         $landingCss = file_get_contents($this->root . '/public/css/landing.css') ?: '';
         $this->assertTrue(strpos($landingCss, '.public-footer') !== false, 'landing.css harus mengatur .public-footer');
         $this->assertTrue(strpos($responsiveCss, '.auth-card {') === false, 'responsive.css tidak boleh menimpa padding .auth-card');
+    }
+
+    public function testTopbarTightensSpacingAndPreservesBreadcrumbEllipsisOnSmallScreens(): void
+    {
+        $responsiveCss = $this->readResponsiveCss();
+        $this->assertTrue(
+            strpos($responsiveCss, '.topbar-right') !== false,
+            'responsive.css harus merapatkan jarak .topbar-right pada layar <= 576px'
+        );
+        $this->assertTrue(
+            strpos($responsiveCss, '.topbar-avatar') !== false,
+            'responsive.css harus menyesuaikan ukuran .topbar-avatar pada layar kecil'
+        );
+        $this->assertTrue(
+            strpos($responsiveCss, '.topbar-user-trigger') !== false,
+            'responsive.css harus merapatkan padding/gap .topbar-user-trigger pada layar kecil'
+        );
+        $this->assertTrue(
+            strpos($responsiveCss, 'max-height: calc(100dvh') !== false,
+            'responsive.css harus membatasi tinggi dropdown notifikasi berdasarkan 100dvh pada layar kecil'
+        );
+    }
+
+    public function testUltrawideContentAreaBoundsPreserveStandardDesktopLayout(): void
+    {
+        $responsiveCss = $this->readResponsiveCss();
+        $this->assertTrue(
+            strpos($responsiveCss, '@media (min-width: 1600px)') !== false,
+            'responsive.css harus membatasi aturan ultrawide pada @media (min-width: 1600px) agar desktop 1280px-1440px identik'
+        );
+        $this->assertTrue(
+            strpos($responsiveCss, 'max-width: 1440px') !== false,
+            'responsive.css harus membatasi konten umum ultrawide hingga 1440px terpusat'
+        );
+        $this->assertTrue(
+            strpos($responsiveCss, 'max-width: 1600px') !== false,
+            'responsive.css harus memberi batas hingga 1600px untuk halaman tabel padat di layar ultrawide'
+        );
+    }
+
+    public function testCoarsePointerTouchTargetsMeetMinimum44pxWithoutAffectingDesktop(): void
+    {
+        $responsiveCss = $this->readResponsiveCss();
+        $this->assertTrue(
+            strpos($responsiveCss, '@media (pointer: coarse)') !== false,
+            'responsive.css harus mendefinisikan blok @media (pointer: coarse) terpisah untuk target sentuh'
+        );
+        $this->assertTrue(
+            strpos($responsiveCss, 'min-width: 44px') !== false && strpos($responsiveCss, 'min-height: 44px') !== false,
+            'responsive.css harus memastikan kontrol shell dan tutup modal minimal 44x44px pada perangkat sentuh'
+        );
     }
 }

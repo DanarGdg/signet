@@ -176,6 +176,7 @@
     height: 250px;
     display: block;
     cursor: crosshair;
+    touch-action: none;
 }
 
 .sig-canvas-guide-line {
@@ -1005,9 +1006,11 @@
 
     .pin-box {
         width: 100%;
+        min-width: 0;
         height: 52px;
         font-size: 22px;
         padding: 0;
+        box-sizing: border-box;
     }
 
     .pin-checklist {

@@ -15,6 +15,7 @@
         let isDrawing = false;
         let hasDrawn = false;
         let isUploadValid = false;
+        let lastCanvasWidth = 0;
 
         const ALLOWED_SIG_TYPES = ['image/png', 'image/jpeg', 'image/jpg'];
         const ALLOWED_SIG_EXTS = ['png', 'jpg', 'jpeg'];
@@ -48,6 +49,7 @@
                 if (uploadBtn) uploadBtn.classList.remove('is-active');
                 if (sectionCanvas) sectionCanvas.classList.remove('is-hidden');
                 if (sectionUpload) sectionUpload.classList.add('is-hidden');
+                window.requestAnimationFrame(initCanvas);
             } else {
                 if (uploadBtn) uploadBtn.classList.add('is-active');
                 if (canvasBtn) canvasBtn.classList.remove('is-active');
@@ -59,10 +61,17 @@
         function initCanvas() {
             if (!canvas || !ctx) return;
             const rect = canvas.getBoundingClientRect();
-            if (rect.width === 0) return;
+            const cssWidth = Math.round(rect.width);
+            if (cssWidth === 0) return;
 
-            const targetWidth = Math.round(rect.width * 2);
+            // Abaikan resize vertikal (mis. bilah alamat browser mobile) bila lebar kontainer tidak berubah
+            if (lastCanvasWidth > 0 && cssWidth === lastCanvasWidth) {
+                return;
+            }
+
+            const targetWidth = cssWidth * 2;
             const targetHeight = 250 * 2;
+            lastCanvasWidth = cssWidth;
             if (canvas.width === targetWidth && canvas.height === targetHeight) {
                 return;
             }
@@ -80,14 +89,14 @@
 
             canvas.width = targetWidth;
             canvas.height = targetHeight;
-            ctx.scale(2, 2);
+            ctx.setTransform(2, 0, 0, 2, 0, 0);
             ctx.lineCap = 'round';
             ctx.lineJoin = 'round';
             ctx.strokeStyle = '#0B1F3A';
             ctx.lineWidth = 2.5;
 
             if (snapshot) {
-                ctx.drawImage(snapshot, 0, 0, rect.width, 250);
+                ctx.drawImage(snapshot, 0, 0, cssWidth, 250);
             }
         }
 

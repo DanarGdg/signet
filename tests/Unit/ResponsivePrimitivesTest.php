@@ -26,7 +26,9 @@ class ResponsivePrimitivesTest
         $methods = [
             'testTableResponsiveAndTouchSafeTooltips',
             'testModalAndDrawerViewportBounds',
+            'testCenteredModalsHave90dvhBoundAndMobileFooterStacking',
             'testPinInputScalesOnSmallScreens',
+            'testSignatureCanvasPreservesTouchActionAndIgnoresVerticalOnlyResize',
             'testSharedMetricAndLayoutUtilities',
         ];
 
@@ -107,6 +109,55 @@ class ResponsivePrimitivesTest
         $this->assertTrue(
             strpos($this->responsiveCss, '.layout-two-col') !== false,
             'responsive.css harus mendefinisikan kelas utilitas .layout-two-col'
+        );
+    }
+
+    public function testCenteredModalsHave90dvhBoundAndMobileFooterStacking(): void
+    {
+        $this->assertTrue(
+            strpos($this->responsiveCss, '90dvh') !== false,
+            'responsive.css harus membatasi tinggi modal centered dialog maksimal 90dvh'
+        );
+        $this->assertTrue(
+            strpos($this->responsiveCss, '.modal-dialog-large') !== false
+            && strpos($this->responsiveCss, '.admin-modal-content') !== false
+            && strpos($this->responsiveCss, '.modal-signet-dialog') !== false,
+            'responsive.css harus menstandardisasi batas viewport seluruh varian modal centered dialog bersama'
+        );
+        $this->assertTrue(
+            strpos($this->responsiveCss, '.modal-footer') !== false
+            && strpos($this->responsiveCss, 'flex-direction: column-reverse') !== false,
+            'responsive.css harus menata tombol aksi .modal-footer dengan rapi pada layar ponsel <= 576px'
+        );
+    }
+
+    public function testSignatureCanvasPreservesTouchActionAndIgnoresVerticalOnlyResize(): void
+    {
+        $root = defined('BASE_PATH') ? BASE_PATH : dirname(__DIR__, 2);
+        $sigPadJs = file_get_contents($root . '/public/js/signature-pad.js');
+        $pengaturanJs = file_get_contents($root . '/public/js/pengaturan.js');
+        $pengaturanCss = file_get_contents($root . '/public/css/pengaturan.css');
+
+        $this->assertTrue($sigPadJs !== false, 'public/js/signature-pad.js harus dapat dibaca');
+        $this->assertTrue($pengaturanJs !== false, 'public/js/pengaturan.js harus dapat dibaca');
+        $this->assertTrue($pengaturanCss !== false, 'public/css/pengaturan.css harus dapat dibaca');
+
+        $this->assertTrue(
+            strpos($this->responsiveCss, 'touch-action: none') !== false,
+            'responsive.css harus memastikan kanvas spesimen mempertahankan touch-action: none'
+        );
+        $this->assertTrue(
+            strpos($pengaturanCss, '.sig-canvas') !== false
+            && strpos($pengaturanCss, 'touch-action: none') !== false,
+            'pengaturan.css harus menerapkan touch-action: none pada area kanvas tanda tangan'
+        );
+        $this->assertTrue(
+            strpos($sigPadJs, '_lastCanvasWidth') !== false,
+            'signature-pad.js harus melacak lebar kontainer terakhir agar resize vertikal tidak mereset kanvas'
+        );
+        $this->assertTrue(
+            strpos($pengaturanJs, 'lastCanvasWidth') !== false,
+            'pengaturan.js harus melacak lebar kontainer terakhir agar resize vertikal tidak mereset kanvas'
         );
     }
 }
