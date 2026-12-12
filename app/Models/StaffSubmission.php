@@ -1082,7 +1082,7 @@ class StaffSubmission extends Model {
             }
         }
 
-        // Ambil langkah-langkah approval beserta unit jabatan struktural (bila ada) & nama pejabat
+        // Ambil langkah-langkah approval beserta unit jabatan struktural (hanya bila role_label cocok dengan jabatan aktif, bukan langkah fungsional 'Dosen')
         $steps = $this->rows(
             "SELECT das.*,
                     l.name AS approver_name,
@@ -1095,10 +1095,10 @@ class StaffSubmission extends Model {
                      FROM positions p
                     WHERE p.lecturer_id = l.id
                       AND p.status = 'active'
-                    ORDER BY CASE
-                        WHEN LOWER(TRIM(das.role_label)) LIKE '%' || LOWER(TRIM(p.name)) || '%' THEN 0
-                        ELSE 1
-                    END, p.id ASC
+                      AND LOWER(TRIM(das.role_label)) != 'dosen'
+                      AND LOWER(TRIM(das.role_label)) NOT LIKE 'dosen %'
+                      AND LOWER(TRIM(das.role_label)) LIKE '%' || LOWER(TRIM(p.name)) || '%'
+                    ORDER BY p.id ASC
                     LIMIT 1
                ) pos_match ON true
                LEFT JOIN academic_units pos_au ON pos_au.id = pos_match.academic_unit_id
@@ -1284,7 +1284,7 @@ class StaffSubmission extends Model {
                 'name'       => basename($filePath),
                 'size'       => round($fileSize / 1024) . ' KB',
                 'path'       => $filePath,
-                'page_count' => self::countPdfPages($filePath),
+                'page_count' => \App\Helpers\FileUpload::countPdfPages($filePath),
             ],
             'template'          => $d['document_type_name'],
             'jenis'             => $jenis,
@@ -1308,43 +1308,6 @@ class StaffSubmission extends Model {
             'sidebar'           => $isCreator ? $slug : 'permintaan-dosen',
             'list_url'          => $listUrl,
         ];
-    }
-
-    /**
-     * Menghitung jumlah halaman berkas PDF secara dinamis (minimal 1 jika berkas tidak tersedia).
-     */
-    public static function countPdfPages(?string $relativeOrAbsPath): int {
-        $raw = trim((string) ($relativeOrAbsPath ?? ''));
-        if ($raw === '') {
-            return 1;
-        }
-        $absPath = is_file($raw)
-            ? $raw
-            : (function_exists('resolve_stored_file_path') ? resolve_stored_file_path($raw) : null);
-        if ($absPath === null || !is_file($absPath)) {
-            return 1;
-        }
-
-        if (class_exists(\setasign\Fpdi\Fpdi::class)) {
-            try {
-                $fpdi = new \setasign\Fpdi\Fpdi();
-                $count = $fpdi->setSourceFile($absPath);
-                if ($count > 0) {
-                    return (int) $count;
-                }
-            } catch (\Throwable $e) {
-                // Fallback ke inspeksi konten PDF
-            }
-        }
-
-        $content = @file_get_contents($absPath);
-        if (is_string($content) && $content !== '') {
-            if (preg_match_all('/\/Type\s*\/Page\b(?!s)/', $content, $matches) && !empty($matches[0])) {
-                return max(1, count($matches[0]));
-            }
-        }
-
-        return 1;
     }
 
     /**

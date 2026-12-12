@@ -822,6 +822,11 @@ $canStaffHandle = $isNeedsReview;
             this.loadFromServerSteps(initialStepsData);
         }
 
+        isFunctionalLabel(label) {
+            const normalized = String(label || '').trim().toLowerCase();
+            return normalized === 'dosen' || normalized.startsWith('dosen ');
+        }
+
         getPositionKey(pos) {
             if (!pos) return '';
             if (pos.position_id) {
@@ -840,7 +845,7 @@ $canStaffHandle = $isNeedsReview;
             const verifierId = step.verifier_id ? parseInt(step.verifier_id, 10) : null;
             const stepUnitId = step.academic_unit_id ? parseInt(step.academic_unit_id, 10) : 0;
 
-            if (baseLabel === 'dosen' || baseLabel.startsWith('dosen ')) {
+            if (this.isFunctionalLabel(baseLabel)) {
                 const funcPos = this.positions.find(p => Boolean(p.is_functional));
                 if (funcPos) return funcPos;
             }
@@ -1064,8 +1069,7 @@ $canStaffHandle = $isNeedsReview;
             if (matchedPos) {
                 return Boolean(matchedPos.is_functional);
             }
-            const roleLabel = (step?.role_label || '').toLowerCase().trim();
-            return roleLabel === 'dosen' || roleLabel.startsWith('dosen ');
+            return this.isFunctionalLabel(step?.role_label);
         }
 
         render() {
@@ -1480,7 +1484,7 @@ $canStaffHandle = $isNeedsReview;
                 if (!s) return;
                 const matchedPos = this.findPositionForStep(s);
                 if (matchedPos && !matchedPos.is_functional && matchedPos.position_id) {
-                    const posKey = `pos:${matchedPos.position_id}`;
+                    const posKey = this.getPositionKey(matchedPos);
                     if (seenStructuralPositions.has(posKey)) {
                         hasDuplicateStructuralPosition = true;
                         duplicateStructuralLabel = s.role_label || matchedPos.name || 'Jabatan struktural';
@@ -1632,7 +1636,7 @@ $canStaffHandle = $isNeedsReview;
             lockedSteps.forEach(ls => {
                 const pos = this.findPositionForStep(ls);
                 if (pos && !pos.is_functional && pos.position_id) {
-                    lockedPositionKeys.add(`pos:${pos.position_id}`);
+                    lockedPositionKeys.add(this.getPositionKey(pos));
                 }
                 const normRole = String(ls.role_label || '').trim().toLowerCase();
                 if (normRole) {
@@ -1653,13 +1657,13 @@ $canStaffHandle = $isNeedsReview;
                     candidate.academic_unit_id = matched.academic_unit_id ? parseInt(matched.academic_unit_id, 10) : null;
                     candidate.verifier_id = matched.verifier_id ? parseInt(matched.verifier_id, 10) : null;
                     candidate.verifier_name = matched.verifier_name || '';
-                    if (matched.position_id && lockedPositionKeys.has(`pos:${matched.position_id}`)) {
+                    if (matched.position_id && lockedPositionKeys.has(this.getPositionKey(matched))) {
                         return;
                     }
                 }
                 const resolved = this.resolveStepData(candidate, idx);
                 const resolvedNormRole = String(resolved.role_label || '').trim().toLowerCase();
-                if (resolved.position_id && lockedPositionKeys.has(`pos:${resolved.position_id}`)) {
+                if (resolved.position_id && lockedPositionKeys.has(this.getPositionKey(resolved))) {
                     return;
                 }
                 if (!resolved.position_id && resolvedNormRole && lockedRoleActionKeys.has(`${resolvedNormRole}|${resolved.action_type || 'verify'}`)) {

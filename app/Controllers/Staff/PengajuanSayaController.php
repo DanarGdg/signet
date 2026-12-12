@@ -179,6 +179,12 @@ class PengajuanSayaController extends Controller {
 
         $versionModel = new \App\Models\DocumentVersion();
         $versions = $versionModel->getByDocumentId($docId);
+        foreach ($versions as &$vRow) {
+            $vRow['page_count'] = \App\Helpers\FileUpload::countPdfPages(
+                (string) ($vRow['file_path'] ?? ($submission['file']['path'] ?? ''))
+            );
+        }
+        unset($vRow);
         $isPartiallySigned = $versionModel->isPartiallySignedForDocument([
             'id'         => $docId,
             'raw_status' => $submission['raw_status'] ?? '',

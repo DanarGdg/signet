@@ -74,6 +74,10 @@ if (!empty($submission['final'])) {
 
             <?php if ($isDalamProses): ?>
                 <?php if ($isCreator): ?>
+                    <a href="<?= base_url('/staff/queue/detail/' . (int) ($submission['id'] ?? 0)) ?>" class="spd-btn spd-btn--outline-teal">
+                        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="16 3 21 3 21 8"/><line x1="4" y1="20" x2="21" y2="3"/><polyline points="21 16 21 21 16 21"/></svg>
+                        <span>Ubah Alur</span>
+                    </a>
                     <!-- Membuka modal "Tarik pengajuan" (lihat di bawah). Form-nya ada di dalam modal. -->
                     <button type="button" class="spd-btn spd-btn--danger" onclick="openModal('modal-tarik-pengajuan')">
                         <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M15 9l-6 6M9 9l6 6"/></svg>
@@ -144,11 +148,7 @@ if (!empty($submission['final'])) {
                     'open_url'   => $isPartial
                         ? base_url('/documents/preview/' . $spdDocId)
                         : base_url('/documents/preview/' . $spdDocId . '?v=' . $vNo),
-                    'page_count' => \App\Models\StaffSubmission::countPdfPages(
-                        $isPartial
-                            ? (string) ($submission['file']['path'] ?? '')
-                            : (string) ($opt['file_path'] ?? ($submission['file']['path'] ?? ''))
-                    ),
+                    'page_count' => (int) ($opt['page_count'] ?? ($submission['file']['page_count'] ?? 1)),
                 ]
             );
         ?>

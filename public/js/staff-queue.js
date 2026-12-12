@@ -116,6 +116,7 @@
         const tabQuery = new URLSearchParams();
         if (search) tabQuery.set('search', search);
         if (typeId) tabQuery.set('type', typeId);
+        if (sort === 'oldest') tabQuery.set('sort', 'oldest');
         const tabQueryStr = tabQuery.toString();
 
         document.querySelectorAll('.staff-tab-item').forEach(tabLink => {
