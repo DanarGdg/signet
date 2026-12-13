@@ -991,23 +991,8 @@ class PermintaanDosen extends Model {
      */
     public function createRequest(array $data): array {
         $year = date('Y');
+        $yearInt = (int) $year;
         $userId = (int) ($data['user_id'] ?? 7);
-
-        // Alokasi kode tiket PMT-YYYY-XXXX berurutan
-        $seqStmt = $this->db->prepare("SELECT request_code FROM {$this->table} WHERE request_code LIKE :pattern");
-        $seqStmt->execute(['pattern' => "PMT-{$year}-%"]);
-        $existingCodes = $seqStmt->fetchAll(PDO::FETCH_COLUMN);
-
-        $maxSeq = 0;
-        foreach ($existingCodes as $c) {
-            if (preg_match("/PMT-{$year}-(\d+)/", $c, $m)) {
-                $num = (int) $m[1];
-                if ($num > $maxSeq) {
-                    $maxSeq = $num;
-                }
-            }
-        }
-        $requestCode = sprintf("PMT-%s-%04d", $year, $maxSeq + 1);
 
         $docTypeId = (int) ($data['document_type_id'] ?? 1);
         if ($docTypeId <= 0) {
@@ -1039,55 +1024,109 @@ class PermintaanDosen extends Model {
             RETURNING id
         ";
 
-        $stmt = $this->db->prepare($sql);
         $title = $data['title'] ?? 'Surat Permintaan';
         $targetRecipientRaw = trim((string) ($data['target_recipient'] ?? ''));
         $requesterNoteRaw = trim((string) ($data['requester_note'] ?? ''));
-        $stmt->execute([
-            'request_code'            => $requestCode,
-            'title'                   => $title,
-            'document_type_id'        => $docTypeId,
-            'document_type_category'  => $category,
-            'requester_id'            => $userId,
-            'target_recipient'        => $targetRecipientRaw !== '' ? $targetRecipientRaw : null,
-            'purpose'                 => $data['purpose'] ?? '',
-            'needed_by'               => !empty($data['needed_by']) ? $data['needed_by'] : date('Y-m-d', strtotime('+7 days')),
-            'directed_to'             => $data['directed_to'] ?? 'Admin Prodi Teknik Informatika',
-            'target_academic_unit_id' => $targetAcademicUnitId,
-            'requester_note'          => $requesterNoteRaw !== '' ? $requesterNoteRaw : null,
-        ]);
 
-        $newId = (int) $stmt->fetchColumn();
-
-        // Notifikasi ke seluruh Staff TU aktif pada unit tujuan (atau induk Jurusan jika prodi belum punya Staff TU aktif)
-        $staffUserIds = $this->resolveNotificationStaffUserIds($targetAcademicUnitId, $userId);
-        if ($staffUserIds !== []) {
-            $notifSql = "INSERT INTO notifications (user_id, document_id, title, message) VALUES (:uid, NULL, :title, :msg)";
-            $notifStmt = $this->db->prepare($notifSql);
-            foreach ($staffUserIds as $staffUserId) {
-                $notifStmt->execute([
-                    'uid'   => $staffUserId,
-                    'title' => 'Permintaan Surat Baru dari Dosen',
-                    'msg'   => "Dosen mengajukan permohonan surat dinas {$title} ({$requestCode})",
-                ]);
-            }
+        $startedLocalTx = !$this->db->inTransaction();
+        if ($startedLocalTx) {
+            $this->db->beginTransaction();
         }
 
-        // Audit Log Dosen (mencatat IP & academic_unit_id)
-        $auditUnitId = $this->resolveAuditUnitId($targetAcademicUnitId, $userId, null);
-        $auditSql = "INSERT INTO audit_logs (user_id, document_id, action, description, ip_address, academic_unit_id) VALUES (:uid, NULL, 'SUBMIT_LECTURER_REQUEST', :desc, :ip, :unit_id)";
-        $auditStmt = $this->db->prepare($auditSql);
-        $auditStmt->execute([
-            'uid'     => $userId,
-            'desc'    => "Dosen mengajukan permohonan surat dinas {$requestCode}",
-            'ip'      => $this->resolveClientIp(),
-            'unit_id' => $auditUnitId,
-        ]);
+        try {
+            // Kunci advisory berbasis transaksi per tahun agar alokasi kode PMT-YYYY-XXXX aman terhadap konkurensi
+            $lockStmt = $this->db->prepare("SELECT pg_advisory_xact_lock(:lock_ns, :lock_year)");
+            $lockStmt->bindValue(':lock_ns', 194501, PDO::PARAM_INT);
+            $lockStmt->bindValue(':lock_year', $yearInt, PDO::PARAM_INT);
+            $lockStmt->execute();
 
-        return [
-            'id'           => $newId,
-            'request_code' => $requestCode,
-        ];
+            $requestCode = '';
+            $newId = 0;
+            $maxAttempts = 5;
+            for ($attempt = 1; $attempt <= $maxAttempts; $attempt++) {
+                $seqStmt = $this->db->prepare("SELECT request_code FROM {$this->table} WHERE request_code LIKE :pattern");
+                $seqStmt->execute(['pattern' => "PMT-{$year}-%"]);
+                $existingCodes = $seqStmt->fetchAll(PDO::FETCH_COLUMN);
+
+                $maxSeq = 0;
+                foreach ($existingCodes as $c) {
+                    if (preg_match("/PMT-{$year}-(\d+)/", (string) $c, $m)) {
+                        $num = (int) $m[1];
+                        if ($num > $maxSeq) {
+                            $maxSeq = $num;
+                        }
+                    }
+                }
+                $requestCode = sprintf("PMT-%s-%04d", $year, $maxSeq + 1);
+
+                $this->db->exec('SAVEPOINT pmt_request_code_insert');
+                try {
+                    $stmt = $this->db->prepare($sql);
+                    $stmt->execute([
+                        'request_code'            => $requestCode,
+                        'title'                   => $title,
+                        'document_type_id'        => $docTypeId,
+                        'document_type_category'  => $category,
+                        'requester_id'            => $userId,
+                        'target_recipient'        => $targetRecipientRaw !== '' ? $targetRecipientRaw : null,
+                        'purpose'                 => $data['purpose'] ?? '',
+                        'needed_by'               => !empty($data['needed_by']) ? $data['needed_by'] : date('Y-m-d', strtotime('+7 days')),
+                        'directed_to'             => $data['directed_to'] ?? 'Admin Prodi Teknik Informatika',
+                        'target_academic_unit_id' => $targetAcademicUnitId,
+                        'requester_note'          => $requesterNoteRaw !== '' ? $requesterNoteRaw : null,
+                    ]);
+                    $newId = (int) $stmt->fetchColumn();
+                    $this->db->exec('RELEASE SAVEPOINT pmt_request_code_insert');
+                    break;
+                } catch (\PDOException $e) {
+                    $this->db->exec('ROLLBACK TO SAVEPOINT pmt_request_code_insert');
+                    $this->db->exec('RELEASE SAVEPOINT pmt_request_code_insert');
+                    if ((string) $e->getCode() === '23505' && $attempt < $maxAttempts) {
+                        continue;
+                    }
+                    throw $e;
+                }
+            }
+
+            // Notifikasi ke seluruh Staff TU aktif pada unit tujuan (atau induk Jurusan jika prodi belum punya Staff TU aktif)
+            $staffUserIds = $this->resolveNotificationStaffUserIds($targetAcademicUnitId, $userId);
+            if ($staffUserIds !== []) {
+                $notifSql = "INSERT INTO notifications (user_id, document_id, title, message) VALUES (:uid, NULL, :title, :msg)";
+                $notifStmt = $this->db->prepare($notifSql);
+                foreach ($staffUserIds as $staffUserId) {
+                    $notifStmt->execute([
+                        'uid'   => $staffUserId,
+                        'title' => 'Permintaan Surat Baru dari Dosen',
+                        'msg'   => "Dosen mengajukan permohonan surat dinas {$title} ({$requestCode})",
+                    ]);
+                }
+            }
+
+            // Audit Log Dosen (mencatat IP & academic_unit_id)
+            $auditUnitId = $this->resolveAuditUnitId($targetAcademicUnitId, $userId, null);
+            $auditSql = "INSERT INTO audit_logs (user_id, document_id, action, description, ip_address, academic_unit_id) VALUES (:uid, NULL, 'SUBMIT_LECTURER_REQUEST', :desc, :ip, :unit_id)";
+            $auditStmt = $this->db->prepare($auditSql);
+            $auditStmt->execute([
+                'uid'     => $userId,
+                'desc'    => "Dosen mengajukan permohonan surat dinas {$requestCode}",
+                'ip'      => $this->resolveClientIp(),
+                'unit_id' => $auditUnitId,
+            ]);
+
+            if ($startedLocalTx && $this->db->inTransaction()) {
+                $this->db->commit();
+            }
+
+            return [
+                'id'           => $newId,
+                'request_code' => $requestCode,
+            ];
+        } catch (\Throwable $e) {
+            if ($startedLocalTx && $this->db->inTransaction()) {
+                $this->db->rollBack();
+            }
+            throw $e;
+        }
     }
 
     /**
