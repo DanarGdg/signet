@@ -2,7 +2,7 @@
 /**
  * Perlu Tindakan > Dari Mahasiswa (Dosen).
  * Berkas: app/Views/dosen/perlu-tindakan/dari-mahasiswa.php
- * Data : ActionController::fromStudent() (dummy, lihat TODO di controller)
+ * Data : ActionController::fromStudent() (antrean Pengajuan Langsung ke Dosen dari basis data)
  * Toolbar: partials/toolbar.php (bersama dengan Tanda Tangan dan ACC)
  * Gaya kartu: public/css/dosen-dari-mahasiswa.css
  */

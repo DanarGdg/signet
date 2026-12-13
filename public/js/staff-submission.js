@@ -6,25 +6,25 @@
 (function () {
     'use strict';
 
-    var cfg = {};
+    let cfg = {};
     try {
         cfg = JSON.parse(document.getElementById('ssConfig').textContent) || {};
     } catch (e) { cfg = {}; }
 
-    var positions = cfg.positions || [];
-    var positionById = {};
+    const positions = cfg.positions || [];
+    const positionById = {};
     positions.forEach(function (p) { positionById[String(p.id)] = p; });
 
-    var ACTION_LABEL = { approve: 'ACC', sign: 'Tanda Tangan' };
-    var MAX_STEPS = cfg.maxSteps || 8;
-    var MAX_BYTES = (cfg.maxFileMb || 10) * 1024 * 1024;
+    const ACTION_LABEL = { approve: 'ACC', sign: 'Tanda Tangan' };
+    const MAX_STEPS = cfg.maxSteps || 8;
+    const MAX_BYTES = (cfg.maxFileMb || 10) * 1024 * 1024;
 
-    var NUMBERED_TTD_RE = /^\{\{ttd_[1-9]\d*\}\}$/;
+    const NUMBERED_TTD_RE = /^\{\{ttd_[1-9]\d*\}\}$/;
 
     function normalizeStep(s) {
-        var action = s.action === 'approve' || s.action === 'verify' ? 'approve' : 'sign';
-        var rawMarker = typeof s.signature_marker === 'string' ? s.signature_marker.trim().toLowerCase() : '';
-        var rawRole = typeof s.role_label === 'string' ? s.role_label.trim() : '';
+        const action = s.action === 'approve' || s.action === 'verify' ? 'approve' : 'sign';
+        const rawMarker = typeof s.signature_marker === 'string' ? s.signature_marker.trim().toLowerCase() : '';
+        const rawRole = typeof s.role_label === 'string' ? s.role_label.trim() : '';
         return {
             position_id: String(s.position_id),
             action: action,
@@ -33,29 +33,32 @@
         };
     }
 
-    var state = {
+    const state = {
         steps: (cfg.steps || []).filter(function (s) { return positionById[String(s.position_id)]; })
             .map(normalizeStep),
         subject: cfg.subject || 'mahasiswa',
         applicant: cfg.applicant || null
     };
 
-    var documentTypes = cfg.documentTypes || [];
-    var templatesByType = cfg.templatesByType || {};
-    var defaultStepsByType = cfg.defaultStepsByType || {};
-    var selectedType = String(cfg.selectedType || '');
+    const documentTypes = cfg.documentTypes || [];
+    const templatesByType = cfg.templatesByType || {};
+    const defaultStepsByType = cfg.defaultStepsByType || {};
+    let selectedType = String(cfg.selectedType || '');
 
     function $(id) { return document.getElementById(id); }
 
+    const form = $('staffSubmissionForm');
+    const fileInput = $('ssFileInput');
+
     function typeCategory(typeId) {
-        for (var i = 0; i < documentTypes.length; i++) {
+        for (let i = 0; i < documentTypes.length; i++) {
             if (String(documentTypes[i].id) === String(typeId)) return documentTypes[i].category || '';
         }
         return '';
     }
 
     function typeRequiresLetterNumber(typeId) {
-        for (var i = 0; i < documentTypes.length; i++) {
+        for (let i = 0; i < documentTypes.length; i++) {
             if (String(documentTypes[i].id) === String(typeId)) {
                 return documentTypes[i].requires_letter_number === undefined
                     ? true
@@ -66,7 +69,7 @@
     }
 
     function typeCode(typeId) {
-        for (var i = 0; i < documentTypes.length; i++) {
+        for (let i = 0; i < documentTypes.length; i++) {
             if (String(documentTypes[i].id) === String(typeId)) return documentTypes[i].code || '';
         }
         return '';
@@ -83,22 +86,22 @@
     }
 
     function syncStepSignatureMarkers() {
-        var signCount = state.steps.filter(function (s) { return s.action === 'sign'; }).length;
-        var used = {};
+        const signCount = state.steps.filter(function (s) { return s.action === 'sign'; }).length;
+        const used = {};
         state.steps.forEach(function (s) {
             if (s.action !== 'sign') {
                 s.signature_marker = null;
                 return;
             }
-            var match = s.signature_marker ? s.signature_marker.match(/^\{\{ttd_([1-9]\d*)\}\}$/) : null;
-            var slotNum = match ? Number(match[1]) : 0;
+            const match = s.signature_marker ? s.signature_marker.match(/^\{\{ttd_([1-9]\d*)\}\}$/) : null;
+            const slotNum = match ? Number(match[1]) : 0;
             if (slotNum >= 1 && slotNum <= signCount && !used[s.signature_marker]) {
                 used[s.signature_marker] = true;
             } else {
                 s.signature_marker = null;
             }
         });
-        var nextSlot = 1;
+        let nextSlot = 1;
         state.steps.forEach(function (s) {
             if (s.action === 'sign' && !s.signature_marker) {
                 while (used['{{ttd_' + nextSlot + '}}']) {
@@ -112,13 +115,13 @@
     }
 
     function el(tag, className, text) {
-        var node = document.createElement(tag);
+        const node = document.createElement(tag);
         if (className) node.className = className;
         if (text !== undefined && text !== null) node.textContent = text;
         return node;
     }
 
-    var ICON = {
+    const ICON = {
         user: '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"></path><circle cx="12" cy="7" r="4"></circle></svg>',
         sign: '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20h9"></path><path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z"></path></svg>',
         approve: '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="9 11 12 14 22 4"></polyline><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"></path></svg>',
@@ -131,7 +134,7 @@
     };
 
     function withIcon(node, svg) {
-        var wrap = el('span', 'ss-inline-icon');
+        const wrap = el('span', 'ss-inline-icon');
         wrap.innerHTML = svg;
         node.insertBefore(wrap, node.firstChild);
         return node;
@@ -140,13 +143,13 @@
     /* ---------------------------------------------------------------
        Modal sederhana (tanpa ketergantungan pada SignetModal)
        --------------------------------------------------------------- */
-    var lastFocus = null;
+    let lastFocus = null;
 
     function openModal(modal) {
         lastFocus = document.activeElement;
         modal.hidden = false;
         document.body.classList.add('ss-modal-open');
-        var focusable = modal.querySelector('select, input, button:not(.ss-modal-close)');
+        const focusable = modal.querySelector('select, input, button:not(.ss-modal-close)');
         if (focusable) focusable.focus();
     }
 
@@ -166,7 +169,7 @@
     });
     document.addEventListener('keydown', function (e) {
         if (e.key !== 'Escape') return;
-        var open = document.querySelector('.ss-modal:not([hidden])');
+        const open = document.querySelector('.ss-modal:not([hidden])');
         if (open) closeModal(open);
     });
 
@@ -174,13 +177,13 @@
        Alur dokumen
        --------------------------------------------------------------- */
     function setFlowError(message) {
-        var box = $('ssFlowError');
+        const box = $('ssFlowError');
         box.textContent = message || '';
         box.hidden = !message;
     }
 
     function renderSteps() {
-        var list = $('ssFlowSteps');
+        const list = $('ssFlowSteps');
         list.innerHTML = '';
 
         if (!state.steps.length) {
@@ -190,36 +193,36 @@
         }
 
         state.steps.forEach(function (step, index) {
-            var pos = positionById[step.position_id];
-            var row = el('div', 'ss-step' + (step.action === 'sign' ? ' ss-step--sign' : ''));
+            const pos = positionById[step.position_id];
+            const row = el('div', 'ss-step' + (step.action === 'sign' ? ' ss-step--sign' : ''));
 
-            var left = el('div', 'ss-step-left');
+            const left = el('div', 'ss-step-left');
             left.appendChild(el('div', 'ss-step-num', String(index + 2)));
-            var info = el('div', 'ss-step-info');
-            var roleDisplay = step.role_label
+            const info = el('div', 'ss-step-info');
+            const roleDisplay = step.role_label
                 ? (step.role_label + (pos.unit_name ? ' — ' + pos.unit_name : ''))
                 : pos.label;
-            var roleLine = el('div', 'ss-step-role', roleDisplay);
+            const roleLine = el('div', 'ss-step-role', roleDisplay);
             if (step.action === 'sign' && step.signature_marker) {
-                var slotBadge = el('code', 'ss-marker-tag', step.signature_marker);
+                const slotBadge = el('code', 'ss-marker-tag', step.signature_marker);
                 slotBadge.style.marginLeft = '8px';
                 roleLine.appendChild(slotBadge);
             }
             info.appendChild(roleLine);
-            var holder = el('div', 'ss-step-holder' + (pos.holder_name ? '' : ' is-missing'));
+            const holder = el('div', 'ss-step-holder' + (pos.holder_name ? '' : ' is-missing'));
             holder.innerHTML = ICON.user;
             holder.appendChild(el('span', null, pos.holder_name || 'Belum ada pemegang jabatan'));
             info.appendChild(holder);
             left.appendChild(info);
 
-            var right = el('div', 'ss-step-right');
-            var wrap = el('div', 'ss-action-wrap');
-            var icon = el('span', 'ss-action-icon');
+            const right = el('div', 'ss-step-right');
+            const wrap = el('div', 'ss-action-wrap');
+            const icon = el('span', 'ss-action-icon');
             icon.innerHTML = ICON[step.action];
-            var select = el('select', 'ss-action-select');
+            const select = el('select', 'ss-action-select');
             select.setAttribute('aria-label', 'Tindakan langkah ' + (index + 2));
             Object.keys(ACTION_LABEL).forEach(function (value) {
-                var opt = el('option', null, ACTION_LABEL[value]);
+                const opt = el('option', null, ACTION_LABEL[value]);
                 opt.value = value;
                 if (value === step.action) opt.selected = true;
                 select.appendChild(opt);
@@ -228,7 +231,7 @@
                 step.action = select.value;
                 refresh();
             });
-            var chevron = el('span', 'ss-action-chevron');
+            const chevron = el('span', 'ss-action-chevron');
             chevron.innerHTML = ICON.chevron;
             wrap.appendChild(icon);
             wrap.appendChild(select);
@@ -249,7 +252,7 @@
     }
 
     function iconButton(svg, label, disabled, handler, danger) {
-        var btn = el('button', 'ss-icon-btn' + (danger ? ' ss-icon-btn--danger' : ''));
+        const btn = el('button', 'ss-icon-btn' + (danger ? ' ss-icon-btn--danger' : ''));
         btn.type = 'button';
         btn.title = label;
         btn.setAttribute('aria-label', label);
@@ -260,9 +263,9 @@
     }
 
     function move(index, dir) {
-        var target = index + dir;
+        const target = index + dir;
         if (target < 0 || target >= state.steps.length) return;
-        var tmp = state.steps[index];
+        const tmp = state.steps[index];
         state.steps[index] = state.steps[target];
         state.steps[target] = tmp;
         refresh();
@@ -276,7 +279,7 @@
     function stepProblem() {
         if (!requiresSteps()) return '';
         if (!state.steps.length) return 'Alur harus memiliki minimal 1 langkah.';
-        var hasSign = state.steps.some(function (s) { return s.action === 'sign'; });
+        const hasSign = state.steps.some(function (s) { return s.action === 'sign'; });
         if (!hasSign) return 'Tambahkan minimal 1 langkah Tanda Tangan.';
         return '';
     }
@@ -286,9 +289,9 @@
     }
 
     function renderStatus() {
-        var box = $('ssFlowStatus');
-        var problem = stepProblem();
-        var missing = missingHolders();
+        const box = $('ssFlowStatus');
+        const problem = stepProblem();
+        const missing = missingHolders();
         box.className = 'ss-flow-status';
         box.innerHTML = '';
         if (problem) {
@@ -301,9 +304,9 @@
             box.classList.add('is-error');
             box.textContent = 'Jabatan ' + positionById[missing[0].position_id].label + ' belum memiliki pemegang.';
         } else {
-            var signCount = state.steps.filter(function (s) { return s.action === 'sign'; }).length;
-            var approveCount = state.steps.length - signCount;
-            var parts = [];
+            const signCount = state.steps.filter(function (s) { return s.action === 'sign'; }).length;
+            const approveCount = state.steps.length - signCount;
+            const parts = [];
             if (approveCount > 0) parts.push(approveCount + ' ACC');
             if (signCount > 0) parts.push(signCount + ' penandatangan');
             withIcon(box, ICON.okCircle);
@@ -312,24 +315,24 @@
     }
 
     function renderTimeline() {
-        var tl = $('ssTimeline');
+        const tl = $('ssTimeline');
         tl.innerHTML = '';
-        var total = state.steps.length + 2;
+        const total = state.steps.length + 2;
 
         function node(opts) {
-            var step = el('div', 'ss-tl-step');
-            var axis = el('div', 'ss-tl-axis');
-            var dot = el('div', 'ss-tl-dot' + (opts.muted ? ' ss-tl-dot--muted' : ''));
+            const step = el('div', 'ss-tl-step');
+            const axis = el('div', 'ss-tl-axis');
+            const dot = el('div', 'ss-tl-dot' + (opts.muted ? ' ss-tl-dot--muted' : ''));
             dot.appendChild(el('span', 'ss-tl-num', String(opts.num)));
             axis.appendChild(dot);
             if (!opts.last) axis.appendChild(el('div', 'ss-tl-line'));
-            var body = el('div', 'ss-tl-body');
-            var text = el('div');
+            const body = el('div', 'ss-tl-body');
+            const text = el('div');
             text.appendChild(el('p', 'ss-tl-label' + (opts.muted ? ' ss-tl-label--muted' : ''), opts.label));
             text.appendChild(el('p', 'ss-tl-sub', opts.sub));
             body.appendChild(text);
             if (opts.action) {
-                var badge = el('span', 'ss-tl-badge' + (opts.action === 'sign' ? ' ss-tl-badge--sign' : ''), ACTION_LABEL[opts.action]);
+                const badge = el('span', 'ss-tl-badge' + (opts.action === 'sign' ? ' ss-tl-badge--sign' : ''), ACTION_LABEL[opts.action]);
                 if (opts.action === 'sign') withIcon(badge, ICON.sign);
                 body.appendChild(badge);
             }
@@ -340,25 +343,25 @@
 
         node({ num: 1, label: 'Diajukan', sub: 'Anda' });
         state.steps.forEach(function (step, i) {
-            var pos = positionById[step.position_id];
-            var roleLabel = step.role_label || pos.short_role || pos.label;
-            var subLabel = pos.unit_name || pos.holder_name || '';
+            const pos = positionById[step.position_id];
+            const roleLabel = step.role_label || pos.short_role || pos.label;
+            const subLabel = pos.unit_name || pos.holder_name || '';
             node({ num: i + 2, label: roleLabel, sub: subLabel, action: step.action });
         });
         node({ num: total, label: 'Selesai', sub: 'Dokumen dapat diunduh.', muted: true, last: true });
     }
 
-    var markerScanState = {
+    let markerScanState = {
         status: 'idle', // 'idle' | 'pending' | 'done' | 'error'
         found: [],
         missing: [],
         error: ''
     };
-    var markerScanCtl = null;
+    let markerScanCtl = null;
 
     function expectedMarkersList() {
         syncStepSignatureMarkers();
-        var markers = [];
+        const markers = [];
         if (typeRequiresLetterNumber(selectedType)) {
             markers.push('{{nomor_surat}}');
         }
@@ -384,22 +387,22 @@
         if (markerScanCtl) markerScanCtl.abort();
         markerScanCtl = window.AbortController ? new AbortController() : null;
 
-        var expected = expectedMarkersList();
+        const expected = expectedMarkersList();
         markerScanState = { status: 'pending', found: [], missing: [], error: '' };
         renderMarkers();
 
-        var fd = new FormData();
+        const fd = new FormData();
         fd.append('document', file);
         fd.append('markers', JSON.stringify(expected));
         fd.append('route_steps', $('routeStepsInput').value || '[]');
         if (selectedType) {
             fd.append('document_type_id', selectedType);
         }
-        var fromReqInput = form ? form.querySelector('input[name="from_request_id"]') : null;
+        const fromReqInput = form ? form.querySelector('input[name="from_request_id"]') : null;
         if (fromReqInput && fromReqInput.value) {
             fd.append('from_request_id', fromReqInput.value);
         }
-        var csrfInput = form ? form.querySelector('input[name="_csrf_token"]') : null;
+        const csrfInput = form ? form.querySelector('input[name="_csrf_token"]') : null;
         if (csrfInput && csrfInput.value) {
             fd.append('_csrf_token', csrfInput.value);
         }
@@ -421,9 +424,9 @@
                 });
             })
             .then(function (res) {
-                var data = res.data || {};
-                var found = Array.isArray(data.markers) ? data.markers : [];
-                var missing = Array.isArray(data.missing) ? data.missing : [];
+                const data = res.data || {};
+                const found = Array.isArray(data.markers) ? data.markers : [];
+                const missing = Array.isArray(data.missing) ? data.missing : [];
                 if (res.ok && data.verified) {
                     markerScanState = { status: 'done', found: found, missing: [], error: '' };
                 } else {
@@ -449,18 +452,18 @@
     }
 
     function renderMarkers() {
-        var box = $('ssMarkerBox');
-        var tags = $('ssMarkerTags');
+        const box = $('ssMarkerBox');
+        const tags = $('ssMarkerTags');
         tags.innerHTML = '';
         box.classList.remove('is-pending', 'is-error');
 
-        var hasCard = !$('ssFileCard').hidden;
+        const hasCard = !$('ssFileCard').hidden;
         if (!hasCard || (!state.steps.length && requiresSteps())) {
             box.hidden = true;
             return;
         }
 
-        var expected = expectedMarkersList();
+        const expected = expectedMarkersList();
         box.hidden = false;
 
         if (markerScanState.status === 'pending') {
@@ -470,7 +473,7 @@
         }
 
         if (markerScanState.status === 'done') {
-            var foundCount = markerScanState.found.length;
+            const foundCount = markerScanState.found.length;
             $('ssMarkerTitle').textContent = 'Penanda sistem ditemukan (' + foundCount + ' dari ' + expected.length + ')';
             markerScanState.found.forEach(function (m) {
                 tags.appendChild(el('span', 'ss-marker-tag', m));
@@ -501,7 +504,7 @@
     function refresh() {
         syncStepSignatureMarkers();
         $('routeStepsInput').value = JSON.stringify(state.steps.map(function (s) {
-            var payload = {
+            const payload = {
                 position_id: Number(s.position_id),
                 action: s.action
             };
@@ -527,20 +530,20 @@
        Modal tambah langkah
        --------------------------------------------------------------- */
     function openAddStep() {
-        var select = $('ssModalPosition');
-        var used = state.steps.map(function (s) { return s.position_id; });
+        const select = $('ssModalPosition');
+        const used = state.steps.map(function (s) { return s.position_id; });
         select.innerHTML = '';
-        var available = 0;
+        let available = 0;
         positions.forEach(function (p) {
             if (used.indexOf(String(p.id)) !== -1) return;
-            var opt = el('option', null, p.label + (p.holder_name ? '' : ' (belum ada pemegang)'));
+            const opt = el('option', null, p.label + (p.holder_name ? '' : ' (belum ada pemegang)'));
             opt.value = String(p.id);
             opt.disabled = !p.holder_name;
             select.appendChild(opt);
             if (p.holder_name) available++;
         });
         if (!available) {
-            var none = el('option', null, 'Tidak ada jabatan yang tersedia');
+            const none = el('option', null, 'Tidak ada jabatan yang tersedia');
             none.value = '';
             select.insertBefore(none, select.firstChild);
             select.value = '';
@@ -552,16 +555,16 @@
     }
 
     function syncModalHolder() {
-        var pos = positionById[$('ssModalPosition').value];
+        const pos = positionById[$('ssModalPosition').value];
         $('ssModalHolder').textContent = pos && pos.holder_name ? 'Pemegang jabatan saat ini: ' + pos.holder_name : '';
     }
 
     $('ssAddStepBtn').addEventListener('click', openAddStep);
     $('ssModalPosition').addEventListener('change', syncModalHolder);
     $('ssModalConfirm').addEventListener('click', function () {
-        var id = $('ssModalPosition').value;
+        const id = $('ssModalPosition').value;
         if (!id || !positionById[id]) return;
-        var pos = positionById[id];
+        const pos = positionById[id];
         state.steps.push(normalizeStep({
             position_id: id,
             action: $('ssModalAction').value,
@@ -575,10 +578,10 @@
        Jenis dokumen + template (tampilan nama + tag)
        --------------------------------------------------------------- */
     function syncTemplateDisplay() {
-        var select = $('ssTemplate');
-        var opt = select.options[select.selectedIndex];
-        var name = $('ssTemplateName');
-        var tag = $('ssTemplateScope');
+        const select = $('ssTemplate');
+        const opt = select.options[select.selectedIndex];
+        const name = $('ssTemplateName');
+        const tag = $('ssTemplateScope');
         name.textContent = opt ? opt.textContent.trim() : 'Pilih template (opsional)';
         name.classList.toggle('is-placeholder', !select.value);
         tag.hidden = !select.value;
@@ -587,21 +590,21 @@
     }
 
     function rebuildTemplates(typeId, preserve) {
-        var select = $('ssTemplate');
-        var previous = preserve ? select.value : '';
-        var list = templatesByType[String(typeId)] || [];
+        const select = $('ssTemplate');
+        const previous = preserve ? select.value : '';
+        const list = templatesByType[String(typeId)] || [];
         select.innerHTML = '';
-        var empty = el('option', null, 'Pilih template (opsional)');
+        const empty = el('option', null, 'Pilih template (opsional)');
         empty.value = '';
         select.appendChild(empty);
         list.forEach(function (tpl) {
-            var opt = el('option', null, tpl.name);
+            const opt = el('option', null, tpl.name);
             opt.value = String(tpl.id);
             opt.dataset.version = 'v' + (tpl.version || 1);
             select.appendChild(opt);
         });
         if (previous) {
-            var hasPrevious = Array.prototype.some.call(select.options, function (opt) {
+            const hasPrevious = Array.prototype.some.call(select.options, function (opt) {
                 return opt.value === String(previous);
             });
             if (hasPrevious) {
@@ -612,9 +615,9 @@
     }
 
     function syncDocumentTypeDisplay() {
-        var select = $('ssDocumentType');
-        var opt = select.options[select.selectedIndex];
-        var name = $('ssDocumentTypeName');
+        const select = $('ssDocumentType');
+        const opt = select.options[select.selectedIndex];
+        const name = $('ssDocumentTypeName');
         name.textContent = opt && select.value ? opt.textContent.trim() : 'Pilih jenis dokumen';
         name.classList.toggle('is-placeholder', !select.value);
     }
@@ -641,16 +644,16 @@
     /* ---------------------------------------------------------------
        Atas nama dan pencarian pemohon (ke server)
        --------------------------------------------------------------- */
-    var combo = $('ssApplicantCombo');
-    var appInput = $('ssApplicantInput');
-    var appList = $('ssApplicantList');
-    var appItems = [];
-    var activeIdx = -1;
-    var searchTimer = null;
-    var searchCtl = null;
+    const combo = $('ssApplicantCombo');
+    const appInput = $('ssApplicantInput');
+    const appList = $('ssApplicantList');
+    let appItems = [];
+    let activeIdx = -1;
+    let searchTimer = null;
+    let searchCtl = null;
 
     function setPreviewApplicant() {
-        var label = '-';
+        let label = '-';
         if (state.subject === 'internal') label = 'Surat internal jurusan';
         else if (state.applicant) label = state.applicant.name;
         $('ssPreviewApplicant').textContent = label;
@@ -668,14 +671,14 @@
     }
 
     function syncMeta(item) {
-        var meta = $('ssApplicantMeta');
+        const meta = $('ssApplicantMeta');
         meta.textContent = item ? item.meta : '';
         meta.hidden = !item;
         $('ssApplicantClear').hidden = !item;
     }
 
     function syncTemplateDownload(id) {
-        var link = $('ssTemplateDownload');
+        const link = $('ssTemplateDownload');
         link.href = id ? (cfg.templateDownload || '/staff/templates') + '/' + encodeURIComponent(id) + '/download' : '#';
         link.classList.toggle('is-disabled', !id);
         link.setAttribute('aria-disabled', id ? 'false' : 'true');
@@ -685,7 +688,7 @@
         state.subject = type;
         $('subjectTypeInput').value = type;
         document.querySelectorAll('#ssSubjectCards .ss-radio-card').forEach(function (card) {
-            var on = card.dataset.subject === type;
+            const on = card.dataset.subject === type;
             card.classList.toggle('is-checked', on);
             card.querySelector('input').checked = on;
         });
@@ -730,7 +733,7 @@
             return;
         }
         items.forEach(function (item) {
-            var li = el('li', 'ss-combo-item' + (state.applicant && state.applicant.id === item.id ? ' is-selected' : ''));
+            const li = el('li', 'ss-combo-item' + (state.applicant && state.applicant.id === item.id ? ' is-selected' : ''));
             li.setAttribute('role', 'option');
             li.appendChild(el('div', 'ss-combo-name', item.name));
             li.appendChild(el('div', 'ss-combo-meta', item.meta));
@@ -745,7 +748,7 @@
         searchCtl = window.AbortController ? new AbortController() : null;
         renderAppList([], 'Mencari...');
         openAppList();
-        var url = cfg.applicants + '?type=' + encodeURIComponent(state.subject) + '&q=' + encodeURIComponent(query || '');
+        const url = cfg.applicants + '?type=' + encodeURIComponent(state.subject) + '&q=' + encodeURIComponent(query || '');
         fetch(url, { headers: { 'Accept': 'application/json', 'X-Requested-With': 'XMLHttpRequest' }, credentials: 'same-origin', signal: searchCtl ? searchCtl.signal : undefined })
             .then(function (r) { if (!r.ok) throw new Error('http'); return r.json(); })
             .then(function (data) { renderAppList(data.items || []); })
@@ -802,8 +805,7 @@
     /* ---------------------------------------------------------------
        Unggah berkas
        --------------------------------------------------------------- */
-    var dropzone = $('ssDropzone');
-    var fileInput = $('ssFileInput');
+    const dropzone = $('ssDropzone');
 
     function formatSize(bytes) {
         if (bytes < 1024 * 1024) return Math.max(1, Math.round(bytes / 1024)) + ' KB';
@@ -811,7 +813,7 @@
     }
 
     function setFileError(message) {
-        var box = $('ssFileError');
+        const box = $('ssFileError');
         box.textContent = message || '';
         box.hidden = !message;
         dropzone.classList.toggle('is-invalid', !!message);
@@ -820,7 +822,7 @@
     function showFile(file) {
         $('ssFileName').textContent = file.name;
         $('ssFileSize').textContent = formatSize(file.size);
-        var badge = $('ssFileBadge');
+        const badge = $('ssFileBadge');
         if (badge) badge.textContent = 'Berkas sesuai';
         $('ssFileCard').hidden = false;
         dropzone.hidden = true;
@@ -830,7 +832,7 @@
 
     function clearFile() {
         fileInput.value = '';
-        var prefilled = $('ssPrefilledFilePath');
+        const prefilled = $('ssPrefilledFilePath');
         if (prefilled) prefilled.value = '';
         markerScanState = { status: 'idle', found: [], missing: [], error: '' };
         $('ssFileCard').hidden = true;
@@ -840,7 +842,7 @@
 
     function acceptFile(file) {
         if (!file) return false;
-        var isPdf = file.type === 'application/pdf' || /\.pdf$/i.test(file.name);
+        const isPdf = file.type === 'application/pdf' || /\.pdf$/i.test(file.name);
         if (!isPdf) { clearFile(); setFileError('Berkas harus berformat PDF.'); return false; }
         if (file.size > MAX_BYTES) { clearFile(); setFileError('Ukuran berkas melebihi ' + (cfg.maxFileMb || 10) + ' MB.'); return false; }
         showFile(file);
@@ -858,10 +860,10 @@
         dropzone.addEventListener(name, function (e) { e.preventDefault(); dropzone.classList.remove('is-dragover'); });
     });
     dropzone.addEventListener('drop', function (e) {
-        var file = e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files[0];
+        const file = e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files[0];
         if (!file) return;
         try {
-            var dt = new DataTransfer();
+            const dt = new DataTransfer();
             dt.items.add(file);
             fileInput.files = dt.files;
         } catch (err) { /* browser lama: pengguna memakai tombol pilih berkas */ }
@@ -876,14 +878,13 @@
     /* ---------------------------------------------------------------
        Kirim: validasi → konfirmasi → submit
        --------------------------------------------------------------- */
-    var form = $('staffSubmissionForm');
 
     function validate() {
-        var ok = true;
-        var first = null;
+        let ok = true;
+        let first = null;
         function fail(node) { ok = false; if (!first) first = node; }
 
-        var typeSelect = $('ssDocumentType');
+        const typeSelect = $('ssDocumentType');
         if (!typeSelect.value) {
             typeSelect.classList.add('is-invalid');
             $('ssDocumentTypeError').textContent = 'Jenis dokumen wajib dipilih.';
@@ -891,7 +892,7 @@
             fail(typeSelect);
         }
 
-        var title = $('ssTitle');
+        const title = $('ssTitle');
         if (!title.value.trim()) {
             title.classList.add('is-invalid');
             $('ssTitleError').textContent = 'Perihal wajib diisi.';
@@ -906,14 +907,14 @@
             fail(appInput);
         }
 
-        var problem = stepProblem();
-        var missing = missingHolders();
+        let problem = stepProblem();
+        const missing = missingHolders();
         if (!problem && missing.length) problem = 'Jabatan ' + positionById[missing[0].position_id].label + ' belum memiliki pemegang.';
         if (problem) { setFlowError(problem); fail($('ssAddStepBtn')); }
 
-        var prefilledInput = $('ssPrefilledFilePath');
-        var hasPrefilled = prefilledInput && prefilledInput.value.trim() !== '';
-        var hasUploadedFile = Boolean(fileInput.files && fileInput.files[0]);
+        const prefilledInput = $('ssPrefilledFilePath');
+        const hasPrefilled = prefilledInput && prefilledInput.value.trim() !== '';
+        const hasUploadedFile = Boolean(fileInput.files && fileInput.files[0]);
         if (!hasUploadedFile && !hasPrefilled) {
             setFileError('Harap unggah dokumen terlebih dahulu.');
             fail(dropzone);
@@ -927,9 +928,9 @@
             }
         }
 
-        var decInput = $('ssDeclaration');
-        var decBox = $('ssDeclarationBox') || (decInput ? decInput.closest('.ss-check') : null);
-        var decError = $('ssDeclarationError');
+        const decInput = $('ssDeclaration');
+        const decBox = $('ssDeclarationBox') || (decInput ? decInput.closest('.ss-check') : null);
+        const decError = $('ssDeclarationError');
 
         if (!decInput.checked) {
             decError.textContent = 'Anda harus mencentang pernyataan ini sebelum mengajukan dokumen.';
@@ -956,9 +957,9 @@
     });
     $('ssDeclaration').addEventListener('change', function () {
         if (this.checked) {
-            var err = $('ssDeclarationError');
+            const err = $('ssDeclarationError');
             if (err) err.hidden = true;
-            var box = $('ssDeclarationBox') || this.closest('.ss-check');
+            const box = $('ssDeclarationBox') || this.closest('.ss-check');
             if (box) {
                 box.classList.remove('has-error');
                 box.classList.remove('is-invalid');
@@ -967,26 +968,26 @@
     });
 
     function openConfirm() {
-        var flow = $('ssConfirmFlow');
+        const flow = $('ssConfirmFlow');
         flow.innerHTML = '';
 
         function pill(text, small) {
-            var p = el('div', 'ss-pill');
+            const p = el('div', 'ss-pill');
             p.innerHTML = ICON.user;
             p.appendChild(el('span', null, text));
             if (small) p.appendChild(el('small', null, small));
             return p;
         }
         function arrow() {
-            var a = el('div', 'ss-pill-arrow');
+            const a = el('div', 'ss-pill-arrow');
             a.innerHTML = ICON.arrow;
             return a;
         }
 
         flow.appendChild(pill('Staff TU (Anda)'));
         state.steps.forEach(function (s) {
-            var pos = positionById[s.position_id];
-            var pillLabel = s.role_label
+            const pos = positionById[s.position_id];
+            const pillLabel = s.role_label
                 ? (s.role_label + (pos.unit_name ? ' — ' + pos.unit_name : ''))
                 : pos.label;
             flow.appendChild(arrow());

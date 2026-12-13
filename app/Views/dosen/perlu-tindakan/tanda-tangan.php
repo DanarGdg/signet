@@ -2,7 +2,7 @@
 /**
  * Perlu Tindakan > Tanda Tangan (Dosen).
  * Berkas: app/Views/dosen/perlu-tindakan/tanda-tangan.php
- * Data : ActionController::signature() (dummy, lihat TODO di controller)
+ * Data : ActionController::signature() (antrean Tanda Tangan Digital Dosen dari basis data)
  * Daftar dokumen: partials/daftar-dokumen.php (dipakai juga oleh halaman ACC)
  */
 $groups      = $groups ?? [];
