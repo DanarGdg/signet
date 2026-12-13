@@ -157,6 +157,27 @@ $requesterName = $request['requester_name'] ?? ($user['name'] ?? 'Dosen');
                         </div>
                     </div>
 
+                    <?php if (!empty($request['activity_date'])): ?>
+                        <!-- Opsional (tiket lama): Tanggal kegiatan -->
+                        <div class="minta-surat-kv-row">
+                            <span class="minta-surat-kv-label">Tanggal kegiatan</span>
+                            <span class="minta-surat-kv-value minta-surat-kv-text">
+                                <?= format_indo_date((string) $request['activity_date'], false, true) ?>
+                            </span>
+                        </div>
+                    <?php endif; ?>
+
+                    <?php $legacySignerRole = trim((string) ($request['signer_role'] ?? '')); ?>
+                    <?php if ($legacySignerRole !== ''): ?>
+                        <!-- Opsional (tiket lama): Usulan Penandatangan -->
+                        <div class="minta-surat-kv-row">
+                            <span class="minta-surat-kv-label">Usulan Penandatangan</span>
+                            <span class="minta-surat-kv-value minta-surat-kv-text">
+                                <?= e($legacySignerRole) ?>
+                            </span>
+                        </div>
+                    <?php endif; ?>
+
                     <!-- Row 5: Ditujukan Ke -->
                     <div class="minta-surat-kv-row minta-surat-kv-row--last">
                         <span class="minta-surat-kv-label">Ditujukan ke</span>
@@ -200,53 +221,17 @@ $requesterName = $request['requester_name'] ?? ($user['name'] ?? 'Dosen');
                     <div style="display: flex; flex-direction: column; gap: 12px;">
                         <?php foreach ($attachments as $att): ?>
                             <?php
-                            $ext = strtolower($att['file_type'] ?? pathinfo($att['file_name'] ?? '', PATHINFO_EXTENSION));
-                            $isPdf = ($ext === 'pdf');
-                            $sizeKb = round(($att['file_size'] ?? 0) / 1024);
-                            $downloadUrl = (!empty($request['id']) && !empty($att['id']))
+                            $attachmentName = (string) ($att['file_name'] ?? 'Lampiran');
+                            $attachmentSize = isset($att['file_size']) ? (int) $att['file_size'] : 0;
+                            $attachmentExt = $att['file_type'] ?? null;
+                            $attachmentUrl = (!empty($request['id']) && !empty($att['id']))
                                 ? base_url('/dosen/minta-surat/' . (int) $request['id'] . '/lampiran/' . (int) $att['id'] . '/download')
                                 : '#';
+                            $attachmentOpenInNewTab = false;
+                            $attachmentDownloadAttr = true;
+                            $attachmentTag = 'div';
+                            include BASE_PATH . '/app/Views/components/attachment-row.php';
                             ?>
-                            <div style="display: flex; justify-content: space-between; align-items: center; padding: 12px 16px; border: 1px solid #E2E8F0; border-radius: 6px; background: #FFFFFF;">
-                                <div style="display: flex; align-items: center; gap: 14px; min-width: 0;">
-                                    <!-- Format Badge -->
-                                    <?php if ($isPdf): ?>
-                                        <div style="width: 38px; height: 44px; border-radius: 4px; background: #FFF1F0; display: flex; flex-direction: column; align-items: center; justify-content: center; color: #BA1A1A; flex-shrink: 0;">
-                                            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                                                <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path>
-                                                <polyline points="14 2 14 8 20 8"></polyline>
-                                            </svg>
-                                            <span style="font-size: 8px; font-weight: 700; margin-top: 2px; letter-spacing: 0.5px;">PDF</span>
-                                        </div>
-                                    <?php else: ?>
-                                        <div style="width: 38px; height: 44px; border-radius: 4px; background: #ECF5EF; display: flex; flex-direction: column; align-items: center; justify-content: center; color: #347554; flex-shrink: 0;">
-                                            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                                                <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path>
-                                                <polyline points="14 2 14 8 20 8"></polyline>
-                                            </svg>
-                                            <span style="font-size: 8px; font-weight: 700; margin-top: 2px; letter-spacing: 0.5px; text-transform: uppercase;"><?= e($ext) ?></span>
-                                        </div>
-                                    <?php endif; ?>
-
-                                    <!-- Filename & Filesize -->
-                                    <div style="display: flex; flex-direction: column; gap: 2px; min-width: 0;">
-                                        <span style="font-family: 'IBM Plex Mono', monospace; font-size: 14px; font-weight: 500; color: #0B1F3A; text-overflow: ellipsis; overflow: hidden; white-space: nowrap;">
-                                            <?= e($att['file_name']) ?>
-                                        </span>
-                                        <span style="font-family: 'DM Sans', sans-serif; font-size: 12px; color: #5B6B82;">
-                                            <?= $sizeKb ?> KB
-                                        </span>
-                                    </div>
-                                </div>
-
-                                <!-- Action Unduh Button -->
-                                <a href="<?= e($downloadUrl) ?>" download style="display: inline-flex; align-items: center; gap: 6px; font-family: 'DM Sans', sans-serif; font-size: 14px; font-weight: 600; color: #0C7D9E; text-decoration: none; padding: 4px 8px; flex-shrink: 0;">
-                                    <svg width="12" height="12" viewBox="0 0 12 12" fill="none" xmlns="http://www.w3.org/2000/svg">
-                                        <path d="M6 9L2.25 5.25L3.3 4.1625L5.25 6.1125V0H6.75V6.1125L8.7 4.1625L9.75 5.25L6 9M1.5 12C1.0875 12 0.734375 11.8531 0.440625 11.5594C0.146875 11.2656 0 10.9125 0 10.5V8.25H1.5V10.5H10.5V8.25H12V10.5C12 10.9125 11.8531 11.2656 11.5594 11.5594C11.2656 11.8531 10.9125 12 10.5 12H1.5V12" fill="#0C7D9E"/>
-                                    </svg>
-                                    <span>Unduh</span>
-                                </a>
-                            </div>
                         <?php endforeach; ?>
                     </div>
                 <?php endif; ?>
