@@ -248,13 +248,14 @@ class VerificationController extends Controller {
             default        => 'public',
         };
 
-        $viewName = $layout === 'public' ? 'landing.verifikasi' : 'mahasiswa.verification.index';
+        $isPublic = ($layout === 'public');
 
-        $this->render($viewName, array_merge([
-            'title'         => 'Verifikasi Dokumen',
-            'activeMenu'    => 'verifikasi',
-            'isLandingView' => $layout === 'public',
-            'breadcrumbs'   => [
+        $this->render('mahasiswa.verification.index', array_merge([
+            'title'           => 'Verifikasi Dokumen',
+            'activeMenu'      => 'verifikasi',
+            'isLandingView'   => $isPublic,
+            'isPublicLanding' => $isPublic,
+            'breadcrumbs'     => [
                 ['label' => 'Verifikasi Dokumen']
             ],
         ], $data), $layout);

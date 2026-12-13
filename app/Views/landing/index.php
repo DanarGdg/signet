@@ -29,7 +29,6 @@ foreach (['hero-beranda.jpg', 'hero-beranda.png', 'hero-beranda.webp'] as $candi
     <div class="landing-hero-bg" aria-hidden="true"></div>
     <div class="public-container">
         <div class="landing-hero-content">
-            <span class="landing-hero-kicker">SIGNET / POLITEKNIK NEGERI JAKARTA</span>
             <h1 class="landing-hero-title">Platform Tanda Tangan Digital Resmi Akademik Politeknik Negeri Jakarta</h1>
             <p class="landing-hero-subtitle">Kelola, periksa, dan sahkan dokumen akademik PNJ secara aman, cepat, dan terintegrasi dalam satu sistem.</p>
             <div class="landing-hero-actions">

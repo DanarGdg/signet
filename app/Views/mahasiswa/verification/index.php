@@ -102,10 +102,29 @@ $prodiDisplay = $unitType === 'prodi'
 $timelineSteps = array_values(array_filter($verificationSteps, static function (array $step): bool {
     return (int) ($step['step_order'] ?? 0) > 0 && ($step['role_type'] ?? '') !== 'staff_tu';
 }));
+$isPublicLanding = !empty($isPublicLanding);
 ?>
+
+<?php if ($isPublicLanding): ?>
+<section class="landing-page-header">
+    <div class="public-container landing-page-header-inner">
+        <div class="landing-breadcrumb">
+            <a href="<?= base_url('/') ?>">Beranda</a>
+            <span aria-hidden="true">/</span>
+            <span>Verifikasi</span>
+        </div>
+        <h1 class="landing-page-title">Verifikasi Dokumen</h1>
+        <p class="landing-page-subtitle">Periksa status dokumen akademik PNJ menggunakan nomor dokumen, tanpa masuk ke akun.</p>
+    </div>
+</section>
+
+<section class="verif-page-section">
+    <div class="public-container">
+<?php endif; ?>
 
 <div class="verification-page-container" style="margin: 0 auto;">
 
+    <?php if (!$isPublicLanding): ?>
     <!-- Page Header -->
     <div class="page-header" style="margin-bottom: 24px;">
         <h1 style="font-size: 32px; font-weight: 700; color: #0B1F3A; margin: 0 0 8px 0; letter-spacing: -0.01em; line-height: 1.2;">Verifikasi Dokumen</h1>
@@ -115,6 +134,7 @@ $timelineSteps = array_values(array_filter($verificationSteps, static function (
         <!-- Accent Line Horizontal -->
         <div style="width: 100px; height: 3px; background: #FFCC00; border-radius: 2px; margin-top: 4px;"></div>
     </div>
+    <?php endif; ?>
 
     <!-- KARTU PENCARIAN & FORM INPUT (Bagian Atas) -->
     <div class="card" style="background: #FFFFFF; border: 1px solid #DDE3EC; border-radius: 6px; padding: 24px 28px; margin-bottom: 24px; box-shadow: 0 1px 2px rgba(0,0,0,0.04);">
@@ -703,6 +723,11 @@ $timelineSteps = array_values(array_filter($verificationSteps, static function (
     <?php endif; ?>
 
 </div>
+
+<?php if ($isPublicLanding): ?>
+    </div>
+</section>
+<?php endif; ?>
 
 <script>
 // Switch Tabs: Kode Verifikasi | Unggah PDF
