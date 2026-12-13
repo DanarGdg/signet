@@ -154,6 +154,8 @@
     font-weight: 600;
     cursor: pointer;
     padding: 4px 8px;
+    white-space: nowrap;
+    flex-shrink: 0;
     transition: opacity 0.2s;
 }
 
@@ -543,10 +545,32 @@
 .batch-table-container {
     border: 1px solid #DDE3EC;
     border-radius: 4px;
-    overflow-x: auto;
+    overflow: hidden;
     max-width: 100%;
-    -webkit-overflow-scrolling: touch;
 }
+
+.batch-table-scroll {
+    width: 100%;
+    max-width: 100%;
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+    scrollbar-width: thin;
+    scrollbar-color: #CBD5E1 transparent;
+}
+
+.batch-table-scroll::-webkit-scrollbar {
+    height: 6px;
+}
+
+.batch-table-scroll::-webkit-scrollbar-track {
+    background: #F8FAFC;
+}
+
+.batch-table-scroll::-webkit-scrollbar-thumb {
+    background: #CBD5E1;
+    border-radius: 3px;
+}
+
 .batch-client-invalid-hint {
     font-size: 12px;
     color: #B91C1C;
@@ -555,6 +579,7 @@
 
 .batch-table {
     width: 100%;
+    min-width: 712px;
     border-collapse: collapse;
     font-size: 12px;
 }
@@ -572,6 +597,7 @@
 
 .batch-table th {
     padding: 10px 12px;
+    white-space: nowrap;
 }
 
 .batch-table tbody tr {
@@ -614,6 +640,8 @@
     display: flex;
     flex-direction: column;
     gap: 4px;
+    flex: 1;
+    min-width: 0;
     overflow: hidden;
 }
 
@@ -622,7 +650,8 @@
     font-size: 11px;
     color: #0B1F3A;
     line-height: 15px;
-    word-break: break-all;
+    word-break: normal;
+    overflow-wrap: anywhere;
 }
 
 .batch-file-size {
@@ -782,6 +811,7 @@
     color: #5B6B82;
     font-size: 10.5px;
     line-height: 14px;
+    overflow-wrap: anywhere;
 }
 
 /* Pagination Bar */
@@ -1379,7 +1409,7 @@
         min-width: 0;
         width: 100%;
     }
-    .batch-table-container,
+    .batch-table-scroll,
     .batch-table-responsive {
         overflow-x: auto;
         -webkit-overflow-scrolling: touch;

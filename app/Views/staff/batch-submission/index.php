@@ -190,20 +190,22 @@ $unitTitle = (string) ($unitName ?? '');
 
                     <!-- TABEL BERKAS TERPOPULASI (Populated State Figma) -->
                     <div class="batch-table-container" id="batchTableContainer" style="display: none;">
-                        <table class="batch-table">
-                            <thead>
-                                <tr>
-                                    <th style="width: 242px;">BERKAS</th>
-                                    <th style="width: 164px;">PEMOHON</th>
-                                    <th style="width: 90px;">PENANDA</th>
-                                    <th style="width: 176px;">STATUS</th>
-                                    <th style="width: 40px; text-align: center;"></th>
-                                </tr>
-                            </thead>
-                            <tbody id="batchTableBody">
-                                <!-- Diisi secara dinamis via JavaScript -->
-                            </tbody>
-                        </table>
+                        <div class="batch-table-scroll">
+                            <table class="batch-table">
+                                <thead>
+                                    <tr>
+                                        <th style="width: 242px;">BERKAS</th>
+                                        <th style="width: 164px;">PEMOHON</th>
+                                        <th style="width: 90px;">PENANDA</th>
+                                        <th style="width: 176px;">STATUS</th>
+                                        <th style="width: 40px; text-align: center;"></th>
+                                    </tr>
+                                </thead>
+                                <tbody id="batchTableBody">
+                                    <!-- Diisi secara dinamis via JavaScript -->
+                                </tbody>
+                            </table>
+                        </div>
 
                         <!-- Bar Navigasi Pagination -->
                         <div class="batch-pagination-bar" id="batchPaginationBar">
