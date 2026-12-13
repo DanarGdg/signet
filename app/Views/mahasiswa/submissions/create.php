@@ -38,22 +38,6 @@ $routeDescription  = match ($reviewScope) {
     default => 'Pemeriksaan dan persetujuan mengikuti alur jenis dokumen.',
 };
 
-$catLabel = '';
-if ($isDocTypeSelected) {
-    $catLabel = match ($selectedType['code'] ?? '') {
-        'REC-LOMBA' => 'Kegiatan',
-        'SP-MAGANG' => 'Magang',
-        'ACC-MBKM'  => 'MBKM',
-        'SK-AKTIF'  => 'Akademik',
-        default     => match ($selectedType['category'] ?? '') {
-            'pejabat'              => 'Pejabat',
-            'langsung_dosen'       => 'Langsung ke Dosen',
-            'tanda_tangan_mandiri' => 'Mandiri',
-            default                => 'Lainnya',
-        },
-    };
-}
-
 $titlePlaceholder = ($selectedType && ($selectedType['code'] ?? '') === 'REC-LOMBA')
     ? 'Contoh: Rekomendasi mengikuti Lomba Keamanan Siber Nasional 2026'
     : 'Masukkan perihal pengajuan dokumen...';
@@ -131,12 +115,6 @@ $placeholderSteps = [
         color: var(--text-primary); text-overflow: ellipsis;
     }
     .sf-combo-input::placeholder { color: #8A97AB; }
-    .sf-combo--has-badge .sf-combo-input { padding-right: 190px; }
-    .sf-combo-tag {
-        position: absolute; right: 36px; top: 50%; transform: translateY(-50%);
-        padding: 4px 10px; background: #E6F4F8; border-radius: 4px; pointer-events: none;
-        font-size: 12px; font-weight: 600; color: #0C7D9E; letter-spacing: 0.06em;
-    }
     .sf-combo-chevron {
         position: absolute; right: 14px; top: 50%; transform: translateY(-50%);
         pointer-events: none; display: flex; transition: transform 0.15s;
@@ -387,11 +365,6 @@ $placeholderSteps = [
         .sf-header-title { font-size: 24px; }
         .sf-header-sub { font-size: 14px; }
         .sf-form { padding: 20px 16px; gap: 20px; }
-        .sf-combo--has-badge .sf-combo-input { padding-right: 132px; }
-        .sf-combo-tag {
-            right: 34px; max-width: 92px; padding: 3px 6px;
-            font-size: 11px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
-        }
         .sf-hint-row { flex-direction: column; align-items: flex-start; gap: 6px; }
         .sf-dropzone { padding: 20px 16px; }
         .sf-file-side { width: 100%; justify-content: space-between; gap: 12px; }
@@ -448,7 +421,7 @@ $placeholderSteps = [
                 </div>
 
                 <div class="form-field <?= !empty($errors['document_type_id']) ? 'has-error' : '' ?>">
-                    <div class="sf-combo<?= $isDocTypeSelected ? ' sf-combo--has-badge' : '' ?><?= !empty($errors['document_type_id']) ? ' sf-combo--error' : '' ?>" data-combo>
+                    <div class="sf-combo<?= !empty($errors['document_type_id']) ? ' sf-combo--error' : '' ?>" data-combo>
                         <svg class="sf-combo-search-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
                         <input type="text"
                                id="documentTypeInput"
@@ -479,10 +452,6 @@ $placeholderSteps = [
                                 Lainnya
                             </option>
                         </select>
-
-                        <?php if ($isDocTypeSelected): ?>
-                            <span class="sf-combo-tag"><?= e($catLabel) ?></span>
-                        <?php endif; ?>
 
                         <span class="sf-combo-chevron">
                             <svg width="10" height="6" viewBox="0 0 10 6" fill="none">

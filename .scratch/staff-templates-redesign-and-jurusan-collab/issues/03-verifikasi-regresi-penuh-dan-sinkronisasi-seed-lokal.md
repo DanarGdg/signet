@@ -9,3 +9,4 @@
 - [ ] Suite pengujian unit penuh (`php bin/run-all-unit-tests.php`) lulus 100% tanpa kegagalan atau regresi pada modul lain.
 - [ ] Data `uploaded_by` pada template tingkat jurusan JTIK (id 6–10 beserta versi aktifnya) di basis data PostgreSQL lokal telah tersinkronisasi sesuai pembaruan seed.
 - [ ] Seluruh skenario pada spec (otorisasi lintas peran, kolom `TEMPLATE`, kolom `AKSI` dropdown `⋮`, Modal Edit Info, dan visibilitas template `Nonaktif`) terverifikasi terpenuhi secara menyeluruh.
+

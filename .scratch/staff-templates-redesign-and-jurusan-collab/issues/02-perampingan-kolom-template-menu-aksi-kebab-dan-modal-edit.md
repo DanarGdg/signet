@@ -13,3 +13,4 @@
 - [ ] Modal Edit Info menyaring opsi **Jenis Dokumen** agar template tingkat jurusan hanya menawarkan jenis berlingkup jurusan terkait atau global, dan menyembunyikan/menonaktifkan toggle status *Aktif/Nonaktif* (disertai catatan singkat) saat pengguna tidak memiliki hak ubah status.
 - [ ] Kolom `VERSI`, `PENANDA`, dan `DIPERBARUI` tetap ditampilkan terpisah dan proporsional.
 - [ ] Pengujian tampilan, interaksi modal/dropdown, dan responsivitas (termasuk penyelarasan tes UI eksisting) lulus seluruhnya.
+

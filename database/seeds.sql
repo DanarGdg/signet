@@ -1166,7 +1166,26 @@ INSERT INTO documents (
 -- 21. Selesai & Disahkan Resmi di Jurusan Akuntansi (signed)
 (104, 'PGJ-2026-0304', 'Surat Pengantar Magang', 'Permohonan magang di Kantor Akuntan Publik', 2,
  4218, 'mahasiswa', 4218, 218, 'pejabat', 'signed', 3, 0,
- 'storage/templates/template_pengantar_magang.pdf', '015/PL27.14/PK/2026', NULL, 'Pengajuan magang audit KAP semester 5', '2026-11-15 09:00:00', '2026-11-18 16:30:00')
+ 'storage/templates/template_pengantar_magang.pdf', '015/PL27.14/PK/2026', NULL, 'Pengajuan magang audit KAP semester 5', '2026-11-15 09:00:00', '2026-11-18 16:30:00'),
+
+-- ----------------------------------------------------------------------------
+-- Dokumen Transaksi Sampel Tanda Tangan Massal (Kajur JTIK - User 4)
+-- Bersama Dokumen 2 (PGJ-2026-0153), membentuk 4 dokumen SK-AKTIF siap TTD massal
+-- ----------------------------------------------------------------------------
+-- 22. Menunggu TTD Kajur JTIK (Ahmad Fauzi)
+(105, 'PGJ-2026-0305', 'Surat Keterangan Mahasiswa Aktif', 'Permohonan beasiswa unggulan Kemendikbudristek', 1,
+ 101, 'mahasiswa', 101, 2, 'pejabat', 'waiting_signature', 2, 0,
+ 'storage/templates/template_surat_aktif_jtik.pdf', NULL, NULL, 'Lampiran seleksi administrasi beasiswa', '2026-10-23 09:10:00', '2026-10-24 10:00:00'),
+
+-- 23. Menunggu TTD Kajur JTIK (Dewi Lestari)
+(106, 'PGJ-2026-0306', 'Surat Keterangan Mahasiswa Aktif', 'Keperluan klaim tunjangan anak BPJS/orang tua', 1,
+ 102, 'mahasiswa', 102, 2, 'pejabat', 'waiting_signature', 2, 0,
+ 'storage/templates/template_surat_aktif_jtik.pdf', NULL, NULL, 'Diminta bagian HRD instansi orang tua', '2026-10-24 10:20:00', '2026-10-25 11:15:00'),
+
+-- 24. Menunggu TTD Kajur JTIK (Rizki Pratama)
+(107, 'PGJ-2026-0307', 'Surat Keterangan Mahasiswa Aktif', 'Persyaratan pendaftaran magang BUMN FHCI', 1,
+ 103, 'mahasiswa', 103, 2, 'pejabat', 'waiting_signature', 2, 0,
+ 'storage/templates/template_surat_aktif_jtik.pdf', NULL, NULL, 'Dibutuhkan untuk verifikasi status mahasiswa aktif', '2026-10-25 13:45:00', '2026-10-26 09:30:00')
 ON CONFLICT (id) DO UPDATE SET 
     submission_code = EXCLUDED.submission_code,
     document_type_id = EXCLUDED.document_type_id,
@@ -1199,7 +1218,11 @@ INSERT INTO document_versions (id, document_id, version_number, file_path, file_
 (101, 101, 1, 'storage/templates/template_pengantar_magang.pdf', 125000, 4201, 'Draf pengajuan magang industri manufaktur', 0, '2026-11-20 08:30:00'),
 (102, 102, 1, 'storage/templates/template_surat_aktif.pdf', 118000, 5201, 'Draf surat aktif kuliah untuk beasiswa', 0, '2026-11-19 10:15:00'),
 (103, 103, 1, 'storage/templates/template_surat_aktif.pdf', 132000, 4212, 'Draf surat aktif visa kontes robot', 0, '2026-11-18 11:20:00'),
-(104, 104, 1, 'storage/templates/template_pengantar_magang.pdf', 140000, 4218, 'Draf pengajuan magang audit KAP', 1, '2026-11-15 09:00:00')
+(104, 104, 1, 'storage/templates/template_pengantar_magang.pdf', 140000, 4218, 'Draf pengajuan magang audit KAP', 1, '2026-11-15 09:00:00'),
+-- Versi Dokumen Sampel Tanda Tangan Massal (Kajur JTIK)
+(105, 105, 1, 'storage/templates/template_surat_aktif_jtik.pdf', 116400, 101, 'Draf surat aktif kuliah beasiswa unggulan', 0, '2026-10-23 09:10:00'),
+(106, 106, 1, 'storage/templates/template_surat_aktif_jtik.pdf', 114800, 102, 'Draf surat aktif kuliah tunjangan orang tua', 0, '2026-10-24 10:20:00'),
+(107, 107, 1, 'storage/templates/template_surat_aktif_jtik.pdf', 117200, 103, 'Draf surat aktif kuliah magang BUMN', 0, '2026-10-25 13:45:00')
 ON CONFLICT (id) DO UPDATE SET file_path = EXCLUDED.file_path;
 
 -- ----------------------------------------------------------------------------
@@ -1287,7 +1310,22 @@ INSERT INTO document_approval_steps (id, document_id, step_order, approver_user_
 -- Dokumen 104 (PGJ-2026-0304: Selesai Disahkan Kajur Akuntansi)
 (112, 104, 0, 1218, 'staff_tu', 'Staff TU (Pemeriksaan Awal)', 'verify', NULL, 'approved', NULL, 'Berkas lengkap', '2026-11-15 10:00:00'),
 (107, 104, 1, 2218, 'verifikator', 'Kaprodi', 'verify', NULL, 'approved', NULL, 'Disetujui untuk penempatan magang KAP', '2026-11-17 10:15:00'),
-(108, 104, 2, 2104, 'penandatangan', 'Kajur', 'sign', '{{ttd_1}}', 'approved', NULL, 'Ditandatangani secara digital oleh Kajur Akuntansi', '2026-11-18 16:30:00')
+(108, 104, 2, 2104, 'penandatangan', 'Kajur', 'sign', '{{ttd_1}}', 'approved', NULL, 'Ditandatangani secara digital oleh Kajur Akuntansi', '2026-11-18 16:30:00'),
+
+-- Dokumen 105 (PGJ-2026-0305: Menunggu TTD Kajur JTIK - Sampel TTD Massal)
+(113, 105, 0, 2, 'staff_tu', 'Staff TU (Pemeriksaan Awal)', 'verify', NULL, 'approved', NULL, 'Berkas lengkap, diteruskan ke Kaprodi', '2026-10-23 10:00:00'),
+(114, 105, 1, 3, 'verifikator', 'Kaprodi', 'verify', NULL, 'approved', NULL, 'Status mahasiswa aktif terverifikasi', '2026-10-24 10:00:00'),
+(115, 105, 2, 4, 'penandatangan', 'Kajur', 'sign', '{{ttd_1}}', 'pending', NULL, NULL, NULL),
+
+-- Dokumen 106 (PGJ-2026-0306: Menunggu TTD Kajur JTIK - Sampel TTD Massal)
+(116, 106, 0, 2, 'staff_tu', 'Staff TU (Pemeriksaan Awal)', 'verify', NULL, 'approved', NULL, 'Berkas lengkap, diteruskan ke Kaprodi', '2026-10-24 11:00:00'),
+(117, 106, 1, 3, 'verifikator', 'Kaprodi', 'verify', NULL, 'approved', NULL, 'Disetujui untuk keperluan tunjangan keluarga', '2026-10-25 11:15:00'),
+(118, 106, 2, 4, 'penandatangan', 'Kajur', 'sign', '{{ttd_1}}', 'pending', NULL, NULL, NULL),
+
+-- Dokumen 107 (PGJ-2026-0307: Menunggu TTD Kajur JTIK - Sampel TTD Massal)
+(119, 107, 0, 2, 'staff_tu', 'Staff TU (Pemeriksaan Awal)', 'verify', NULL, 'approved', NULL, 'Berkas lengkap, diteruskan ke Kaprodi', '2026-10-25 14:30:00'),
+(120, 107, 1, 3, 'verifikator', 'Kaprodi', 'verify', NULL, 'approved', NULL, 'Disetujui untuk pendaftaran magang BUMN', '2026-10-26 09:30:00'),
+(121, 107, 2, 4, 'penandatangan', 'Kajur', 'sign', '{{ttd_1}}', 'pending', NULL, NULL, NULL)
 ON CONFLICT (id) DO UPDATE SET
     step_order = EXCLUDED.step_order,
     approver_user_id = EXCLUDED.approver_user_id,
