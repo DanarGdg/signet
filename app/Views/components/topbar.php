@@ -1,22 +1,40 @@
 <?php
 $currentUser = auth_user();
 $topUserRole = 'Mahasiswa';
-if (!empty($currentUser['role'])) {
-    if ($currentUser['role'] === 'staff_tu') {
-        $topUnitType = (string) ($currentUser['academic_unit_type'] ?? 'prodi');
-        $topUnitName = trim((string) ($currentUser['academic_unit_name'] ?? $currentUser['unit_name'] ?? ''));
-        if ($topUnitName !== '') {
-            $topUserRole = 'Staff TU · ' . $topUnitName;
-        } else {
-            $topUserRole = ($topUnitType === 'jurusan') ? 'Staff TU Jurusan' : 'Staff TU Program Studi';
+$topRoleKey = (string) ($currentUser['role'] ?? '');
+if ($topRoleKey !== '') {
+    $topUserRole = match ($topRoleKey) {
+        'staff_tu'     => 'Staff TU',
+        'dosen'        => 'Dosen',
+        'master_admin' => 'Master Admin',
+        'mahasiswa'    => 'Mahasiswa',
+        default        => ucwords(str_replace('_', ' ', $topRoleKey)),
+    };
+}
+
+$topProdiName = trim((string) ($currentUser['prodi_name'] ?? ''));
+$topJurusanName = trim((string) ($currentUser['jurusan_name'] ?? ''));
+if ($topProdiName === '' && $topJurusanName === '' && !empty($currentUser['academic_unit_id'])) {
+    try {
+        $unitModel = new \App\Models\AcademicUnit();
+        $unitRow = $unitModel->find((int) $currentUser['academic_unit_id']);
+        if (is_array($unitRow)) {
+            $uType = strtolower((string) ($unitRow['type'] ?? ''));
+            $uName = trim((string) ($unitRow['name'] ?? ''));
+            if ($uType === 'prodi') {
+                $topProdiName = $uName;
+                if (!empty($unitRow['parent_id'])) {
+                    $parentRow = $unitModel->find((int) $unitRow['parent_id']);
+                    if (is_array($parentRow)) {
+                        $topJurusanName = trim((string) ($parentRow['name'] ?? ''));
+                    }
+                }
+            } elseif ($uType === 'jurusan') {
+                $topJurusanName = $uName;
+            }
         }
-    } elseif ($currentUser['role'] === 'dosen') {
-        $dosenUnitLabel = trim((string) ($currentUser['unit_name'] ?? $currentUser['academic_unit_name'] ?? ''));
-        $topUserRole = $dosenUnitLabel !== '' ? 'Dosen · ' . $dosenUnitLabel : 'Dosen';
-    } elseif ($currentUser['role'] === 'master_admin') {
-        $topUserRole = 'Master Admin';
-    } else {
-        $topUserRole = ucwords(str_replace('_', ' ', $currentUser['role']));
+    } catch (\Throwable $e) {
+        // Abaikan jika unit akademik tidak tersedia
     }
 }
 ?>
@@ -69,6 +87,12 @@ if (!empty($currentUser['role'])) {
                     <div style="font-size: 12px; color: var(--text-secondary);"><?= e($currentUser['email'] ?? '-') ?></div>
                     <?php $topIdLabel = ($currentUser['role'] ?? '') === 'mahasiswa' ? 'NIM' : 'NIP'; ?>
                     <div style="font-size: 11px; color: var(--text-muted); margin-top: 2px;"><?= $topIdLabel ?>: <?= e($currentUser['nim_nip'] ?? $currentUser['identifier'] ?? '-') ?></div>
+                    <?php if ($topProdiName !== ''): ?>
+                        <div style="font-size: 11px; color: var(--text-muted); margin-top: 2px;">Prodi: <?= e($topProdiName) ?></div>
+                    <?php endif; ?>
+                    <?php if ($topJurusanName !== ''): ?>
+                        <div style="font-size: 11px; color: var(--text-muted); margin-top: 2px;">Jurusan: <?= e($topJurusanName) ?></div>
+                    <?php endif; ?>
                 </div>
                 <div class="topbar-dropdown-divider"></div>
                 <?php if (!in_array(($currentUser['role'] ?? ''), ['master_admin', 'staff_tu'], true)): ?>

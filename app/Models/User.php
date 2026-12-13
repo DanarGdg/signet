@@ -115,6 +115,14 @@ class User extends Model {
                 au.code AS academic_unit_code,
                 au.code AS unit_code,
                 au.type AS academic_unit_type,
+                au.parent_id AS academic_unit_parent_id,
+                parent_au.name AS parent_unit_name,
+                CASE WHEN LOWER(COALESCE(au.type, '')) = 'prodi' THEN au.name ELSE NULL END AS prodi_name,
+                CASE
+                    WHEN LOWER(COALESCE(au.type, '')) = 'jurusan' THEN au.name
+                    WHEN LOWER(COALESCE(au.type, '')) = 'prodi' THEN parent_au.name
+                    ELSE NULL
+                END AS jurusan_name,
                 COALESCE(s.phone, l.phone, st.phone, adm.phone) AS phone,
                 s.class_name,
                 s.semester,
@@ -135,6 +143,7 @@ class User extends Model {
             LEFT JOIN staff st ON u.id = st.user_id AND u.role = 'staff_tu'
             LEFT JOIN admins adm ON u.id = adm.user_id AND u.role = 'master_admin'
             LEFT JOIN academic_units au ON au.id = COALESCE(s.academic_unit_id, l.academic_unit_id, st.academic_unit_id)
+            LEFT JOIN academic_units parent_au ON parent_au.id = au.parent_id
             LEFT JOIN user_signature_credentials usc ON u.id = usc.user_id
         ";
     }
