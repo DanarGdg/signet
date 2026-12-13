@@ -915,9 +915,10 @@ function selectUnitHandler(unitType) {
 // Handler Dropzone File Input
 function handleFileSelect(input) {
     if (input.files && input.files.length > 0) {
-        handleIncomingFiles(input.files);
-        // Reset file input agar event change bisa dipicu lagi dengan file yang sama jika dihapus lalu dipilih ulang
+        const pickedFiles = Array.from(input.files);
+        // Reset file input sebelum sinkronisasi agar event change bisa dipicu lagi untuk file yang sama tanpa menghapus dt.files
         input.value = '';
+        handleIncomingFiles(pickedFiles);
     }
 }
 
@@ -1107,7 +1108,10 @@ document.addEventListener('DOMContentLoaded', function() {
             </svg>
         `;
 
+        syncInputAndRender();
         const formData = new FormData(form);
+        formData.delete('attachments[]');
+        stagedFiles.forEach(file => formData.append('attachments[]', file));
 
         try {
             const response = await fetch(form.action, {
