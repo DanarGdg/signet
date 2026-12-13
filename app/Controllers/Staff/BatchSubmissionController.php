@@ -296,6 +296,16 @@ class BatchSubmissionController extends Controller {
     }
 
     /**
+     * Mendelegasikan pembersihan berkas rollback ke BatchSubmissionService.
+     * Dipertahankan sebagai delegator tipis untuk kompatibilitas pengujian yang ada.
+     *
+     * @param string[] $relativePaths
+     */
+    protected function removeStoredFiles(array $relativePaths): void {
+        $this->batchSubmissionService->removeStoredFiles($relativePaths);
+    }
+
+    /**
      * Validasi satu batch tanpa memindahkan berkas atau membuat pengajuan.
      *
      * @return array<string, mixed>
