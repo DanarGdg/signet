@@ -162,6 +162,10 @@ class MahasiswaAjukanDanDokumenSayaResponsiveTest
     private function testTemplateDanTandaTanganMandiriResponsive(): array
     {
         $wizard = file_get_contents($this->baseDir . '/app/Views/mahasiswa/self-sign/create.php');
+        if ($wizard !== false && str_contains($wizard, 'self-sign-create-page.php')) {
+            $sharedWizard = file_get_contents($this->baseDir . '/app/Views/components/self-sign-create-page.php');
+            $wizard = $sharedWizard !== false ? ($wizard . "\n" . $sharedWizard) : false;
+        }
         $selfSignCss = file_get_contents($this->baseDir . '/public/css/self-sign.css');
         $templateDetail = file_get_contents($this->baseDir . '/app/Views/mahasiswa/templates/detail.php');
         $responsiveCss = file_get_contents($this->baseDir . '/public/css/responsive.css');

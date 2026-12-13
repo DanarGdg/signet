@@ -1,0 +1,258 @@
+<?php
+/**
+ * Partial bersama halaman utama Tanda Tangan Mandiri (Mahasiswa dan Dosen).
+ *
+ * Variabel yang diharapkan:
+ * - array $user
+ * - bool $isConfigured
+ * - array $recentSelfSigned
+ * - int $totalSelfSigned
+ * - int $currentPage
+ * - int $totalPages
+ * - array $selfSignIndexConfig:
+ *   - string signature_settings_url
+ *   - string pin_settings_url
+ *   - string create_url
+ *   - string see_all_url
+ *   - string pagination_base_url
+ *   - string download_url_template (memuat placeholder '{id}')
+ *   - bool download_uses_attribute
+ */
+
+$user = $user ?? auth_user();
+$isConfigured = $isConfigured ?? false;
+$recentSelfSigned = $recentSelfSigned ?? [];
+$totalSelfSigned = $totalSelfSigned ?? count($recentSelfSigned);
+$currentPage = $currentPage ?? 1;
+$totalPages = $totalPages ?? max(1, (int) ceil($totalSelfSigned / 4));
+
+$selfSignIndexConfig = $selfSignIndexConfig ?? [];
+$signatureSettingsPath = (string) ($selfSignIndexConfig['signature_settings_url'] ?? '/settings/signature');
+$pinSettingsPath = (string) ($selfSignIndexConfig['pin_settings_url'] ?? '/settings/pin');
+$createPath = (string) ($selfSignIndexConfig['create_url'] ?? '/self-sign/create');
+$seeAllPath = (string) ($selfSignIndexConfig['see_all_url'] ?? '/my-documents/self-signed');
+$paginationBasePath = (string) ($selfSignIndexConfig['pagination_base_url'] ?? '/self-sign');
+$downloadUrlTemplate = (string) ($selfSignIndexConfig['download_url_template'] ?? '/my-documents/{id}/download');
+$downloadUsesAttribute = !empty($selfSignIndexConfig['download_uses_attribute']);
+
+$indoMonths = [
+    1 => 'Jan', 2 => 'Feb', 3 => 'Mar', 4 => 'Apr',
+    5 => 'Mei', 6 => 'Jun', 7 => 'Jul', 8 => 'Agu',
+    9 => 'Sep', 10 => 'Okt', 11 => 'Nov', 12 => 'Des',
+];
+$formatIndoDate = static function (?string $rawDate, string $fallback = '-') use ($indoMonths): string {
+    if (empty($rawDate)) {
+        return $fallback;
+    }
+    $ts = strtotime($rawDate);
+    if ($ts === false) {
+        return $rawDate;
+    }
+    return date('j', $ts) . ' ' . ($indoMonths[(int) date('n', $ts)] ?? date('M', $ts)) . ' ' . date('Y', $ts);
+};
+
+$signatureSettingsUrl = base_url($signatureSettingsPath);
+$pinSettingsUrl = base_url($pinSettingsPath);
+include __DIR__ . '/self-sign-credential-setup.php';
+?>
+
+<div class="selfsign-page" data-page="self-sign" data-is-configured="<?= $isConfigured ? '1' : '0' ?>">
+    <!-- Top Header: Title, Accent Line & Action -->
+    <div class="selfsign-header" style="display: flex; align-items: flex-start; justify-content: space-between; flex-wrap: wrap; gap: 20px;">
+        <div class="selfsign-title-group" style="min-width: 0; flex: 1 1 420px;">
+            <h1 class="selfsign-title" style="font-size: 32px; font-weight: 700; color: #0B1F3A; margin: 0 0 8px 0; letter-spacing: -0.01em; line-height: 1.2;">Tanda Tangan Sendiri</h1>
+            <p class="selfsign-subtitle" style="font-size: 17px; color: #5B6B82; margin: 0 0 14px 0; line-height: 1.5; max-width: 640px;">Tandatangani dokumen Anda sendiri tanpa melalui pemeriksaan admin.</p>
+            <!-- Accent Line Horizontal -->
+            <div style="width: 100px; height: 3px; background: #FFCC00; border-radius: 2px; margin-top: 4px;"></div>
+        </div>
+        <div class="selfsign-header-action">
+            <?php if ($isConfigured): ?>
+            <!-- Configured State: CTA Enabled -->
+            <a href="<?= base_url($createPath) ?>" class="btn-top-ajukan active" id="btnOpenWizard" style="display: inline-flex; align-items: center; justify-content: center; gap: 10px; height: 50px; box-sizing: border-box; padding: 0 28px; font-size: 16px; font-weight: 600; border-radius: 8px; white-space: nowrap; text-decoration: none; box-shadow: 0 2px 4px -2px rgba(0, 99, 126, 0.25), 0 4px 8px -2px rgba(0, 99, 126, 0.2);">
+                <img src="<?= asset('assets/icons/figma_cta_doc_white.svg?v=2') ?>" alt="" style="width: 21px; height: 15px; display: block;">
+                <span>Ajukan Dokumen</span>
+            </a>
+            <?php else: ?>
+            <!-- Unconfigured State: CTA Disabled -->
+            <a href="<?= $contextualSettingsUrl ?>" class="btn-top-ajukan disabled" id="btnOpenWizardDisabled" title="Atur tanda tangan dan PIN terlebih dahulu" style="display: inline-flex; align-items: center; justify-content: center; gap: 10px; height: 50px; box-sizing: border-box; padding: 0 28px; font-size: 16px; font-weight: 600; border-radius: 8px; white-space: nowrap; text-decoration: none;">
+                <img src="<?= asset('assets/icons/figma_cta_doc.svg?v=2') ?>" alt="" style="width: 21px; height: 15px; display: block;">
+                <span>Ajukan Dokumen</span>
+            </a>
+            <?php endif; ?>
+        </div>
+    </div>
+
+    <!-- Alert Warning Banner (Unconfigured State Only) -->
+    <?php include __DIR__ . '/self-sign-warning-banner.php'; ?>
+
+    <!-- 2-Column Dashboard Layout -->
+    <div class="selfsign-layout-grid">
+        <!-- LEFT COLUMN: Cara Kerja & Riwayat Terbaru -->
+        <div class="selfsign-left-col">
+            <!-- Card 1: Cara Kerja -->
+            <div class="selfsign-card" style="padding: 24px; display: flex; flex-direction: column; gap: 20px;">
+                <h2 class="selfsign-card-title" style="margin: 0;">Cara kerja</h2>
+                <div class="cara-kerja-steps">
+                    <!-- Step 1: Unggah PDF -->
+                    <div class="cara-kerja-step">
+                        <div class="step-top-row">
+                            <img src="<?= asset('assets/icons/figma_step1_doc.svg?v=2') ?>" class="step-icon-img" alt="" style="width: 48px; height: 60px; display: block;">
+                            <div class="step-badge-number">1</div>
+                        </div>
+                        <div class="step-text-content">
+                            <h3 class="step-heading">Unggah PDF</h3>
+                            <p class="step-desc">Pilih dokumen yang akan Anda tandatangani.</p>
+                        </div>
+                    </div>
+
+                    <!-- Step 2: Pilih Posisi -->
+                    <div class="cara-kerja-step">
+                        <div class="step-top-row">
+                            <img src="<?= asset('assets/icons/figma_step2_pos.svg?v=2') ?>" class="step-icon-img" alt="" style="width: 42px; height: 60px; display: block;">
+                            <div class="step-badge-number">2</div>
+                        </div>
+                        <div class="step-text-content">
+                            <h3 class="step-heading">Pilih Posisi</h3>
+                            <p class="step-desc">
+                                Tandai dengan penanda
+                                <span class="code-marker-tag">{{ttd}}</span> di dokumen
+                            </p>
+                        </div>
+                    </div>
+
+                    <!-- Step 3: Konfirmasi PIN -->
+                    <div class="cara-kerja-step">
+                        <div class="step-top-row">
+                            <img src="<?= asset('assets/icons/figma_step3_pin.svg?v=2') ?>" class="step-icon-img" alt="" style="width: 55px; height: 60px; display: block;">
+                            <div class="step-badge-number">3</div>
+                        </div>
+                        <div class="step-text-content">
+                            <h3 class="step-heading">Konfirmasi Pin</h3>
+                            <p class="step-desc">
+                                Masukkan PIN, lalu unduh dokumen bertanda tangan dan QR verifikasi.
+                            </p>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Card 2: Riwayat Terbaru -->
+            <div class="selfsign-card" style="padding: 24px; display: flex; flex-direction: column; gap: 12px;">
+                <div class="recent-history-header <?= $isConfigured ? 'configured' : '' ?>">
+                    <h2 class="selfsign-card-title" style="margin: 0; font-size: <?= $isConfigured ? '20px' : '24px' ?>;">Riwayat Terbaru</h2>
+                    <a href="<?= base_url($seeAllPath) ?>" class="link-see-all">
+                        <span>Lihat semua</span>
+                        <img src="<?= asset('assets/icons/figma_chevron_right.svg?v=2') ?>" alt="" style="width: 12px; height: 12px; display: block;">
+                    </a>
+                </div>
+
+                <!-- Empty State Container -->
+                <div id="unconfiguredRecentState" class="recent-empty-state" style="<?= empty($recentSelfSigned) ? 'display: flex;' : 'display: none;' ?> flex-direction: column; align-items: center; justify-content: center; text-align: center; gap: 24px;">
+                    <img src="<?= asset('assets/icons/figma_empty_doc.svg?v=2') ?>" alt="" style="width: 75px; height: 96px; display: block;">
+                    <div style="display: flex; flex-direction: column; gap: 8px; align-items: center;">
+                        <h3 class="empty-state-title" style="font-size: 20px; font-weight: 600; color: #0B1F3A; margin: 0;">Belum ada dokumen yang ditandatangani.</h3>
+                        <p class="empty-state-desc" style="font-size: 14px; color: #6F787E; margin: 0;">Dokumen yang Anda tandatangani sendiri akan muncul di sini.</p>
+                    </div>
+                </div>
+
+                <!-- Configured State: Table + Pagination -->
+                <div id="configuredRecentState" style="<?= !empty($recentSelfSigned) ? 'display: flex; flex-direction: column; gap: 12px;' : 'display: none;' ?>">
+                    <div class="table-responsive" style="border: 1px solid #DDE3EC; border-radius: 4px; overflow-x: auto; width: 100%; background: #FFFFFF;">
+                        <table class="selfsign-table">
+                            <thead>
+                                <tr>
+                                    <th>DOKUMEN</th>
+                                    <th>DITANDATANGANI</th>
+                                    <th>NOMOR DOKUMEN</th>
+                                    <th>AKSI</th>
+                                </tr>
+                            </thead>
+                            <tbody id="recentDocsTableBody">
+                                <?php foreach ($recentSelfSigned as $idx => $item):
+                                    $rawDate = $item['signed_at'] ?? ($item['updated_at'] ?? ($item['created_at'] ?? null));
+                                    $dateLabel = $item['signed_at_label'] ?? $formatIndoDate($rawDate);
+                                    $docId = (int) ($item['id'] ?? 0);
+                                    $docTitle = (string) ($item['title'] ?? 'Dokumen.pdf');
+                                    $docCode = (string) ($item['tracking_number'] ?? ($item['submission_code'] ?? '-'));
+                                    $downloadHref = $docId > 0
+                                        ? base_url(str_replace('{id}', (string) $docId, $downloadUrlTemplate))
+                                        : '#';
+                                ?>
+                                <tr>
+                                    <td>
+                                        <div class="doc-name-cell">
+                                            <img src="<?= asset('assets/icons/figma_table_doc.svg?v=2') ?>" alt="" style="width: 12px; height: 15px; flex-shrink: 0; display: block;">
+                                            <span class="doc-name-text" title="<?= e($docTitle) ?>"><?= e($docTitle) ?></span>
+                                        </div>
+                                    </td>
+                                    <td style="color: #5B6B82; font-size: 14px;">
+                                        <?= e($dateLabel) ?>
+                                    </td>
+                                    <td>
+                                        <span class="badge-doc-number"><?= e($docCode) ?></span>
+                                    </td>
+                                    <td>
+                                        <div style="display: inline-flex; gap: 12px; align-items: center; justify-content: center;">
+                                            <a href="<?= $downloadHref ?>"<?= $downloadUsesAttribute ? ' download="' . e($docTitle) . '"' : '' ?> class="action-icon-btn" title="Unduh Dokumen" style="width: 24px; height: 24px; padding: 6px; display: inline-flex; align-items: center; justify-content: center; border-radius: 4px;">
+                                                <img src="<?= asset('assets/icons/figma_table_download.svg?v=2') ?>" alt="Unduh" style="width: 12px; height: 12px; display: block;">
+                                            </a>
+                                            <a href="<?= base_url('/verification?code=' . urlencode($docCode)) ?>" class="action-icon-btn" title="Verifikasi Dokumen" style="width: 24px; height: 24px; padding: 6px; display: inline-flex; align-items: center; justify-content: center; border-radius: 4px;">
+                                                <img src="<?= asset('assets/icons/figma_table_verify.svg?v=2') ?>" alt="Verifikasi" style="width: 12px; height: 15px; display: block;">
+                                            </a>
+                                        </div>
+                                    </td>
+                                </tr>
+                                <?php endforeach; ?>
+                            </tbody>
+                        </table>
+                    </div>
+
+                    <!-- Pagination Footer -->
+                    <div class="selfsign-pagination-footer">
+                        <p style="font-size: 13px; font-weight: 400; color: #5B6B82; margin: 0; line-height: 20px;">
+                            Menampilkan <strong style="font-weight: 600; color: #0B1F3A;"><?= count($recentSelfSigned) ?></strong> dari <strong style="font-weight: 600; color: #0B1F3A;"><?= $totalSelfSigned ?></strong> dokumen
+                        </p>
+                        <div style="display: flex; align-items: center; gap: 4px;">
+                            <?php if ($currentPage > 1): ?>
+                                <a href="<?= base_url($paginationBasePath . '?page=' . ($currentPage - 1)) ?>" style="padding: 8px; border-radius: 4px; display: inline-flex; align-items: center; justify-content: center; text-decoration: none;" title="Halaman sebelumnya">
+                                    <img src="<?= asset('assets/icons/figma_page_prev.svg?v=2') ?>" alt="Prev" style="width: 5px; height: 8px; display: block;">
+                                </a>
+                            <?php else: ?>
+                                <span style="padding: 8px; border-radius: 4px; opacity: 0.4; display: inline-flex; align-items: center; justify-content: center; cursor: default;">
+                                    <img src="<?= asset('assets/icons/figma_page_prev.svg?v=2') ?>" alt="Prev" style="width: 5px; height: 8px; display: block;">
+                                </span>
+                            <?php endif; ?>
+
+                            <?php for ($p = 1; $p <= $totalPages; $p++): ?>
+                                <?php if ($p === $currentPage): ?>
+                                    <span style="padding: 2px 8px; font-size: 13px; font-weight: 600; color: #0B1F3A; line-height: 20px; display: inline-flex; align-items: center; justify-content: center;">
+                                        <?= $p ?>
+                                    </span>
+                                <?php else: ?>
+                                    <a href="<?= base_url($paginationBasePath . '?page=' . $p) ?>" style="padding: 2px 8px; font-size: 13px; font-weight: 400; color: #5B6B82; line-height: 20px; text-decoration: none; display: inline-flex; align-items: center; justify-content: center; border-radius: 4px;">
+                                        <?= $p ?>
+                                    </a>
+                                <?php endif; ?>
+                            <?php endfor; ?>
+
+                            <?php if ($currentPage < $totalPages): ?>
+                                <a href="<?= base_url($paginationBasePath . '?page=' . ($currentPage + 1)) ?>" style="padding: 8px; border-radius: 4px; display: inline-flex; align-items: center; justify-content: center; text-decoration: none;" title="Halaman berikutnya">
+                                    <img src="<?= asset('assets/icons/figma_page_next.svg?v=2') ?>" alt="Next" style="width: 5px; height: 8px; display: block;">
+                                </a>
+                            <?php else: ?>
+                                <span style="padding: 8px; border-radius: 4px; opacity: 0.4; display: inline-flex; align-items: center; justify-content: center; cursor: default;">
+                                    <img src="<?= asset('assets/icons/figma_page_next.svg?v=2') ?>" alt="Next" style="width: 5px; height: 8px; display: block;">
+                                </span>
+                            <?php endif; ?>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- RIGHT COLUMN: Card Tanda Tangan Saya -->
+        <div class="selfsign-right-col">
+            <?php include __DIR__ . '/self-sign-credential-card.php'; ?>
+        </div>
+    </div>
+</div>
