@@ -4,6 +4,7 @@ declare(strict_types=1);
 /** @var \Core\Router $router */
 
 use App\Controllers\AuthController;
+use App\Controllers\CaptchaController;
 use App\Controllers\DashboardController;
 use App\Controllers\Dosen\ActionController as DosenActionController;
 use App\Controllers\Dosen\DashboardController as DosenDashboardController;
@@ -28,6 +29,9 @@ $router->get('/tentang', [LandingController::class, 'tentang']);
 $router->get('/bantuan', [LandingController::class, 'bantuan']);
 $router->get('/login', [AuthController::class, 'loginForm'], ['guest']);
 $router->post('/login', [AuthController::class, 'login'], ['guest', 'csrf']);
+$router->get('/captcha/challenge', [CaptchaController::class, 'challenge'], ['guest']);
+$router->get('/captcha/image', [CaptchaController::class, 'image'], ['guest']);
+$router->post('/captcha/verify', [CaptchaController::class, 'verify'], ['guest', 'csrf']);
 $router->get('/forgot-password', [AuthController::class, 'forgotPasswordForm'], ['guest']);
 $router->post('/forgot-password', [AuthController::class, 'forgotPasswordSubmit'], ['guest', 'csrf']);
 $router->get('/register', [AuthController::class, 'registerForm'], ['guest']);

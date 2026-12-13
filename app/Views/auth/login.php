@@ -110,10 +110,34 @@
         <div class="auth-captcha-modal-head">
             <div class="auth-step-eyebrow">KEAMANAN SIGNET</div>
             <h2 class="auth-captcha-modal-title" id="captchaModalTitle">Verifikasi CAPTCHA</h2>
-            <p class="auth-step-desc">Pilih kode yang sama dengan contoh di bawah untuk melanjutkan.</p>
+            <p class="auth-step-desc">Pilih kode yang sama dengan gambar di bawah untuk melanjutkan.</p>
         </div>
 
-        <div class="auth-captcha-code-box" id="captchaTargetCode">K7M4</div>
+        <div class="auth-captcha-image-row">
+            <div class="auth-captcha-code-box auth-captcha-image-box" id="captchaImageBox">
+                <img
+                    id="captchaChallengeImg"
+                    class="auth-captcha-image"
+                    alt="Gambar kode verifikasi CAPTCHA"
+                    width="280"
+                    height="84"
+                    draggable="false"
+                >
+                <span class="auth-captcha-loading" id="captchaLoading" style="display: none;">Memuat gambar...</span>
+            </div>
+            <button
+                type="button"
+                class="auth-captcha-refresh-btn"
+                id="captchaRefreshBtn"
+                title="Muat ulang gambar CAPTCHA"
+                aria-label="Muat ulang gambar CAPTCHA"
+            >
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <path d="M21 12a9 9 0 1 1-2.64-6.36"></path>
+                    <polyline points="21 3 21 9 15 9"></polyline>
+                </svg>
+            </button>
+        </div>
 
         <div class="auth-captcha-options" id="captchaOptions"></div>
 
@@ -132,79 +156,156 @@
         var checkUi = document.getElementById('captchaCheckUi');
         var statusText = document.getElementById('captchaStatusText');
         var modal = document.getElementById('captchaModal');
-        var targetCodeEl = document.getElementById('captchaTargetCode');
+        var challengeImg = document.getElementById('captchaChallengeImg');
+        var loadingEl = document.getElementById('captchaLoading');
+        var refreshBtn = document.getElementById('captchaRefreshBtn');
         var optionsEl = document.getElementById('captchaOptions');
         var errorEl = document.getElementById('captchaError');
         var cancelBtn = document.getElementById('captchaCancelBtn');
 
+        var CHALLENGE_URL = <?= json_encode(base_url('/captcha/challenge')) ?>;
+        var VERIFY_URL = <?= json_encode(base_url('/captcha/verify')) ?>;
+
         var isVerified = false;
+        var isBusy = false;
         var submitAfterVerify = false;
-        var currentCode = '';
 
-        // Karakter mudah dibaca (tanpa 0/O atau 1/I)
-        var CHARS = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
-
-        function randomCode() {
-            var code = '';
-            while (code.length < 4) {
-                var ch = CHARS.charAt(Math.floor(Math.random() * CHARS.length));
-                if (code.indexOf(ch) === -1) code += ch;
-            }
-            return code;
+        function getCsrfToken() {
+            var input = form.querySelector('input[name="_csrf_token"]');
+            return input ? input.value : '';
         }
 
-        function swapTwoChars(str, i, j) {
-            var arr = str.split('');
-            var tmp = arr[i];
-            arr[i] = arr[j];
-            arr[j] = tmp;
-            return arr.join('');
+        function setBusy(busy) {
+            isBusy = busy;
+            refreshBtn.disabled = busy;
+            var btns = optionsEl.querySelectorAll('button');
+            for (var i = 0; i < btns.length; i++) {
+                btns[i].disabled = busy;
+            }
         }
 
-        function buildOptions(code) {
-            var list = [code];
-            var decoy1 = swapTwoChars(code, 1, 2);
-            var decoy2 = swapTwoChars(code, 0, 3);
-            if (decoy1 !== code) list.push(decoy1);
-            if (decoy2 !== code && decoy2 !== decoy1) list.push(decoy2);
-            while (list.length < 3) {
-                var extra = randomCode();
-                if (list.indexOf(extra) === -1) list.push(extra);
-            }
-            for (var i = list.length - 1; i > 0; i--) {
-                var j = Math.floor(Math.random() * (i + 1));
-                var t = list[i];
-                list[i] = list[j];
-                list[j] = t;
-            }
-            return list;
+        function showError(message) {
+            errorEl.textContent = message || 'Kode tidak cocok. Silakan pilih kode yang sesuai.';
+            errorEl.style.display = 'block';
         }
 
-        function renderChallenge() {
-            currentCode = randomCode();
-            targetCodeEl.textContent = currentCode;
+        function hideError() {
+            errorEl.style.display = 'none';
+        }
+
+        function applyChallenge(imageUrl, options) {
+            loadingEl.style.display = 'flex';
+            challengeImg.style.opacity = '0.35';
+            challengeImg.onload = function () {
+                loadingEl.style.display = 'none';
+                challengeImg.style.opacity = '1';
+            };
+            challengeImg.onerror = function () {
+                loadingEl.style.display = 'none';
+                challengeImg.style.opacity = '1';
+                showError('Gagal memuat gambar CAPTCHA. Klik tombol muat ulang.');
+            };
+            challengeImg.src = imageUrl;
+
             optionsEl.innerHTML = '';
-
-            buildOptions(currentCode).forEach(function (opt) {
+            (options || []).forEach(function (opt) {
                 var btn = document.createElement('button');
                 btn.type = 'button';
                 btn.className = 'auth-captcha-option-btn';
                 btn.textContent = opt;
                 btn.addEventListener('click', function () {
-                    if (opt === currentCode) {
+                    if (isBusy) return;
+                    submitChoice(opt);
+                });
+                optionsEl.appendChild(btn);
+            });
+        }
+
+        function loadChallenge() {
+            if (isBusy) return;
+            setBusy(true);
+            loadingEl.style.display = 'flex';
+
+            fetch(CHALLENGE_URL, {
+                method: 'GET',
+                credentials: 'same-origin',
+                headers: {
+                    'Accept': 'application/json',
+                    'X-Requested-With': 'XMLHttpRequest'
+                }
+            })
+                .then(function (res) {
+                    return res.json().then(function (data) {
+                        return { ok: res.ok, data: data };
+                    });
+                })
+                .then(function (result) {
+                    if (result.ok && result.data && result.data.image_url && Array.isArray(result.data.options)) {
+                        applyChallenge(result.data.image_url, result.data.options);
+                    } else {
+                        loadingEl.style.display = 'none';
+                        showError((result.data && result.data.message) || 'Gagal memuat tantangan CAPTCHA.');
+                    }
+                })
+                .catch(function () {
+                    loadingEl.style.display = 'none';
+                    showError('Koneksi terganggu saat memuat CAPTCHA. Silakan coba lagi.');
+                })
+                .finally(function () {
+                    setBusy(false);
+                });
+        }
+
+        function submitChoice(choice) {
+            setBusy(true);
+            var csrfToken = getCsrfToken();
+
+            fetch(VERIFY_URL, {
+                method: 'POST',
+                credentials: 'same-origin',
+                headers: {
+                    'Content-Type': 'application/json',
+                    'Accept': 'application/json',
+                    'X-Requested-With': 'XMLHttpRequest',
+                    'X-CSRF-Token': csrfToken
+                },
+                body: JSON.stringify({
+                    choice: choice,
+                    _csrf_token: csrfToken
+                })
+            })
+                .then(function (res) {
+                    return res.json().then(function (data) {
+                        return { ok: res.ok, data: data };
+                    });
+                })
+                .then(function (result) {
+                    if (result.ok && result.data && result.data.verified) {
+                        hideError();
                         markVerified();
                         closeModal();
                         if (submitAfterVerify) {
                             submitAfterVerify = false;
                             form.submit();
                         }
-                    } else {
-                        errorEl.style.display = 'block';
-                        renderChallenge();
+                        return;
                     }
+
+                    showError((result.data && result.data.message) || 'Kode tidak cocok. Silakan pilih kode yang sesuai.');
+                    if (result.data && result.data.image_url && Array.isArray(result.data.options) && result.data.options.length > 0) {
+                        applyChallenge(result.data.image_url, result.data.options);
+                    } else {
+                        setBusy(false);
+                        loadChallenge();
+                        return;
+                    }
+                })
+                .catch(function () {
+                    showError('Gagal memverifikasi CAPTCHA. Silakan coba lagi.');
+                })
+                .finally(function () {
+                    setBusy(false);
                 });
-                optionsEl.appendChild(btn);
-            });
         }
 
         function markVerified() {
@@ -216,9 +317,9 @@
         }
 
         function openModal() {
-            errorEl.style.display = 'none';
-            renderChallenge();
+            hideError();
             modal.classList.add('is-open');
+            loadChallenge();
         }
 
         function closeModal() {
@@ -231,6 +332,11 @@
             openModal();
         });
 
+        refreshBtn.addEventListener('click', function () {
+            hideError();
+            loadChallenge();
+        });
+
         cancelBtn.addEventListener('click', function () {
             submitAfterVerify = false;
             closeModal();
@@ -238,6 +344,13 @@
 
         modal.addEventListener('click', function (e) {
             if (e.target === modal) {
+                submitAfterVerify = false;
+                closeModal();
+            }
+        });
+
+        document.addEventListener('keydown', function (e) {
+            if (e.key === 'Escape' && modal.classList.contains('is-open')) {
                 submitAfterVerify = false;
                 closeModal();
             }

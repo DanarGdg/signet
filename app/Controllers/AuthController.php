@@ -8,6 +8,7 @@ use App\Helpers\Session;
 use App\Helpers\Validator;
 use App\Models\AcademicUnit;
 use App\Models\User;
+use App\Services\CaptchaService;
 use Core\Controller;
 use Core\Request;
 use Core\Response;
@@ -28,6 +29,13 @@ class AuthController extends Controller {
     public function login(Request $request, Response $response): void {
         $identifier = trim((string) $request->input('identifier', ''));
         $password = (string) $request->input('password', '');
+
+        $captchaService = new CaptchaService();
+        if (!$captchaService->consumeVerification()) {
+            Session::set('old_input', ['identifier' => $identifier]);
+            Flash::set('danger', 'Silakan selesaikan verifikasi CAPTCHA terlebih dahulu.');
+            $this->redirect('/login');
+        }
 
         $validator = new Validator();
         if (!$validator->validate(['identifier' => $identifier, 'password' => $password], [
@@ -68,6 +76,7 @@ class AuthController extends Controller {
         }
 
         unset($user['password']);
+        Session::remove('old_input');
 
         // Inisialisasi profil sesi pengguna v2 (user_id, role, name, identifier, academic_unit_id, has_signature, has_pin)
         Session::set('user', $user);

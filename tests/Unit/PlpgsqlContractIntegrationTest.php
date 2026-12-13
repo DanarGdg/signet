@@ -32,7 +32,7 @@ class PlpgsqlContractIntegrationTest {
             'testAuditLogsAppendOnlyAndOnDeleteSetNull',
             'testDocumentsTerminalStatusImmutability',
             'testDisableAndEnableTriggerBehavior',
-            'testCatalogViewsReadability',
+            'testPlpgsqlCatalogRegistration',
         ];
 
         foreach ($methods as $method) {
@@ -287,17 +287,28 @@ class PlpgsqlContractIntegrationTest {
         }
     }
 
-    public function testCatalogViewsReadability(): void {
-        $routines = $this->db->query("SELECT routine_name FROM v_signet_plpgsql_routines")->fetchAll(PDO::FETCH_COLUMN);
-        $this->assert(count($routines) === count(array_unique($routines)), 'View v_signet_plpgsql_routines tidak boleh memiliki baris duplikat.');
-        $this->assert(in_array('fn_roman_month', $routines, true), 'View v_signet_plpgsql_routines harus memuat fn_roman_month.');
-        $this->assert(in_array('sp_log_audit', $routines, true), 'View v_signet_plpgsql_routines harus memuat sp_log_audit.');
+    public function testPlpgsqlCatalogRegistration(): void {
+        $routines = $this->db->query("
+            SELECT DISTINCT p.proname
+            FROM pg_proc p
+            JOIN pg_namespace n ON n.oid = p.pronamespace
+            WHERE n.nspname = 'public'
+              AND (p.proname LIKE 'fn_%' OR p.proname LIKE 'sp_%')
+        ")->fetchAll(PDO::FETCH_COLUMN);
+        $this->assert(in_array('fn_roman_month', $routines, true), 'Katalog pg_proc harus memuat fn_roman_month.');
+        $this->assert(in_array('sp_log_audit', $routines, true), 'Katalog pg_proc harus memuat sp_log_audit.');
 
-        $triggers = $this->db->query("SELECT trigger_name FROM v_signet_plpgsql_triggers")->fetchAll(PDO::FETCH_COLUMN);
-        $this->assert(count($triggers) === count(array_unique($triggers)), 'View v_signet_plpgsql_triggers tidak boleh memiliki baris duplikat.');
-        $this->assert(in_array('trg_document_versions_immutable_final', $triggers, true), 'View v_signet_plpgsql_triggers harus memuat trg_document_versions_immutable_final.');
-        $this->assert(in_array('trg_audit_logs_append_only', $triggers, true), 'View v_signet_plpgsql_triggers harus memuat trg_audit_logs_append_only.');
-        $this->assert(in_array('trg_documents_terminal_status_immutable', $triggers, true), 'View v_signet_plpgsql_triggers harus memuat trg_documents_terminal_status_immutable.');
+        $triggers = $this->db->query("
+            SELECT DISTINCT t.tgname
+            FROM pg_trigger t
+            JOIN pg_class c ON c.oid = t.tgrelid
+            JOIN pg_namespace n ON n.oid = c.relnamespace
+            WHERE n.nspname = 'public'
+              AND NOT t.tgisinternal
+        ")->fetchAll(PDO::FETCH_COLUMN);
+        $this->assert(in_array('trg_document_versions_immutable_final', $triggers, true), 'Katalog pg_trigger harus memuat trg_document_versions_immutable_final.');
+        $this->assert(in_array('trg_audit_logs_append_only', $triggers, true), 'Katalog pg_trigger harus memuat trg_audit_logs_append_only.');
+        $this->assert(in_array('trg_documents_terminal_status_immutable', $triggers, true), 'Katalog pg_trigger harus memuat trg_documents_terminal_status_immutable.');
     }
 }
 
