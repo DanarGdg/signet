@@ -372,7 +372,8 @@ class DocumentTemplate extends Model {
         array $row,
         ?int $staffUnitId = null,
         ?string $staffUnitType = null,
-        bool $isStaffKeuangan = false
+        bool $isStaffKeuangan = false,
+        ?int $staffParentId = null
     ): array {
         $catBadge = self::resolveCategoryBadge(
             (string) $row['name'],
@@ -394,12 +395,20 @@ class DocumentTemplate extends Model {
 
         $templateUnitId = isset($row['academic_unit_id']) ? (int) $row['academic_unit_id'] : null;
         $templateParentId = isset($row['academic_unit_parent_id']) ? (int) $row['academic_unit_parent_id'] : null;
+        $templateUnitName = $templateUnitId !== null && isset($row['academic_unit_name']) ? (string) $row['academic_unit_name'] : null;
+        $templateUnitType = $templateUnitId !== null && isset($row['academic_unit_type']) ? strtolower(trim((string) $row['academic_unit_type'])) : null;
+        $templateUnitCode = $templateUnitId !== null && isset($row['academic_unit_code']) ? (string) $row['academic_unit_code'] : null;
         $fileMeta = self::resolveFileMetadata($row);
 
         $formatted = [
             'id'                     => (int) $row['id'],
             'document_type_id'       => (int) $row['document_type_id'],
             'academic_unit_id'       => $templateUnitId,
+            'academic_unit_name'     => $templateUnitName,
+            'academic_unit_type'     => $templateUnitType,
+            'academic_unit_code'     => $templateUnitCode,
+            'unit_scope_type'        => $templateUnitId === null ? 'global' : ($templateUnitType ?: 'unit'),
+            'unit_scope_label'       => self::resolveUnitScopeLabel($templateUnitId, $templateUnitName, $templateUnitType),
             'name'                   => $row['name'],
             'description'            => (string) ($row['description'] ?? ''),
             'category_badge'         => $catBadge,
@@ -421,24 +430,74 @@ class DocumentTemplate extends Model {
         ];
 
         if ($staffUnitId !== null) {
-            $formatted['can_manage'] = self::evaluateCanManage(
+            $canEdit = self::evaluateCanEdit(
+                $templateUnitId,
+                $templateParentId,
+                $staffUnitId,
+                $staffUnitType ?? '',
+                $staffParentId,
+                $isStaffKeuangan
+            );
+            $canDelete = self::evaluateCanDelete(
                 $templateUnitId,
                 $templateParentId,
                 $staffUnitId,
                 $staffUnitType ?? '',
                 $isStaffKeuangan
             );
+            $formatted['can_manage'] = $canEdit;
+            $formatted['can_edit'] = $canEdit;
+            $formatted['can_delete'] = $canDelete;
+            $formatted['can_toggle_active'] = $canDelete;
         }
 
         return $formatted;
     }
 
     /**
-     * Mengevaluasi hak mutasi template tanpa query tambahan.
+     * Mengevaluasi hak pembaruan template (Edit Info, Unggah Versi Baru, Aktivasi Versi) tanpa query tambahan (ADR-0024).
      * - Staff TU Keuangan selalu read-only (ADR-0018).
      * - Template global (academic_unit_id IS NULL) selalu read-only bagi seluruh Staff TU.
+     * - Staff TU Jurusan: unit jurusannya dan seluruh prodi anak di bawahnya.
+     * - Staff TU Program Studi: unit prodinya sendiri dan unit jurusan induknya.
      */
-    private static function evaluateCanManage(
+    private static function evaluateCanEdit(
+        ?int $templateUnitId,
+        ?int $templateParentId,
+        int $staffUnitId,
+        string $staffUnitType,
+        ?int $staffParentId = null,
+        bool $isStaffKeuangan = false
+    ): bool {
+        if ($isStaffKeuangan || $staffUnitId <= 0) {
+            return false;
+        }
+        $tplUnitId = $templateUnitId ?? 0;
+        if ($tplUnitId <= 0) {
+            return false;
+        }
+        $normalizedType = strtolower(trim($staffUnitType));
+
+        if ($normalizedType === 'jurusan') {
+            return $tplUnitId === $staffUnitId
+                || ($templateParentId ?? 0) === $staffUnitId;
+        }
+
+        if ($normalizedType === 'prodi') {
+            return $tplUnitId === $staffUnitId
+                || (($staffParentId ?? 0) > 0 && $tplUnitId === $staffParentId);
+        }
+
+        return false;
+    }
+
+    /**
+     * Mengevaluasi hak siklus hidup destruktif template (Hapus & ubah status Aktif/Nonaktif) tanpa query tambahan (ADR-0024).
+     * - Staff TU Keuangan & template global (NULL): selalu false.
+     * - Staff TU Jurusan: unit jurusannya dan seluruh prodi anak di bawahnya.
+     * - Staff TU Program Studi: hanya template milik unit prodinya sendiri (tidak mencakup jurusan induk).
+     */
+    private static function evaluateCanDelete(
         ?int $templateUnitId,
         ?int $templateParentId,
         int $staffUnitId,
@@ -467,25 +526,66 @@ class DocumentTemplate extends Model {
     }
 
     /**
-     * Mengambil tipe Unit Akademik ('prodi'|'jurusan') sekali saja untuk penghitungan can_manage tanpa N+1.
+     * Mengambil tipe dan parent_id Unit Akademik sekali saja untuk evaluasi izin tanpa N+1.
+     *
+     * @return array{type: ?string, parent_id: ?int}
      */
-    private function resolveUnitTypeById(?int $unitId): ?string {
+    private function resolveUnitContextById(?int $unitId): array {
         if ($unitId === null || $unitId <= 0) {
-            return null;
+            return ['type' => null, 'parent_id' => null];
         }
-        $stmt = $this->db->prepare("SELECT type FROM academic_units WHERE id = :id LIMIT 1");
+        $stmt = $this->db->prepare("SELECT type, parent_id FROM academic_units WHERE id = :id LIMIT 1");
         $stmt->execute(['id' => $unitId]);
-        $type = $stmt->fetchColumn();
-        return $type !== false ? strtolower(trim((string) $type)) : null;
+        $row = $stmt->fetch(\PDO::FETCH_ASSOC);
+        if (!$row) {
+            return ['type' => null, 'parent_id' => null];
+        }
+        return [
+            'type'      => isset($row['type']) ? strtolower(trim((string) $row['type'])) : null,
+            'parent_id' => !empty($row['parent_id']) ? (int) $row['parent_id'] : null,
+        ];
     }
 
     /**
-     * Membangun klausa WHERE dan parameter filter untuk template Staff TU.
+     * Menghasilkan label cakupan unit pemilik template untuk antarmuka Staff TU (Prodi ..., Jurusan ..., atau Global).
+     */
+    public static function resolveUnitScopeLabel(?int $templateUnitId, ?string $unitName, ?string $unitType): string {
+        if ($templateUnitId === null || $templateUnitId <= 0) {
+            return 'Global';
+        }
+        $cleanName = trim((string) $unitName);
+        $normalizedType = strtolower(trim((string) $unitType));
+
+        if ($normalizedType === 'prodi') {
+            if ($cleanName === '') {
+                return 'Prodi';
+            }
+            if (stripos($cleanName, 'prodi ') === 0 || stripos($cleanName, 'program studi ') === 0) {
+                return $cleanName;
+            }
+            return 'Prodi ' . $cleanName;
+        }
+
+        if ($normalizedType === 'jurusan') {
+            if ($cleanName === '') {
+                return 'Jurusan';
+            }
+            if (stripos($cleanName, 'jurusan ') === 0) {
+                return $cleanName;
+            }
+            return 'Jurusan ' . $cleanName;
+        }
+
+        return $cleanName !== '' ? $cleanName : 'Global';
+    }
+
+    /**
+     * Membangun klausa WHERE dan parameter filter untuk template Staff TU (mencakup aktif dan nonaktif per ADR-0024).
      *
      * @return array{where: string, params: array<string, mixed>}
      */
     private function buildStaffTemplateWhere(?string $search = null, ?int $unitId = null): array {
-        $where = " WHERE dt.is_active = 1";
+        $where = " WHERE 1 = 1";
         $params = [];
         if ($unitId !== null) {
             if ($unitId <= 0) {
@@ -527,6 +627,9 @@ class DocumentTemplate extends Model {
                    dty.system_placeholders AS type_system_placeholders,
                    COALESCE(st.name, lt.name, stu.name, u.email, 'Staff TU') AS uploader_name,
                    COALESCE(au.name, 'Semua Unit') AS unit_name,
+                   au.name AS academic_unit_name,
+                   au.type AS academic_unit_type,
+                   au.code AS academic_unit_code,
                    au.parent_id AS academic_unit_parent_id,
                    dtv.id AS current_version_id,
                    dtv.version_string,
@@ -566,11 +669,17 @@ class DocumentTemplate extends Model {
     ): array {
         $filter = $this->buildStaffTemplateWhere($search, $unitId);
         $rows = $this->queryStaffTemplateRows($filter['where'], $filter['params']);
-        $staffUnitType = $this->resolveUnitTypeById($unitId);
+        $staffUnitCtx = $this->resolveUnitContextById($unitId);
 
         $items = [];
         foreach ($rows as $row) {
-            $item = $this->formatStaffTemplateRow($row, $unitId, $staffUnitType, $isStaffKeuangan);
+            $item = $this->formatStaffTemplateRow(
+                $row,
+                $unitId,
+                $staffUnitCtx['type'],
+                $isStaffKeuangan,
+                $staffUnitCtx['parent_id']
+            );
             if (!empty($category) && $category !== 'semua' && $category !== 'Semua') {
                 if (strtolower($item['category_badge']) !== strtolower($category)) {
                     continue;
@@ -687,8 +796,17 @@ class DocumentTemplate extends Model {
         $offset = ($page - 1) * $perPage;
 
         $rows = $this->queryStaffTemplateRows($filter['where'], $filter['params'], $perPage, $offset);
-        $staffUnitType = $this->resolveUnitTypeById($unitId);
-        $items = array_map(fn ($row) => $this->formatStaffTemplateRow($row, $unitId, $staffUnitType, $isStaffKeuangan), $rows);
+        $staffUnitCtx = $this->resolveUnitContextById($unitId);
+        $items = array_map(
+            fn ($row) => $this->formatStaffTemplateRow(
+                $row,
+                $unitId,
+                $staffUnitCtx['type'],
+                $isStaffKeuangan,
+                $staffUnitCtx['parent_id']
+            ),
+            $rows
+        );
 
         return [
             'items'       => $items,
@@ -905,13 +1023,20 @@ class DocumentTemplate extends Model {
     }
 
     /**
-     * Memeriksa apakah Staff TU berhak memodifikasi/mengaktifkan versi template (mutasi).
+     * Memeriksa apakah Staff TU berhak menyunting metadata, mengunggah versi baru, atau mengaktifkan versi template (ADR-0024).
      * - Staff TU Keuangan: selalu false (read-only per ADR-0018).
      * - Template global (NULL): selalu false (read-only bagi seluruh Staff TU).
      * - Staff TU Jurusan: unit jurusannya dan seluruh prodi anak di bawah jurusannya.
-     * - Staff TU Program Studi: hanya template milik unit prodi-nya sendiri.
+     * - Staff TU Program Studi: unit prodi miliknya sendiri dan unit jurusan induknya.
      */
     public function staffCanManageTemplate(int $templateId, int $staffUnitId, bool $isStaffKeuangan = false): bool {
+        return $this->staffCanEditTemplate($templateId, $staffUnitId, $isStaffKeuangan);
+    }
+
+    /**
+     * Memeriksa hak pembaruan template (Edit Info, Unggah Versi Baru, Aktivasi Versi) sesuai ADR-0024.
+     */
+    public function staffCanEditTemplate(int $templateId, int $staffUnitId, bool $isStaffKeuangan = false): bool {
         if ($isStaffKeuangan) {
             return false;
         }
@@ -920,13 +1045,43 @@ class DocumentTemplate extends Model {
             return false;
         }
 
-        return self::evaluateCanManage(
+        return self::evaluateCanEdit(
+            isset($row['academic_unit_id']) ? (int) $row['academic_unit_id'] : null,
+            isset($row['tpl_parent_id']) ? (int) $row['tpl_parent_id'] : null,
+            $staffUnitId,
+            (string) ($row['staff_unit_type'] ?? ''),
+            !empty($row['staff_parent_id']) ? (int) $row['staff_parent_id'] : null,
+            false
+        );
+    }
+
+    /**
+     * Memeriksa hak destruktif (Hapus template) sesuai ADR-0024.
+     * Staff TU Program Studi hanya berwenang pada template milik unit prodinya sendiri.
+     */
+    public function staffCanDeleteTemplate(int $templateId, int $staffUnitId, bool $isStaffKeuangan = false): bool {
+        if ($isStaffKeuangan) {
+            return false;
+        }
+        $row = $this->fetchTemplateUnitRelation($templateId, $staffUnitId);
+        if ($row === null) {
+            return false;
+        }
+
+        return self::evaluateCanDelete(
             isset($row['academic_unit_id']) ? (int) $row['academic_unit_id'] : null,
             isset($row['tpl_parent_id']) ? (int) $row['tpl_parent_id'] : null,
             $staffUnitId,
             (string) ($row['staff_unit_type'] ?? ''),
             false
         );
+    }
+
+    /**
+     * Memeriksa hak mengubah status Aktif/Nonaktif template sesuai ADR-0024.
+     */
+    public function staffCanToggleTemplateActive(int $templateId, int $staffUnitId, bool $isStaffKeuangan = false): bool {
+        return $this->staffCanDeleteTemplate($templateId, $staffUnitId, $isStaffKeuangan);
     }
 
     /**

@@ -49,12 +49,10 @@ $canCreateTemplate = isset($canCreateTemplate) ? (bool) $canCreateTemplate : tru
         flex-wrap: wrap;
         gap: 6px;
     }
-    .staff-templates-table .staff-template-filename {
-        word-break: break-all;
-    }
     .staff-templates-table .staff-actions-group {
         display: flex !important;
-        flex-wrap: wrap !important;
+        flex-wrap: nowrap !important;
+        align-items: center !important;
         justify-content: flex-start !important;
         gap: 8px !important;
         width: 100%;
@@ -62,10 +60,13 @@ $canCreateTemplate = isset($canCreateTemplate) ? (bool) $canCreateTemplate : tru
         border-top: 1px solid #EEF2F6;
         margin-top: 4px;
     }
-    .staff-templates-table .btn-unduh-teal,
-    .staff-templates-table .btn-unggah-outline {
+    .staff-templates-table .btn-unduh-teal {
         flex: 1 1 auto;
         justify-content: center;
+    }
+    .staff-templates-table .btn-template-preview,
+    .staff-templates-table .btn-template-kebab {
+        flex: 0 0 36px;
     }
 }
 
@@ -144,10 +145,10 @@ $canCreateTemplate = isset($canCreateTemplate) ? (bool) $canCreateTemplate : tru
                 <thead>
                     <tr style="background: #F1F5FA; border-bottom: 1px solid #DDE3EC;">
                         <th style="padding: 12px 16px 12px 24px; font-size: 12px; font-weight: 700; color: #737780; letter-spacing: 0.6px; text-transform: uppercase;">TEMPLATE</th>
-                        <th style="padding: 12px 12px; font-size: 12px; font-weight: 700; color: #737780; letter-spacing: 0.6px; text-transform: uppercase; text-align: center;">VERSI</th>
-                        <th style="padding: 12px 12px; font-size: 12px; font-weight: 700; color: #737780; letter-spacing: 0.6px; text-transform: uppercase; text-align: center;">PENANDA</th>
-                        <th style="padding: 12px 16px; font-size: 12px; font-weight: 700; color: #737780; letter-spacing: 0.6px; text-transform: uppercase;">DIPERBARUI</th>
-                        <th style="padding: 12px 20px; font-size: 12px; font-weight: 700; color: #737780; letter-spacing: 0.6px; text-transform: uppercase; text-align: center;">AKSI</th>
+                        <th style="padding: 12px 12px; font-size: 12px; font-weight: 700; color: #737780; letter-spacing: 0.6px; text-transform: uppercase; text-align: center; white-space: nowrap;">VERSI</th>
+                        <th style="padding: 12px 12px; font-size: 12px; font-weight: 700; color: #737780; letter-spacing: 0.6px; text-transform: uppercase; text-align: center; white-space: nowrap;">PENANDA</th>
+                        <th style="padding: 12px 16px; font-size: 12px; font-weight: 700; color: #737780; letter-spacing: 0.6px; text-transform: uppercase; white-space: nowrap;">DIPERBARUI</th>
+                        <th style="padding: 12px 24px 12px 12px; font-size: 12px; font-weight: 700; color: #737780; letter-spacing: 0.6px; text-transform: uppercase; text-align: right; white-space: nowrap; width: 1%;">AKSI</th>
                     </tr>
                 </thead>
                 <tbody>
@@ -169,6 +170,26 @@ $canCreateTemplate = isset($canCreateTemplate) ? (bool) $canCreateTemplate : tru
                             $updatedAt = $t['updated_at_formatted'] ?? ($t['updated_at'] ?? '-');
                             $updatedBy = $t['uploader_name'] ?? ($t['updated_by'] ?? '-');
                             $isLast = ($idx === count($templates) - 1);
+                            $unitScopeType = strtolower(trim((string) ($t['unit_scope_type'] ?? '')));
+                            $unitScopeLabel = trim((string) ($t['unit_scope_label'] ?? ''));
+                            if ($unitScopeLabel === '' && array_key_exists('academic_unit_id', $t)) {
+                                $tplUnitIdVal = $t['academic_unit_id'] !== null ? (int) $t['academic_unit_id'] : null;
+                                $tplUnitTypeVal = isset($t['academic_unit_type']) ? (string) $t['academic_unit_type'] : null;
+                                $unitScopeLabel = \App\Models\DocumentTemplate::resolveUnitScopeLabel(
+                                    $tplUnitIdVal,
+                                    isset($t['academic_unit_name']) ? (string) $t['academic_unit_name'] : null,
+                                    $tplUnitTypeVal
+                                );
+                                if ($unitScopeType === '') {
+                                    $unitScopeType = $tplUnitIdVal === null ? 'global' : (strtolower(trim((string) $tplUnitTypeVal)) ?: 'unit');
+                                }
+                            }
+                            $unitScopeClass = match ($unitScopeType) {
+                                'jurusan' => 'badge-unit-scope badge-unit-scope-jurusan',
+                                'prodi'   => 'badge-unit-scope badge-unit-scope-prodi',
+                                'global'  => 'badge-unit-scope badge-unit-scope-global',
+                                default   => 'badge-unit-scope',
+                            };
                             ?>
                             <tr style="<?= $isLast ? 'border-bottom: none;' : 'border-bottom: 1px solid #DDE3EC;' ?>">
                                 <!-- Column 1: TEMPLATE -->
@@ -190,12 +211,11 @@ $canCreateTemplate = isset($canCreateTemplate) ? (bool) $canCreateTemplate : tru
                                             </div>
                                             <div class="staff-template-sub-row">
                                                 <span class="badge-cat-pill"><?= e($categoryBadge) ?></span>
-                                                <span class="staff-template-filename"><?= e($fileName) ?></span>
-                                                <?php if (!empty($t['can_preview_inline'])): ?>
-                                                    <span style="display: inline-block; padding: 2px 7px; border-radius: 4px; background: #DCFCE7; color: #166534; font-size: 11px; font-weight: 600;">Preview PDF</span>
+                                                <?php if ($unitScopeLabel !== ''): ?>
+                                                    <span class="<?= e($unitScopeClass) ?>"><?= e($unitScopeLabel) ?></span>
                                                 <?php endif; ?>
                                                 <?php if ((int) ($t['is_active'] ?? 1) === 0): ?>
-                                                    <span style="display: inline-block; padding: 2px 7px; border-radius: 4px; background: #FEE2E2; color: #991B1B; font-size: 11px; font-weight: 600;">Nonaktif</span>
+                                                    <span class="badge-template-inactive">Nonaktif</span>
                                                 <?php endif; ?>
                                             </div>
                                         </div>
@@ -225,20 +245,23 @@ $canCreateTemplate = isset($canCreateTemplate) ? (bool) $canCreateTemplate : tru
                                 </td>
 
                                 <!-- Column 5: AKSI -->
-                                <td style="padding: 18px 24px; vertical-align: middle; text-align: right;">
+                                <td style="padding: 18px 24px 18px 12px; vertical-align: middle; text-align: right; white-space: nowrap;">
+                                    <?php
+                                    $canEditRow = array_key_exists('can_edit', $t)
+                                        ? !empty($t['can_edit'])
+                                        : (!array_key_exists('can_manage', $t) || !empty($t['can_manage']));
+                                    $canDeleteRow = array_key_exists('can_delete', $t)
+                                        ? !empty($t['can_delete'])
+                                        : (!array_key_exists('can_manage', $t) || !empty($t['can_manage']));
+                                    $canToggleActiveRow = array_key_exists('can_toggle_active', $t)
+                                        ? !empty($t['can_toggle_active'])
+                                        : $canDeleteRow;
+                                    $nextVerAttr = (string) ($t['next_version'] ?? ('v' . (((int) ($t['version_number'] ?? 1)) + 1) . '.0'));
+                                    $tplUnitIdAttr = !empty($t['academic_unit_id']) ? (int) $t['academic_unit_id'] : 0;
+                                    $kebabMenuId = 'template-kebab-menu-' . $tplId;
+                                    ?>
                                     <div class="staff-actions-group">
-                                        <?php if (!empty($t['can_preview_inline'])): ?>
-                                        <!-- Preview PDF -->
-                                        <a href="<?= base_url('/staff/templates/' . $tplId . '/preview') ?>" target="_blank" rel="noopener noreferrer" class="btn-icon-square" title="Pratinjau PDF" style="width: auto; padding: 0 10px; gap: 5px; font-size: 12px; font-weight: 600; color: #0C7D9E; text-decoration: none;">
-                                            <svg width="13" height="13" viewBox="0 0 16 16" fill="none" xmlns="http://www.w3.org/2000/svg">
-                                                <path d="M1.333 8C1.333 8 3.667 3.333 8 3.333C12.333 3.333 14.667 8 14.667 8C14.667 8 12.333 12.667 8 12.667C3.667 12.667 1.333 8 1.333 8Z" stroke="#0C7D9E" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round"/>
-                                                <circle cx="8" cy="8" r="2" stroke="#0C7D9E" stroke-width="1.3"/>
-                                            </svg>
-                                            <span>Preview</span>
-                                        </a>
-                                        <?php endif; ?>
-
-                                        <!-- Unduh -->
+                                        <!-- Unduh (Aksi Primer) -->
                                         <a href="<?= base_url('/staff/templates/' . $tplId . '/download') ?>" class="btn-unduh-teal">
                                             <svg width="11" height="11" viewBox="0 0 12 12" fill="none" xmlns="http://www.w3.org/2000/svg">
                                                 <path d="M6 1.5V8.25M6 8.25L3.375 5.625M6 8.25L8.625 5.625M1.5 10.5H10.5" stroke="white" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/>
@@ -246,60 +269,91 @@ $canCreateTemplate = isset($canCreateTemplate) ? (bool) $canCreateTemplate : tru
                                             <span>Unduh</span>
                                         </a>
 
-                                        <?php
-                                        $canManageRow = !array_key_exists('can_manage', $t) || !empty($t['can_manage']);
-                                        $nextVerAttr = (string) ($t['next_version'] ?? ('v' . (((int) ($t['version_number'] ?? 1)) + 1) . '.0'));
-                                        ?>
-                                        <?php if ($canManageRow): ?>
-                                        <!-- Edit Template -->
-                                        <button type="button" class="btn-icon-square btn-open-edit-modal" title="Edit Template"
-                                                data-id="<?= $tplId ?>"
-                                                data-name="<?= e($tplName) ?>"
-                                                data-doc-type-id="<?= (int) ($t['document_type_id'] ?? 0) ?>"
-                                                data-category="<?= e($categoryBadge) ?>"
-                                                data-description="<?= e((string) ($t['description'] ?? '')) ?>"
-                                                data-is-active="<?= (int) ($t['is_active'] ?? 1) ?>"
-                                                data-has-preview="<?= !empty($t['can_preview_inline']) ? '1' : '0' ?>"
-                                                style="cursor: pointer;">
-                                            <svg width="13" height="13" viewBox="0 0 14 14" fill="none" xmlns="http://www.w3.org/2000/svg">
-                                                <path d="M8.5 2.5L11.5 5.5M1.75 12.25H4.75L11.875 5.125C12.275 4.725 12.5 4.182 12.5 3.616C12.5 3.05 12.275 2.507 11.875 2.107C11.475 1.707 10.932 1.482 10.366 1.482C9.8 1.482 9.257 1.707 8.857 2.107L1.75 9.25V12.25Z" stroke="#5B6B82" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round"/>
-                                            </svg>
-                                        </button>
-
-                                        <!-- Unggah Versi Baru -->
-                                        <button type="button" class="btn-unggah-outline btn-open-upload-modal"
-                                                data-id="<?= $tplId ?>"
-                                                data-name="<?= e($tplName) ?>"
-                                                data-version="<?= e($version) ?>"
-                                                data-next-version="<?= e($nextVerAttr) ?>"
-                                                data-placeholders-count="<?= $placeholdersCount ?>"
-                                                data-filename="<?= e($fileName) ?>">
-                                            <svg width="11" height="11" viewBox="0 0 12 12" fill="none" xmlns="http://www.w3.org/2000/svg">
-                                                <path d="M6 8.25V1.5M6 1.5L3.375 4.125M6 1.5L8.625 4.125M1.5 10.5H10.5" stroke="#0C7D9E" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/>
-                                            </svg>
-                                            <span>Unggah Versi Baru</span>
-                                        </button>
-                                        <?php endif; ?>
-
-                                        <!-- Riwayat Versi Icon Button -->
-                                        <a href="<?= base_url('/staff/templates/' . $tplId . '/versions') ?>" class="btn-icon-square" title="Riwayat Versi Update">
-                                            <svg width="14" height="14" viewBox="0 0 14 14" fill="none" xmlns="http://www.w3.org/2000/svg">
-                                                <path d="M7 12.25C9.8995 12.25 12.25 9.8995 12.25 7C12.25 4.1005 9.8995 1.75 7 1.75C4.1005 1.75 1.75 4.1005 1.75 7C1.75 9.8995 4.1005 12.25 7 12.25Z" stroke="#5B6B82" stroke-width="1.3"/>
-                                                <path d="M7 4.375V7L8.75 8.75" stroke="#5B6B82" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round"/>
+                                        <?php if (!empty($t['can_preview_inline'])): ?>
+                                        <!-- Preview PDF (Ikon Mata Saja) -->
+                                        <a href="<?= base_url('/staff/templates/' . $tplId . '/preview') ?>" target="_blank" rel="noopener noreferrer" class="btn-icon-square btn-template-preview" title="Pratinjau PDF" aria-label="Pratinjau PDF <?= e($tplName) ?>">
+                                            <svg width="15" height="15" viewBox="0 0 16 16" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+                                                <path d="M1.333 8C1.333 8 3.667 3.333 8 3.333C12.333 3.333 14.667 8 14.667 8C14.667 8 12.333 12.667 8 12.667C3.667 12.667 1.333 8 1.333 8Z" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/>
+                                                <circle cx="8" cy="8" r="2" stroke="currentColor" stroke-width="1.4"/>
                                             </svg>
                                         </a>
+                                        <?php endif; ?>
 
-                                        <?php if ($canManageRow): ?>
-                                        <!-- Hapus Template -->
-                                        <form method="POST" action="<?= base_url('/staff/templates/' . $tplId . '/delete') ?>" style="margin: 0; display: inline-flex;" onsubmit="return confirm('Hapus template surat &quot;<?= e($tplName) ?>&quot; beserta seluruh riwayat versinya?');">
-                                            <?= csrf_field() ?>
-                                            <button type="submit" class="btn-icon-square" title="Hapus Template" style="cursor: pointer; border-color: #FECACA; background: #FEF2F2;">
-                                                <svg width="13" height="13" viewBox="0 0 14 14" fill="none" xmlns="http://www.w3.org/2000/svg">
-                                                    <path d="M2.333 3.5H11.667M5.25 3.5V2.333C5.25 1.98 5.39 1.64 5.64 1.39C5.89 1.14 6.23 1 6.583 1H7.417C7.77 1 8.11 1.14 8.36 1.39C8.61 1.64 8.75 1.98 8.75 2.333V3.5M10.5 3.5V11.667C10.5 12.02 10.36 12.36 10.11 12.61C9.86 12.86 9.52 13 9.167 13H4.833C4.48 13 4.14 12.86 3.89 12.61C3.64 12.36 3.5 12.02 3.5 11.667V3.5H10.5Z" stroke="#DC2626" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round"/>
+                                        <!-- Menu Aksi Kebab (⋮) -->
+                                        <div class="template-kebab-wrap">
+                                            <button type="button"
+                                                    class="btn-icon-square btn-template-kebab"
+                                                    aria-haspopup="menu"
+                                                    aria-expanded="false"
+                                                    aria-controls="<?= e($kebabMenuId) ?>"
+                                                    data-kebab-target="<?= e($kebabMenuId) ?>"
+                                                    title="Aksi lainnya"
+                                                    aria-label="Aksi lainnya untuk <?= e($tplName) ?>">
+                                                <svg width="16" height="16" viewBox="0 0 16 16" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+                                                    <circle cx="8" cy="3.25" r="1.25" fill="currentColor"/>
+                                                    <circle cx="8" cy="8" r="1.25" fill="currentColor"/>
+                                                    <circle cx="8" cy="12.75" r="1.25" fill="currentColor"/>
                                                 </svg>
                                             </button>
-                                        </form>
-                                        <?php endif; ?>
+                                            <div id="<?= e($kebabMenuId) ?>" class="template-kebab-menu" role="menu" aria-hidden="true" hidden>
+                                                <a href="<?= base_url('/staff/templates/' . $tplId . '/versions') ?>" class="template-kebab-item" role="menuitem">
+                                                    <svg width="14" height="14" viewBox="0 0 14 14" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+                                                        <path d="M7 12.25C9.8995 12.25 12.25 9.8995 12.25 7C12.25 4.1005 9.8995 1.75 7 1.75C4.1005 1.75 1.75 4.1005 1.75 7C1.75 9.8995 4.1005 12.25 7 12.25Z" stroke="currentColor" stroke-width="1.3"/>
+                                                        <path d="M7 4.375V7L8.75 8.75" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round"/>
+                                                    </svg>
+                                                    <span>Riwayat Versi</span>
+                                                </a>
+
+                                                <?php if ($canEditRow): ?>
+                                                <button type="button"
+                                                        class="template-kebab-item btn-open-upload-modal"
+                                                        role="menuitem"
+                                                        data-id="<?= $tplId ?>"
+                                                        data-name="<?= e($tplName) ?>"
+                                                        data-version="<?= e($version) ?>"
+                                                        data-next-version="<?= e($nextVerAttr) ?>"
+                                                        data-placeholders-count="<?= $placeholdersCount ?>"
+                                                        data-filename="<?= e($fileName) ?>">
+                                                    <svg width="14" height="14" viewBox="0 0 14 14" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+                                                        <path d="M7 9.625V1.75M7 1.75L4 4.75M7 1.75L10 4.75M1.75 12.25H12.25" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round"/>
+                                                    </svg>
+                                                    <span>Unggah Versi Baru</span>
+                                                </button>
+
+                                                <button type="button"
+                                                        class="template-kebab-item btn-open-edit-modal"
+                                                        role="menuitem"
+                                                        data-id="<?= $tplId ?>"
+                                                        data-name="<?= e($tplName) ?>"
+                                                        data-doc-type-id="<?= (int) ($t['document_type_id'] ?? 0) ?>"
+                                                        data-category="<?= e($categoryBadge) ?>"
+                                                        data-description="<?= e((string) ($t['description'] ?? '')) ?>"
+                                                        data-is-active="<?= (int) ($t['is_active'] ?? 1) ?>"
+                                                        data-has-preview="<?= !empty($t['can_preview_inline']) ? '1' : '0' ?>"
+                                                        data-unit-scope-type="<?= e($unitScopeType) ?>"
+                                                        data-unit-id="<?= $tplUnitIdAttr ?>"
+                                                        data-can-toggle-active="<?= $canToggleActiveRow ? '1' : '0' ?>">
+                                                    <svg width="14" height="14" viewBox="0 0 14 14" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+                                                        <path d="M8.5 2.5L11.5 5.5M1.75 12.25H4.75L11.875 5.125C12.275 4.725 12.5 4.182 12.5 3.616C12.5 3.05 12.275 2.507 11.875 2.107C11.475 1.707 10.932 1.482 10.366 1.482C9.8 1.482 9.257 1.707 8.857 2.107L1.75 9.25V12.25Z" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round"/>
+                                                    </svg>
+                                                    <span>Edit Info</span>
+                                                </button>
+                                                <?php endif; ?>
+
+                                                <?php if ($canDeleteRow): ?>
+                                                <div class="template-kebab-divider" role="separator"></div>
+                                                <form method="POST" action="<?= base_url('/staff/templates/' . $tplId . '/delete') ?>" class="template-kebab-delete-form" onsubmit="return confirm('Hapus template surat &quot;<?= e($tplName) ?>&quot; beserta seluruh riwayat versinya?');">
+                                                    <?= csrf_field() ?>
+                                                    <button type="submit" class="template-kebab-item template-kebab-item-danger" role="menuitem">
+                                                        <svg width="14" height="14" viewBox="0 0 14 14" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+                                                            <path d="M2.333 3.5H11.667M5.25 3.5V2.333C5.25 1.98 5.39 1.64 5.64 1.39C5.89 1.14 6.23 1 6.583 1H7.417C7.77 1 8.11 1.14 8.36 1.39C8.61 1.64 8.75 1.98 8.75 2.333V3.5M10.5 3.5V11.667C10.5 12.02 10.36 12.36 10.11 12.61C9.86 12.86 9.52 13 9.167 13H4.833C4.48 13 4.14 12.86 3.89 12.61C3.64 12.36 3.5 12.02 3.5 11.667V3.5H10.5Z" stroke="currentColor" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round"/>
+                                                        </svg>
+                                                        <span>Hapus</span>
+                                                    </button>
+                                                </form>
+                                                <?php endif; ?>
+                                            </div>
+                                        </div>
                                     </div>
                                 </td>
                             </tr>
@@ -638,10 +692,19 @@ $canCreateTemplate = isset($canCreateTemplate) ? (bool) $canCreateTemplate : tru
                     <label style="display: block; font-size: 12px; font-weight: 600; color: #5B6B82; text-transform: uppercase; margin-bottom: 6px;">JENIS DOKUMEN</label>
                     <select id="input-edit-doc-type" name="document_type_id" required style="width: 100%; padding: 11px 14px; border: 1px solid #CBD5E1; border-radius: 8px; font-size: 15px; color: #0F172A; background: #FFFFFF; font-family: inherit;">
                         <?php foreach (($eligibleDocTypes ?? []) as $dtOpt): ?>
-                            <?php $dtUnitLabel = !empty($dtOpt['academic_unit_name']) ? (' · ' . $dtOpt['academic_unit_name']) : ' · Global'; ?>
-                            <option value="<?= (int) $dtOpt['id'] ?>"><?= e((string) ($dtOpt['name'] ?? '')) ?><?= e($dtUnitLabel) ?></option>
+                            <?php
+                            $dtUnitId = !empty($dtOpt['academic_unit_id']) ? (int) $dtOpt['academic_unit_id'] : 0;
+                            $dtUnitType = $dtUnitId > 0
+                                ? strtolower(trim((string) ($dtOpt['academic_unit_type'] ?? '')))
+                                : 'global';
+                            $dtUnitLabel = !empty($dtOpt['academic_unit_name']) ? (' · ' . $dtOpt['academic_unit_name']) : ' · Global';
+                            ?>
+                            <option value="<?= (int) $dtOpt['id'] ?>" data-unit-id="<?= $dtUnitId ?>" data-unit-type="<?= e($dtUnitType) ?>"><?= e((string) ($dtOpt['name'] ?? '')) ?><?= e($dtUnitLabel) ?></option>
                         <?php endforeach; ?>
                     </select>
+                    <div id="edit-doc-type-scope-hint" style="display: none; font-size: 12px; color: #0369A1; margin-top: 4px;">
+                        Template tingkat jurusan hanya dapat menggunakan Jenis Dokumen berlingkup jurusan terkait atau global.
+                    </div>
                 </div>
 
                 <div>
@@ -664,10 +727,16 @@ $canCreateTemplate = isset($canCreateTemplate) ? (bool) $canCreateTemplate : tru
                     <div id="edit-preview-status-hint" style="font-size: 12px; color: #64748B; margin-top: 4px;">Biarkan kosong jika tidak ingin mengubah file pratinjau PDF.</div>
                 </div>
 
-                <label style="display: flex; align-items: center; gap: 8px; font-size: 13px; font-weight: 600; color: #1E293B; cursor: pointer;">
-                    <input type="checkbox" id="input-edit-is-active" name="is_active" value="1" checked style="width: 16px; height: 16px; accent-color: #0C7D9E;">
-                    <span>Aktif (tampilkan di katalog template pengguna)</span>
-                </label>
+                <div id="edit-is-active-wrapper" style="display: flex; flex-direction: column; gap: 4px;">
+                    <label id="edit-is-active-label" style="display: flex; align-items: center; gap: 8px; font-size: 13px; font-weight: 600; color: #1E293B; cursor: pointer;">
+                        <input type="hidden" id="input-edit-is-active-fallback" name="is_active" value="0">
+                        <input type="checkbox" id="input-edit-is-active" name="is_active" value="1" checked style="width: 16px; height: 16px; accent-color: #0C7D9E;">
+                        <span>Aktif (tampilkan di katalog template pengguna)</span>
+                    </label>
+                    <div id="edit-is-active-lock-note" style="display: none; font-size: 12px; color: #64748B; padding-left: 24px;">
+                        Status aktif/nonaktif template jurusan hanya dapat diubah oleh Staff TU Jurusan.
+                    </div>
+                </div>
             </div>
 
             <div class="modal-signet-footer" style="border-top: 1px solid #DDE3EC; padding-top: 16px; margin-top: 20px; gap: 12px;">
@@ -697,8 +766,101 @@ document.addEventListener('DOMContentLoaded', function() {
     const filesizeEl = document.getElementById('version-file-selected-size');
     const penandaSummaryEl = document.getElementById('version-penanda-summary');
 
+    let activeKebabTrigger = null;
+    let activeKebabMenu = null;
+
+    function closeAllKebabMenus() {
+        document.querySelectorAll('.template-kebab-menu.is-open').forEach(function(menu) {
+            menu.classList.remove('is-open');
+            menu.setAttribute('aria-hidden', 'true');
+            menu.setAttribute('hidden', '');
+        });
+        document.querySelectorAll('.btn-template-kebab[aria-expanded="true"]').forEach(function(trigger) {
+            trigger.setAttribute('aria-expanded', 'false');
+        });
+        activeKebabTrigger = null;
+        activeKebabMenu = null;
+    }
+
+    function positionKebabMenu(trigger, menu) {
+        const rect = trigger.getBoundingClientRect();
+        const viewportW = window.innerWidth || document.documentElement.clientWidth || 1024;
+        const viewportH = window.innerHeight || document.documentElement.clientHeight || 768;
+        const margin = 8;
+        const gap = 6;
+
+        const menuW = menu.offsetWidth || 196;
+        const menuH = menu.offsetHeight || 160;
+
+        let left = rect.right - menuW;
+        if (left < margin) {
+            left = margin;
+        }
+        if (left + menuW > viewportW - margin) {
+            left = Math.max(margin, viewportW - menuW - margin);
+        }
+
+        let top = rect.bottom + gap;
+        if (top + menuH > viewportH - margin && rect.top - gap - menuH >= margin) {
+            top = rect.top - gap - menuH;
+        } else if (top + menuH > viewportH - margin) {
+            top = Math.max(margin, viewportH - menuH - margin);
+        }
+
+        menu.style.left = Math.round(left) + 'px';
+        menu.style.top = Math.round(top) + 'px';
+    }
+
+    function openKebabMenu(trigger, menu) {
+        closeAllKebabMenus();
+        menu.removeAttribute('hidden');
+        menu.classList.add('is-open');
+        menu.setAttribute('aria-hidden', 'false');
+        trigger.setAttribute('aria-expanded', 'true');
+        positionKebabMenu(trigger, menu);
+        activeKebabTrigger = trigger;
+        activeKebabMenu = menu;
+    }
+
+    document.querySelectorAll('.btn-template-kebab').forEach(function(trigger) {
+        trigger.addEventListener('click', function(e) {
+            e.stopPropagation();
+            const targetId = this.getAttribute('data-kebab-target') || '';
+            const menu = targetId ? document.getElementById(targetId) : null;
+            if (!menu) return;
+            const isOpen = this.getAttribute('aria-expanded') === 'true';
+            if (isOpen) {
+                closeAllKebabMenus();
+            } else {
+                openKebabMenu(this, menu);
+            }
+        });
+    });
+
+    document.addEventListener('click', function(e) {
+        if (!activeKebabMenu) return;
+        const target = e.target;
+        if (activeKebabMenu.contains(target) || (activeKebabTrigger && activeKebabTrigger.contains(target))) {
+            return;
+        }
+        closeAllKebabMenus();
+    });
+
+    window.addEventListener('scroll', function() {
+        if (activeKebabMenu) {
+            closeAllKebabMenus();
+        }
+    }, true);
+
+    window.addEventListener('resize', function() {
+        if (activeKebabMenu) {
+            closeAllKebabMenus();
+        }
+    });
+
     if (btnOpenAdd && modalAdd) {
         btnOpenAdd.addEventListener('click', function() {
+            closeAllKebabMenus();
             resetAddTemplateModal();
             modalAdd.style.display = 'flex';
         });
@@ -706,6 +868,7 @@ document.addEventListener('DOMContentLoaded', function() {
 
     document.querySelectorAll('.btn-open-upload-modal').forEach(function(btn) {
         btn.addEventListener('click', function() {
+            closeAllKebabMenus();
             const id = this.getAttribute('data-id') || '';
             const name = this.getAttribute('data-name') || 'Template Surat';
             const currentVer = this.getAttribute('data-version') || 'v1.0';
@@ -745,8 +908,60 @@ document.addEventListener('DOMContentLoaded', function() {
         });
     });
 
+    function filterEditDocTypeOptions(docTypeEl, unitScopeType, templateUnitId, currentDocTypeId) {
+        if (!docTypeEl) return;
+        const isJurusanTemplate = (unitScopeType || '').toLowerCase() === 'jurusan';
+        const scopeHintEl = document.getElementById('edit-doc-type-scope-hint');
+        const currentVal = String(currentDocTypeId || '');
+
+        Array.from(docTypeEl.options).forEach(function(opt) {
+            if (!isJurusanTemplate) {
+                opt.hidden = false;
+                opt.disabled = false;
+                return;
+            }
+            const optUnitId = parseInt(opt.getAttribute('data-unit-id') || '0', 10);
+            const optUnitType = (opt.getAttribute('data-unit-type') || '').toLowerCase();
+            const isGlobal = optUnitId === 0 || optUnitType === 'global';
+            const isSameJurusan = templateUnitId > 0
+                ? (optUnitId === templateUnitId)
+                : (optUnitType === 'jurusan');
+            const isCurrent = currentVal !== '' && opt.value === currentVal;
+            const allowed = isGlobal || isSameJurusan || isCurrent;
+            opt.hidden = !allowed;
+            opt.disabled = !allowed;
+        });
+
+        if (scopeHintEl) {
+            scopeHintEl.style.display = isJurusanTemplate ? 'block' : 'none';
+        }
+    }
+
+    function applyEditActiveToggleState(canToggleActive, isActive) {
+        const activeEl = document.getElementById('input-edit-is-active');
+        const fallbackEl = document.getElementById('input-edit-is-active-fallback');
+        const labelEl = document.getElementById('edit-is-active-label');
+        const lockNoteEl = document.getElementById('edit-is-active-lock-note');
+
+        if (activeEl) {
+            activeEl.checked = isActive;
+            activeEl.disabled = !canToggleActive;
+        }
+        if (fallbackEl) {
+            fallbackEl.disabled = !canToggleActive;
+        }
+        if (labelEl) {
+            labelEl.style.opacity = canToggleActive ? '1' : '0.65';
+            labelEl.style.cursor = canToggleActive ? 'pointer' : 'not-allowed';
+        }
+        if (lockNoteEl) {
+            lockNoteEl.style.display = canToggleActive ? 'none' : 'block';
+        }
+    }
+
     document.querySelectorAll('.btn-open-edit-modal').forEach(function(btn) {
         btn.addEventListener('click', function() {
+            closeAllKebabMenus();
             const id = this.getAttribute('data-id');
             const name = this.getAttribute('data-name') || '';
             const docTypeId = this.getAttribute('data-doc-type-id') || '';
@@ -754,6 +969,9 @@ document.addEventListener('DOMContentLoaded', function() {
             const description = this.getAttribute('data-description') || '';
             const isActive = this.getAttribute('data-is-active') === '1';
             const hasPreview = this.getAttribute('data-has-preview') === '1';
+            const unitScopeType = (this.getAttribute('data-unit-scope-type') || '').toLowerCase();
+            const templateUnitId = parseInt(this.getAttribute('data-unit-id') || '0', 10);
+            const canToggleActive = this.getAttribute('data-can-toggle-active') !== '0';
 
             if (formEditTemplate) {
                 formEditTemplate.reset();
@@ -763,14 +981,14 @@ document.addEventListener('DOMContentLoaded', function() {
             const docTypeEl = document.getElementById('input-edit-doc-type');
             const catEl = document.getElementById('input-edit-category');
             const descEl = document.getElementById('input-edit-description');
-            const activeEl = document.getElementById('input-edit-is-active');
             const hintEl = document.getElementById('edit-preview-status-hint');
 
             if (nameEl) nameEl.value = name;
+            filterEditDocTypeOptions(docTypeEl, unitScopeType, templateUnitId, docTypeId);
             if (docTypeEl && docTypeId) docTypeEl.value = docTypeId;
             if (catEl && category) catEl.value = category;
             if (descEl) descEl.value = description;
-            if (activeEl) activeEl.checked = isActive;
+            applyEditActiveToggleState(canToggleActive, isActive);
             if (hintEl) {
                 hintEl.textContent = hasPreview
                     ? 'Template saat ini sudah memiliki pratinjau PDF. Unggah file baru hanya jika ingin menggantinya.'
@@ -798,6 +1016,7 @@ document.addEventListener('DOMContentLoaded', function() {
 
     document.addEventListener('keydown', function(e) {
         if (e.key === 'Escape' || e.key === 'Esc') {
+            closeAllKebabMenus();
             if (modalAdd) modalAdd.style.display = 'none';
             if (modalEdit) modalEdit.style.display = 'none';
             if (modalVersion) modalVersion.style.display = 'none';

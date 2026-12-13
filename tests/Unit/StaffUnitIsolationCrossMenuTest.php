@@ -531,10 +531,30 @@ PHP, '.tmp_t02_mut_prodi_');
             $this->assertTrue(!in_array($tTmd['id'], $tiVisible, true), 'Staff TU Prodi TI tidak boleh melihat template prodi saudara TMD.');
             $this->assertTrue(!in_array($tJtm['id'], $tiVisible, true), 'Staff TU Prodi TI tidak boleh melihat template JTM.');
             foreach ($tiRows as $r) {
-                if ((int) $r['id'] === $tGlobal['id'] || (int) $r['id'] === $tJtik['id']) {
-                    $this->assertTrue(($r['can_manage'] ?? true) === false, 'can_manage harus false pada template global/jurusan induk untuk Staff TU Prodi TI.');
+                if ((int) $r['id'] === $tGlobal['id']) {
+                    $this->assertTrue(
+                        ($r['can_manage'] ?? true) === false
+                            && ($r['can_edit'] ?? true) === false
+                            && ($r['can_delete'] ?? true) === false
+                            && ($r['can_toggle_active'] ?? true) === false,
+                        'Seluruh flag mutasi harus false pada template global untuk Staff TU Prodi TI.'
+                    );
+                } elseif ((int) $r['id'] === $tJtik['id']) {
+                    $this->assertTrue(
+                        ($r['can_manage'] ?? false) === true
+                            && ($r['can_edit'] ?? false) === true
+                            && ($r['can_delete'] ?? true) === false
+                            && ($r['can_toggle_active'] ?? true) === false,
+                        'Sesuai ADR-0024, pada template jurusan induk untuk Staff TU Prodi TI: can_manage/can_edit=true, sedangkan can_delete/can_toggle_active=false.'
+                    );
                 } elseif ((int) $r['id'] === $tTi['id']) {
-                    $this->assertTrue(($r['can_manage'] ?? false) === true, 'can_manage harus true pada template prodi sendiri untuk Staff TU Prodi TI.');
+                    $this->assertTrue(
+                        ($r['can_manage'] ?? false) === true
+                            && ($r['can_edit'] ?? false) === true
+                            && ($r['can_delete'] ?? false) === true
+                            && ($r['can_toggle_active'] ?? false) === true,
+                        'Seluruh flag mutasi harus true pada template prodi sendiri untuk Staff TU Prodi TI.'
+                    );
                 }
             }
 
@@ -609,8 +629,11 @@ PHP, '.tmp_t02_mut_prodi_');
                 'staffCanManageTemplate harus menolak Staff TU Prodi TI memodifikasi template global (NULL).'
             );
             $this->assertTrue(
-                !$tplModel->staffCanManageTemplate($tJtik['id'], 2),
-                'staffCanManageTemplate harus menolak Staff TU Prodi TI memodifikasi template Jurusan induk.'
+                $tplModel->staffCanManageTemplate($tJtik['id'], 2)
+                    && $tplModel->staffCanEditTemplate($tJtik['id'], 2)
+                    && !$tplModel->staffCanDeleteTemplate($tJtik['id'], 2)
+                    && !$tplModel->staffCanToggleTemplateActive($tJtik['id'], 2),
+                'Sesuai ADR-0024, Staff TU Prodi TI berwenang memperbarui (edit/manage) template Jurusan induk, tetapi ditolak pada hapus/ubah status.'
             );
             $this->assertTrue(
                 !$tplModel->staffCanManageTemplate($tGlobal['id'], 1) && $tplModel->staffCanManageTemplate($tTmd['id'], 1),
@@ -668,22 +691,41 @@ PHP, '.tmp_t02_tpl_up_glb_');
                 'Staff TU Prodi TI harus diblokir saat uploadVersion pada template global (NULL). Flash: ' . $upGlobalFlash
             );
 
-            // 4. Staff TU Prodi TI (1002) diblokir saat activateVersion() pada template Jurusan induk JTIK
+            // 4. Sesuai ADR-0024, Staff TU Prodi TI (1002) DAPAT mengaktifkan versi template Jurusan induk JTIK,
+            //    tetapi DIBLOKIR (403) saat mencoba menghapus template Jurusan induk JTIK
             $resActParent = IsolatedPhpRunner::run(<<<PHP
 \$_SERVER['REQUEST_METHOD'] = 'POST';
 \\App\\Helpers\\Session::set('user_id', 1002);
 \\App\\Helpers\\Session::set('role', 'staff_tu');
 register_shutdown_function(static function (): void {
-    echo json_encode(['flash' => \\App\\Helpers\\Flash::get('danger')], JSON_UNESCAPED_UNICODE);
+    echo json_encode(['success' => \\App\\Helpers\\Flash::get('success'), 'danger' => \\App\\Helpers\\Flash::get('danger')], JSON_UNESCAPED_UNICODE);
 });
 \$c = new \\App\\Controllers\\Staff\\TemplateController();
 \$c->activateVersion(new \\Core\\Request(), new \\Core\\Response(), '{$tJtik['id']}', '{$tJtik['v2_id']}');
 PHP, '.tmp_t02_tpl_act_par_');
             $isActiveParentV2 = (int) $this->db->query("SELECT is_active FROM document_template_versions WHERE id = {$tJtik['v2_id']}")->fetchColumn();
-            $actParentFlash = (string) (json_decode(trim($resActParent['stdout']), true)['flash'] ?? '');
             $this->assertTrue(
-                $isActiveParentV2 === 0 && str_contains(strtolower($actParentFlash), 'akses ditolak'),
-                'Staff TU Prodi TI harus diblokir saat mengaktifkan versi template Jurusan induk. Flash: ' . $actParentFlash
+                $isActiveParentV2 === 1,
+                'Sesuai ADR-0024, Staff TU Prodi TI harus dapat mengaktifkan versi pada template Jurusan induk. Output: ' . $resActParent['stdout']
+            );
+
+            $resDelParent = IsolatedPhpRunner::run(<<<PHP
+\$_SERVER['REQUEST_METHOD'] = 'POST';
+\\App\\Helpers\\Session::set('user_id', 1002);
+\\App\\Helpers\\Session::set('role', 'staff_tu');
+\$resp = new \\Core\\Response();
+register_shutdown_function(static function () use (\$resp): void {
+    fwrite(STDERR, 'HTTP_CODE=' . \$resp->getStatusCode() . "\\n");
+    echo json_encode(['flash' => \\App\\Helpers\\Flash::get('danger')], JSON_UNESCAPED_UNICODE);
+});
+\$c = new \\App\\Controllers\\Staff\\TemplateController();
+\$c->delete(new \\Core\\Request(), \$resp, '{$tJtik['id']}');
+PHP, '.tmp_t02_tpl_del_par_');
+            $parentStillExists = (int) $this->db->query("SELECT COUNT(*) FROM document_templates WHERE id = {$tJtik['id']}")->fetchColumn();
+            $delParentFlash = (string) (json_decode(trim($resDelParent['stdout']), true)['flash'] ?? '');
+            $this->assertTrue(
+                $parentStillExists === 1 && str_contains($resDelParent['stderr'], 'HTTP_CODE=403') && str_contains(strtolower($delParentFlash), 'akses ditolak'),
+                'Staff TU Prodi TI harus diblokir (403) saat menghapus template Jurusan induk. Stderr: ' . $resDelParent['stderr'] . ', Flash: ' . $delParentFlash
             );
 
             // 5. Staff TU Jurusan JTIK (1001) DAPAT mengaktifkan versi template prodi anak TMD

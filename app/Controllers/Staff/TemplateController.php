@@ -85,7 +85,7 @@ class TemplateController extends Controller {
         $templateModel = new DocumentTemplate();
         $versions = $templateModel->getVersions($templateId);
         $isStaffKeuangan = User::isStaffKeuangan($resolved['user']);
-        $canManageTemplate = $templateModel->staffCanManageTemplate($templateId, $resolved['staff_unit_id'], $isStaffKeuangan);
+        $canEditTemplate = $templateModel->staffCanEditTemplate($templateId, $resolved['staff_unit_id'], $isStaffKeuangan);
 
         $this->render('staff.templates.versions', [
             'title'             => 'Riwayat Versi',
@@ -96,7 +96,8 @@ class TemplateController extends Controller {
             'template'          => $template,
             'versions'          => $versions,
             'templateId'        => $templateId,
-            'canManageTemplate' => $canManageTemplate,
+            'canManageTemplate' => $canEditTemplate,
+            'canEditTemplate'   => $canEditTemplate,
         ], 'staff');
     }
 
@@ -427,8 +428,16 @@ class TemplateController extends Controller {
         }
 
         $requestedDocTypeId = (int) $request->input('document_type_id', (int) ($template['document_type_id'] ?? 0));
-        $scopeUnitId = !empty($template['academic_unit_id']) ? (int) $template['academic_unit_id'] : $staffUnitId;
+        $templateUnitId = !empty($template['academic_unit_id']) ? (int) $template['academic_unit_id'] : 0;
+        $templateUnitType = strtolower(trim((string) ($template['academic_unit_type'] ?? '')));
+        $scopeUnitId = $templateUnitId > 0 ? $templateUnitId : $staffUnitId;
         $eligibleTypes = $this->getEligiblePejabatDocTypes($scopeUnitId);
+        if ($templateUnitType === 'jurusan' && $templateUnitId > 0) {
+            $eligibleTypes = array_values(array_filter(
+                $eligibleTypes,
+                static fn (array $dt): bool => empty($dt['academic_unit_id']) || (int) $dt['academic_unit_id'] === $templateUnitId
+            ));
+        }
         $selectedDocType = null;
         foreach ($eligibleTypes as $dt) {
             if ((int) ($dt['id'] ?? 0) === $requestedDocTypeId) {
@@ -437,10 +446,22 @@ class TemplateController extends Controller {
             }
         }
         if ($selectedDocType === null && $requestedDocTypeId === (int) ($template['document_type_id'] ?? 0)) {
-            $selectedDocType = (new DocumentType())->find($requestedDocTypeId) ?: null;
+            $existingType = (new DocumentType())->find($requestedDocTypeId) ?: null;
+            if ($existingType !== null) {
+                $existingTypeUnitId = !empty($existingType['academic_unit_id']) ? (int) $existingType['academic_unit_id'] : null;
+                if ($templateUnitType !== 'jurusan' || $existingTypeUnitId === null || $existingTypeUnitId === $templateUnitId) {
+                    $selectedDocType = $existingType;
+                }
+            }
         }
         if ($selectedDocType === null) {
-            Flash::set('danger', 'Jenis dokumen tidak valid atau berada di luar cakupan unit akademik Anda.');
+            $response->setStatusCode(403);
+            Flash::set(
+                'danger',
+                $templateUnitType === 'jurusan'
+                    ? 'Akses ditolak: Template tingkat jurusan hanya dapat menggunakan Jenis Dokumen berlingkup jurusan terkait atau global.'
+                    : 'Jenis dokumen tidak valid atau berada di luar cakupan unit akademik Anda.'
+            );
             $this->redirect('/staff/templates');
             return;
         }
@@ -451,7 +472,26 @@ class TemplateController extends Controller {
             $categoryLabel = DocumentTemplate::resolveExplicitCategoryBadge((string) $selectedDocType['category_badge']);
         }
         $description = trim((string) $request->input('description', ''));
-        $isActive = (string) $request->input('is_active', '1') === '1' ? 1 : 0;
+        $templateModel = new DocumentTemplate();
+        $canToggleActive = $templateModel->staffCanToggleTemplateActive(
+            $templateId,
+            $staffUnitId,
+            User::isStaffKeuangan($user)
+        );
+        $currentIsActive = (int) ($template['is_active'] ?? 1);
+        $rawIsActive = $request->input('is_active', null);
+        if ($rawIsActive === null) {
+            $isActive = $currentIsActive;
+        } else {
+            $requestedIsActive = (string) $rawIsActive === '1' ? 1 : 0;
+            if (!$canToggleActive && $requestedIsActive !== $currentIsActive) {
+                $response->setStatusCode(403);
+                Flash::set('danger', 'Akses ditolak: Anda tidak berwenang mengubah status aktif/nonaktif template tingkat jurusan.');
+                $this->redirect('/staff/templates');
+                return;
+            }
+            $isActive = $requestedIsActive;
+        }
 
         $previewPdf = $this->storeOptionalPreviewPdfFile('/staff/templates');
         if ($previewPdf === false) {
@@ -473,7 +513,6 @@ class TemplateController extends Controller {
             $updateData['preview_pdf_path'] = $newPreviewPath;
         }
 
-        $templateModel = new DocumentTemplate();
         try {
             $templateModel->updateTemplateMetadata($templateId, $updateData);
         } catch (\Throwable $e) {
@@ -515,7 +554,7 @@ class TemplateController extends Controller {
      * Menghapus template surat beserta riwayat versi dan berkas fisiknya yang tidak dirujuk template lain.
      */
     public function delete(Request $request, Response $response, string $id): void {
-        $resolved = $this->resolveAuthorizedTemplate($request, $response, $id, false, true);
+        $resolved = $this->resolveAuthorizedTemplate($request, $response, $id, false, true, true);
         if ($resolved === null) {
             return;
         }
@@ -679,6 +718,9 @@ class TemplateController extends Controller {
             $dt['category_badge'] = !empty($dt['functional_category'])
                 ? (string) $dt['functional_category']
                 : DocumentTemplate::resolveCategoryBadge((string) ($dt['name'] ?? ''), (string) ($dt['category'] ?? ''));
+            $dt['academic_unit_type'] = !empty($dt['academic_unit_id'])
+                ? strtolower(trim((string) ($dt['academic_unit_type'] ?? '')))
+                : 'global';
             $eligible[] = $dt;
         }
         return $eligible;
@@ -742,7 +784,8 @@ class TemplateController extends Controller {
         Response $response,
         string|int $rawId,
         bool $isDownload = false,
-        bool $requireManage = false
+        bool $requireManage = false,
+        bool $requireDelete = false
     ): ?array {
         $user = $this->requireAuthenticatedRole($request, $response, 'staff_tu');
         if ($user === null) {
@@ -762,7 +805,7 @@ class TemplateController extends Controller {
         }
 
         $templateModel = new DocumentTemplate();
-        $template = $templateModel->getDetailsById($templateId, null, true);
+        $template = $templateModel->getDetailsById($templateId, null, $isDownload);
         if (!$template) {
             if ($isDownload) {
                 $response->setStatusCode(404);
@@ -776,14 +819,18 @@ class TemplateController extends Controller {
 
         $staffUnitId = $this->resolveStaffUnitId($user);
         $isStaffKeuangan = User::isStaffKeuangan($user);
-        if ($requireManage && $isStaffKeuangan) {
+        if (($requireManage || $requireDelete) && $isStaffKeuangan) {
             $this->renderKeuanganReadOnlyForbidden($response);
             return null;
         }
 
-        $allowed = $requireManage
-            ? $templateModel->staffCanManageTemplate($templateId, $staffUnitId, $isStaffKeuangan)
-            : $templateModel->staffCanAccessTemplate($templateId, $staffUnitId);
+        if ($requireDelete) {
+            $allowed = $templateModel->staffCanDeleteTemplate($templateId, $staffUnitId, $isStaffKeuangan);
+        } elseif ($requireManage) {
+            $allowed = $templateModel->staffCanEditTemplate($templateId, $staffUnitId, $isStaffKeuangan);
+        } else {
+            $allowed = $templateModel->staffCanAccessTemplate($templateId, $staffUnitId);
+        }
 
         if (!$allowed) {
             $response->setStatusCode(403);
@@ -792,9 +839,11 @@ class TemplateController extends Controller {
             } else {
                 Flash::set(
                     'danger',
-                    $requireManage
-                        ? 'Akses ditolak: Anda tidak berwenang memodifikasi atau mengaktifkan versi template ini.'
-                        : 'Akses ditolak: Template berada di luar lingkup unit akademik Anda.'
+                    $requireDelete
+                        ? 'Akses ditolak: Anda tidak berwenang menghapus template ini.'
+                        : ($requireManage
+                            ? 'Akses ditolak: Anda tidak berwenang memodifikasi atau mengaktifkan versi template ini.'
+                            : 'Akses ditolak: Template berada di luar lingkup unit akademik Anda.')
                 );
                 $this->redirect('/staff/templates');
             }

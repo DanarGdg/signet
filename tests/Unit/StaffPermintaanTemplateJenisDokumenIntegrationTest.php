@@ -222,15 +222,15 @@ class StaffPermintaanTemplateJenisDokumenIntegrationTest {
 
         $tplContent = file_get_contents($templateIndexFile);
 
-        // 1. Verifikasi 3 tombol pada kolom aksi
+        // 1. Verifikasi 3 kontrol ringkas pada kolom aksi (Unduh, ikon Preview, & menu kebab)
         if (stripos($tplContent, 'btn-unduh-teal') === false) {
             throw new RuntimeException("Tombol unduh template (.btn-unduh-teal) tidak ditemukan pada kolom aksi.");
         }
-        if (stripos($tplContent, 'btn-unggah-outline') === false) {
-            throw new RuntimeException("Tombol unggah versi baru (.btn-unggah-outline) tidak ditemukan pada kolom aksi.");
+        if (stripos($tplContent, 'btn-template-kebab') === false || stripos($tplContent, 'template-kebab-menu') === false) {
+            throw new RuntimeException("Menu dropdown kebab (.btn-template-kebab / .template-kebab-menu) tidak ditemukan pada kolom aksi.");
         }
         if (stripos($tplContent, 'btn-icon-square') === false) {
-            throw new RuntimeException("Tombol riwayat versi (.btn-icon-square) tidak ditemukan pada kolom aksi.");
+            throw new RuntimeException("Tombol ikon persegi (.btn-icon-square) tidak ditemukan pada kolom aksi.");
         }
 
         // 2. Verifikasi modal Tambah Template melayang (modal-signet-overlay)

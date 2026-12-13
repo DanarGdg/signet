@@ -1,7 +1,17 @@
 <?php
 $user = $user ?? auth_user();
 $fullName = trim((string) ($user['name'] ?? ''));
-$firstName = $fullName !== '' ? explode(' ', $fullName)[0] : 'Dosen';
+$nameWithoutDegrees = trim((string) preg_replace('/,.*$/', '', $fullName));
+$nameParts = $nameWithoutDegrees !== '' ? (preg_split('/\s+/', $nameWithoutDegrees) ?: []) : [];
+$leadingTitles = ['prof', 'dr', 'drs', 'dra', 'ir', 'h', 'hj', 'kh', 'ns', 'apt', 'tgk', 'r', 'ra'];
+while (!empty($nameParts)) {
+    $normalizedToken = strtolower(str_replace('.', '', $nameParts[0]));
+    if (!in_array($normalizedToken, $leadingTitles, true)) {
+        break;
+    }
+    array_shift($nameParts);
+}
+$firstName = $nameParts[0] ?? ($fullName !== '' ? explode(' ', $fullName)[0] : 'Dosen');
 $stats = $stats ?? ['signature' => 0, 'approval' => 0, 'students' => 0, 'completed' => 0];
 $documents = $documents ?? [];
 $olderCount = (int) ($olderCount ?? 0);
