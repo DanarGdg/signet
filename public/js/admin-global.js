@@ -5,15 +5,15 @@
 (function () {
     'use strict';
 
-    var baseMeta = document.querySelector('meta[name="base-url"]');
+    const baseMeta = document.querySelector('meta[name="base-url"]');
     window.SIGNET_BASE_URL = baseMeta ? (baseMeta.getAttribute('content') || '') : '';
     window.SIGNET_CSRF = (function () {
-        var csrfMeta = document.querySelector('meta[name="csrf-token"]');
+        const csrfMeta = document.querySelector('meta[name="csrf-token"]');
         return csrfMeta ? (csrfMeta.getAttribute('content') || '') : '';
     })();
 
     function syncAdminModalBodyOverflow() {
-        var openModals = document.querySelectorAll('.admin-modal-backdrop.show');
+        const openModals = document.querySelectorAll('.admin-modal-backdrop.show');
         document.body.style.overflow = openModals.length === 0 ? '' : 'hidden';
     }
 
