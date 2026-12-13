@@ -204,14 +204,16 @@ class BatchSubmissionResultViewTest {
 
     public function testBatchFilesMustPassServerPreflightAndPersistFirstApprover(): void {
         $controller = file_get_contents(BASE_PATH . '/app/Controllers/Staff/BatchSubmissionController.php');
+        $service = file_get_contents(BASE_PATH . '/app/Services/BatchSubmissionService.php');
         $routes = file_get_contents(BASE_PATH . '/config/routes.php');
         $view = file_get_contents(BASE_PATH . '/app/Views/staff/batch-submission/index.php');
         $this->assertStringContains('public function validate(', $controller, 'Berkas harus dapat diperiksa sebelum dibuat sebagai pengajuan.');
         $this->assertStringContains('FileUpload::scanPdfMarkers', $controller, 'Pemeriksaan harus membaca isi PDF pada server.');
         $this->assertStringContains('expected_markers', $controller, 'UI harus mendapat daftar penanda wajib untuk setiap berkas.');
-        $this->assertStringContains('das.approver_user_id', $controller, 'Approver langkah pertama harus tersimpan pada dokumen.');
-        $this->assertStringContains("'applicant_user_id'          => (int) \$student['user_id']", $controller, 'Dokumen massal harus terhubung ke akun mahasiswa pemohon.');
-        $this->assertStringContains("'current_step'               => 1", $controller, 'Pengajuan harus dimulai dari langkah pertama alur.');
+        $this->assertStringContains('BatchSubmissionService', $controller, 'Persistensi batch harus didelegasikan ke BatchSubmissionService.');
+        $this->assertStringContains('das.approver_user_id', $service, 'Approver langkah pertama harus tersimpan pada dokumen.');
+        $this->assertStringContains("'applicant_user_id'          => (int) \$student['user_id']", $service, 'Dokumen massal harus terhubung ke akun mahasiswa pemohon.');
+        $this->assertStringContains("'current_step'               => 1", $service, 'Pengajuan harus dimulai dari langkah pertama alur.');
         $this->assertStringContains("'/staff/batch/validate'", $routes, 'Endpoint pemeriksaan awal harus terdaftar.');
         $this->assertStringContains('validatePendingFiles()', $view, 'UI harus menjalankan preflight saat berkas atau alur berubah.');
         $this->assertStringContains('readyCount === batchFiles.length', $view, 'Pengajuan hanya dapat dikirim jika semua berkas lolos pemeriksaan.');

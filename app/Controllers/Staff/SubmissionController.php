@@ -669,49 +669,21 @@ class SubmissionController extends Controller {
 
         $result = null;
         if ($linkedTicket !== null && $fromRequestId > 0) {
-            // Bungkus pembuatan dokumen + penautan Tiket Permintaan Dosen dalam satu transaksi atomik
-            // agar perubahan status tiket bersamaan (TOCTOU) tidak meninggalkan dokumen yatim.
-            $db = \Core\Database::getInstance()->getConnection();
-            $reqModel = new PermintaanDosen();
-            if ($db !== null) {
-                $startedTx = !$db->inTransaction();
-                if ($startedTx) {
-                    $db->beginTransaction();
-                    $db->exec("SELECT set_config('signet.audit_logged', '1', true)");
-                }
-                try {
-                    $result = $this->model->createDocument($docPayload, $steps, $versionPayload);
-                    if ($result === null) {
-                        throw new \RuntimeException('Gagal membuat dokumen resmi.');
-                    }
-                    $linkedOk = $reqModel->linkOfficialDocument(
-                        $fromRequestId,
-                        (int) $result['id'],
-                        $title,
-                        (string) $result['code'],
-                        $userId,
-                        (array) ($ctx['jurusan_unit_ids'] ?? []),
-                        $status
-                    );
-                    if (!$linkedOk) {
-                        if ($startedTx && $db->inTransaction()) {
-                            $db->rollBack();
-                        }
-                        FileUpload::deleteStoredFile((string) $upload['path'], true);
-                        Flash::set('danger', 'Tiket Permintaan Dosen sudah berstatus final atau tertaut ke dokumen resmi lain sehingga pengajuan dibatalkan.');
-                        $this->redirect('/staff/permintaan-dosen/' . $fromRequestId);
-                        return;
-                    }
-                    if ($startedTx) {
-                        $db->commit();
-                    }
-                } catch (\Throwable $e) {
-                    if ($startedTx && $db->inTransaction()) {
-                        $db->rollBack();
-                    }
-                    $result = null;
-                }
+            $linkedResult = $this->model->createDocumentLinkedToRequest(
+                $docPayload,
+                $steps,
+                $versionPayload,
+                $fromRequestId,
+                $userId,
+                (array) ($ctx['jurusan_unit_ids'] ?? [])
+            );
+            if ($linkedResult['status'] === 'ticket_locked') {
+                FileUpload::deleteStoredFile((string) $upload['path'], true);
+                Flash::set('danger', 'Tiket Permintaan Dosen sudah berstatus final atau tertaut ke dokumen resmi lain sehingga pengajuan dibatalkan.');
+                $this->redirect('/staff/permintaan-dosen/' . $fromRequestId);
+                return;
             }
+            $result = $linkedResult['document'];
         } else {
             $result = $this->model->createDocument($docPayload, $steps, $versionPayload);
         }

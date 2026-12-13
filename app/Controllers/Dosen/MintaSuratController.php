@@ -261,15 +261,8 @@ class MintaSuratController extends Controller {
         }
 
         // 2 & 3. Simpan tiket dan lampiran secara atomik agar tidak ada state parsial saat gagal simpan
-        $db = \Core\Database::getInstance()->getConnection();
-        $startedTx = $db !== null && !$db->inTransaction();
-        if ($startedTx) {
-            $db->beginTransaction();
-        }
-
-        $storedAttachments = [];
         try {
-            $created = $this->requestModel->createRequest([
+            $created = $this->requestModel->createRequestWithAttachments([
                 'user_id'                 => $userId,
                 'title'                   => $title,
                 'document_type_id'        => $numericDocTypeId,
@@ -282,32 +275,11 @@ class MintaSuratController extends Controller {
                 'target_academic_unit_id' => $resolvedTargetUnitId,
                 'signer_role'             => null,
                 'requester_note'          => $requesterNote !== '' ? $requesterNote : null,
-            ]);
+            ], $validatedAttachments, null, $this->lampiranModel);
 
             $requestId = (int) ($created['id'] ?? 0);
             $requestCode = (string) ($created['request_code'] ?? '');
-
-            if ($validatedAttachments !== []) {
-                $storeResult = FileUpload::storeLecturerAttachments($validatedAttachments);
-                if (!$storeResult['success']) {
-                    throw new \RuntimeException((string) ($storeResult['error'] ?? 'Gagal menyimpan berkas lampiran.'));
-                }
-                $storedAttachments = $storeResult['stored'];
-                foreach ($storedAttachments as $storedItem) {
-                    $this->lampiranModel->addAttachment($requestId, $storedItem);
-                }
-            }
-
-            if ($startedTx && $db->inTransaction()) {
-                $db->commit();
-            }
         } catch (\Throwable $e) {
-            if ($startedTx && $db !== null && $db->inTransaction()) {
-                $db->rollBack();
-            }
-            foreach ($storedAttachments as $storedItem) {
-                FileUpload::deleteStoredFile((string) ($storedItem['file_path'] ?? ''));
-            }
             $storageErrors = [
                 'attachments' => $e->getMessage() !== ''
                     ? $e->getMessage()
