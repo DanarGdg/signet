@@ -321,3 +321,30 @@ if (!function_exists('format_indo_date')) {
         return "{$day} {$mon} {$year}";
     }
 }
+
+if (!function_exists('format_permintaan_signed_by_info')) {
+    /**
+     * Memformat label ringkas `<Penandatangan aktual> · <tanggal Indonesia>` untuk Tiket Permintaan Dosen
+     * berstatus `selesai` pada jalur resmi. Mengembalikan null untuk tiket non-`selesai` atau kirim langsung.
+     *
+     * @param array<string, mixed> $row
+     */
+    function format_permintaan_signed_by_info(array $row): ?string {
+        if (!empty($row['is_sent_without_official']) || strtolower(trim((string) ($row['status'] ?? ''))) !== 'selesai') {
+            return null;
+        }
+
+        $signerLabel = trim((string) ($row['actual_signer_name'] ?? ''));
+        if ($signerLabel === '') {
+            $signerLabel = 'Pejabat';
+        }
+
+        $signedDateRaw = $row['actual_signed_at']
+            ?? ($row['sent_at'] ?? ($row['updated_at'] ?? ($row['created_at'] ?? null)));
+        $dateLabel = !empty($signedDateRaw)
+            ? format_indo_date((string) $signedDateRaw, false, true)
+            : '-';
+
+        return $signerLabel . ' · ' . $dateLabel;
+    }
+}

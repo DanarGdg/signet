@@ -29,7 +29,7 @@ class PermintaanDosenSeederTest {
         $results = [];
         $methods = [
             'testScenario1BaruKunjunganIndustriWithTwoAttachments',
-            'testScenario2BaruCustomLainnyaKaprodi',
+            'testScenario2BaruCustomLainnyaWithoutDeadColumns',
             'testScenario3DiprosesKuliahTamuWithAssignedStaff',
             'testScenario4DitolakObservasiRisetWithCancelReason',
             'testScenario5SelesaiKirimLangsungWithCurrentMonthMetric',
@@ -101,7 +101,7 @@ class PermintaanDosenSeederTest {
      * Skenario 2 (Status 'baru' - Jenis Kustom/Lainnya): Surat Rekomendasi Hibah Lomba Inovasi oleh Ir. Hendra Wijaya
      * dengan nama surat kustom tanpa kolom entitas mati (activity_date, signer_role)
      */
-    public function testScenario2BaruCustomLainnyaKaprodi(): void {
+    public function testScenario2BaruCustomLainnyaWithoutDeadColumns(): void {
         $stmt = $this->db->prepare("
             SELECT pd.*, l.name as requester_name 
             FROM permintaan_dosen pd

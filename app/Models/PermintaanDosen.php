@@ -736,30 +736,7 @@ class PermintaanDosen extends Model {
 
         $sql = "
             SELECT 
-                pd.id,
-                pd.request_code,
-                pd.title,
-                pd.document_type_id,
-                pd.document_type_category,
-                pd.requester_id,
-                pd.assigned_staff_id,
-                pd.target_recipient,
-                pd.purpose,
-                pd.needed_by,
-                pd.directed_to,
-                pd.target_academic_unit_id,
-                pd.requester_note,
-                pd.status,
-                pd.sent_file_path,
-                pd.sent_file_name,
-                pd.sent_file_size,
-                pd.sent_at,
-                pd.sent_note,
-                pd.is_sent_without_official,
-                pd.related_document_id,
-                pd.cancel_reason,
-                pd.created_at,
-                pd.updated_at,
+                {$this->ticketBaseColumnsSql()},
                 dt.name AS document_type_name,
                 dt.code AS document_type_code,
                 l.name AS requester_name,
@@ -770,16 +747,7 @@ class PermintaanDosen extends Model {
                 st.name AS assigned_staff_name,
                 NULLIF(rd.letter_number, '') AS document_number,
                 NULLIF(rd.submission_code, '') AS related_submission_code,
-                CASE
-                    WHEN COALESCE(pd.is_sent_without_official, 0) = 0 AND pd.related_document_id IS NOT NULL
-                    THEN COALESCE(sig_last.signer_label, das_last.signer_label)
-                    ELSE NULL
-                END AS actual_signer_name,
-                CASE
-                    WHEN COALESCE(pd.is_sent_without_official, 0) = 0 AND pd.related_document_id IS NOT NULL
-                    THEN COALESCE(sig_last.signed_at, das_last.signed_at)
-                    ELSE NULL
-                END AS actual_signed_at
+                {$this->actualSignerSelectColumnsSql()}
             FROM {$this->table} pd
             JOIN document_types dt ON pd.document_type_id = dt.id
             JOIN lecturers l ON pd.requester_id = l.user_id
@@ -843,30 +811,7 @@ class PermintaanDosen extends Model {
     public function getListByRequester(int $requesterId, string $tab = 'aktif', ?string $search = null): array {
         $sql = "
             SELECT 
-                pd.id,
-                pd.request_code,
-                pd.title,
-                pd.document_type_id,
-                pd.document_type_category,
-                pd.requester_id,
-                pd.assigned_staff_id,
-                pd.target_recipient,
-                pd.purpose,
-                pd.needed_by,
-                pd.directed_to,
-                pd.target_academic_unit_id,
-                pd.requester_note,
-                pd.status,
-                pd.sent_file_path,
-                pd.sent_file_name,
-                pd.sent_file_size,
-                pd.sent_at,
-                pd.sent_note,
-                pd.is_sent_without_official,
-                pd.related_document_id,
-                pd.cancel_reason,
-                pd.created_at,
-                pd.updated_at,
+                {$this->ticketBaseColumnsSql()},
                 dt.name AS document_type_name,
                 dt.code AS document_type_code,
                 l.name AS requester_name,
@@ -875,16 +820,7 @@ class PermintaanDosen extends Model {
                 st.name AS assigned_staff_name,
                 NULLIF(rd.letter_number, '') AS document_number,
                 NULLIF(rd.submission_code, '') AS related_submission_code,
-                CASE
-                    WHEN COALESCE(pd.is_sent_without_official, 0) = 0 AND pd.related_document_id IS NOT NULL
-                    THEN COALESCE(sig_last.signer_label, das_last.signer_label)
-                    ELSE NULL
-                END AS actual_signer_name,
-                CASE
-                    WHEN COALESCE(pd.is_sent_without_official, 0) = 0 AND pd.related_document_id IS NOT NULL
-                    THEN COALESCE(sig_last.signed_at, das_last.signed_at)
-                    ELSE NULL
-                END AS actual_signed_at,
+                {$this->actualSignerSelectColumnsSql()},
                 (SELECT COUNT(*) FROM lampiran_permintaan_dosen lpd WHERE lpd.request_id = pd.id) AS attachments_count,
                 (SELECT lpd2.file_name FROM lampiran_permintaan_dosen lpd2 WHERE lpd2.request_id = pd.id ORDER BY lpd2.id ASC LIMIT 1) AS first_attachment_name
             FROM {$this->table} pd
@@ -924,7 +860,57 @@ class PermintaanDosen extends Model {
         $stmt = $this->db->prepare($sql);
         $stmt->execute($params);
         $rows = $stmt->fetchAll(PDO::FETCH_ASSOC) ?: [];
-        return array_map(fn(array $row): array => $this->attachSignedByInfo($row), $rows);
+        return array_map(fn (array $row): array => $this->attachSignedByInfo($row), $rows);
+    }
+
+    /**
+     * Daftar kolom inti tabel `permintaan_dosen` untuk query detail dan daftar dosen.
+     */
+    private function ticketBaseColumnsSql(): string {
+        return '
+                pd.id,
+                pd.request_code,
+                pd.title,
+                pd.document_type_id,
+                pd.document_type_category,
+                pd.requester_id,
+                pd.assigned_staff_id,
+                pd.target_recipient,
+                pd.purpose,
+                pd.needed_by,
+                pd.directed_to,
+                pd.target_academic_unit_id,
+                pd.requester_note,
+                pd.status,
+                pd.sent_file_path,
+                pd.sent_file_name,
+                pd.sent_file_size,
+                pd.sent_at,
+                pd.sent_note,
+                pd.is_sent_without_official,
+                pd.related_document_id,
+                pd.cancel_reason,
+                pd.created_at,
+                pd.updated_at
+        ';
+    }
+
+    /**
+     * Ekspresi kolom SELECT untuk nama dan waktu Penandatangan aktual dari dokumen resmi tertaut.
+     */
+    private function actualSignerSelectColumnsSql(): string {
+        return '
+                CASE
+                    WHEN COALESCE(pd.is_sent_without_official, 0) = 0 AND pd.related_document_id IS NOT NULL
+                    THEN COALESCE(sig_last.signer_label, das_last.signer_label)
+                    ELSE NULL
+                END AS actual_signer_name,
+                CASE
+                    WHEN COALESCE(pd.is_sent_without_official, 0) = 0 AND pd.related_document_id IS NOT NULL
+                    THEN COALESCE(sig_last.signed_at, das_last.signed_at)
+                    ELSE NULL
+                END AS actual_signed_at
+        ';
     }
 
     /**
@@ -961,13 +947,18 @@ class PermintaanDosen extends Model {
     }
 
     /**
-     * Menyusun label ringkas `<identitas penandatangan aktual> · <tanggal Indonesia>` untuk tiket jalur resmi.
+     * Menyusun label ringkas `<identitas penandatangan aktual> · <tanggal Indonesia>` untuk tiket selesai jalur resmi.
      *
      * @param array<string, mixed> $row
      * @return array<string, mixed>
      */
     private function attachSignedByInfo(array $row): array {
-        if (!empty($row['is_sent_without_official'])) {
+        if (function_exists('format_permintaan_signed_by_info')) {
+            $row['signed_by_info'] = format_permintaan_signed_by_info($row);
+            return $row;
+        }
+
+        if (!empty($row['is_sent_without_official']) || strtolower(trim((string) ($row['status'] ?? ''))) !== self::STATUS_SELESAI) {
             $row['signed_by_info'] = null;
             return $row;
         }

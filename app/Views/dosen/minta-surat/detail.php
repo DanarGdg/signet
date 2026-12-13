@@ -10,12 +10,9 @@ $isRejectedByStaff = \App\Models\PermintaanDosen::isRejectedByStaff($request);
 $isCancelledByDosen = \App\Models\PermintaanDosen::isCancelledByDosen($request);
 $isTerminated = $isRejectedByStaff || $isCancelledByDosen;
 $documentNumber = $request['document_number'] ?? ($request['related_submission_code'] ?? ($request['request_code'] ?? '-'));
-$signedDateRaw = $request['actual_signed_at'] ?? ($request['sent_at'] ?? ($request['updated_at'] ?? ($request['created_at'] ?? null)));
-$signedDateLabel = !empty($signedDateRaw) ? format_indo_date($signedDateRaw, false, true) : '-';
-$actualSignerLabel = trim((string) ($request['actual_signer_name'] ?? ''));
 $signedByInfo = !empty($request['signed_by_info'])
     ? (string) $request['signed_by_info']
-    : (($actualSignerLabel !== '' ? $actualSignerLabel : 'Pejabat') . ' · ' . $signedDateLabel);
+    : (format_permintaan_signed_by_info($request) ?? '');
 $unitFallback = !empty($request['directed_to'])
     ? (string) $request['directed_to']
     : (!empty($request['requester_unit']) ? 'Staff TU ' . (string) $request['requester_unit'] : 'Staff TU');

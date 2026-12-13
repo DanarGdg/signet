@@ -176,6 +176,8 @@ PHP;
         $this->assertTrue(is_array($detail), 'getDetail() harus mengembalikan data tiket.');
         $this->assertFalse(array_key_exists('activity_date', $detail), 'getDetail() tidak boleh lagi memuat key activity_date.');
         $this->assertFalse(array_key_exists('signer_role', $detail), 'getDetail() tidak boleh lagi memuat key signer_role.');
+        $this->assertTrue(array_key_exists('signed_by_info', $detail), 'getDetail() harus menyertakan key signed_by_info.');
+        $this->assertSame(null, $detail['signed_by_info'], 'getDetail() harus mengembalikan signed_by_info=null untuk tiket non-selesai.');
 
         $requesterList = $model->getListByRequester(7, 'aktif');
         $foundInRequesterList = null;
@@ -188,6 +190,8 @@ PHP;
         $this->assertTrue(is_array($foundInRequesterList), 'getListByRequester() harus memuat tiket yang baru dibuat.');
         $this->assertFalse(array_key_exists('activity_date', $foundInRequesterList), 'getListByRequester() tidak boleh lagi memuat key activity_date.');
         $this->assertFalse(array_key_exists('signer_role', $foundInRequesterList), 'getListByRequester() tidak boleh lagi memuat key signer_role.');
+        $this->assertTrue(array_key_exists('signed_by_info', $foundInRequesterList), 'getListByRequester() harus menyertakan key signed_by_info.');
+        $this->assertSame(null, $foundInRequesterList['signed_by_info'], 'getListByRequester() harus mengembalikan signed_by_info=null untuk tiket non-selesai.');
 
         $staffList = $model->getList('semua_aktif', (string) ($detail['request_code'] ?? ''));
         $foundInStaffList = null;
