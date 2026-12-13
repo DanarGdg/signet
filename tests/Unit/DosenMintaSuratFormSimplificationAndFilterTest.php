@@ -228,8 +228,8 @@ PHP, '.tmp_t02_create_');
         $row1 = $this->db->query("SELECT * FROM permintaan_dosen WHERE id = {$reqId1}")->fetch(PDO::FETCH_ASSOC);
         $this->assertTrue(is_array($row1), 'Baris permintaan_dosen harus tersimpan.');
         $this->assertSame(null, $row1['target_recipient'], 'target_recipient kosong harus disimpan sebagai NULL.');
-        $this->assertSame(null, $row1['activity_date'], 'activity_date harus disimpan sebagai NULL.');
-        $this->assertSame(null, $row1['signer_role'], 'signer_role harus disimpan sebagai NULL.');
+        $this->assertFalse(array_key_exists('activity_date', $row1), 'Kolom entitas mati activity_date tidak boleh lagi ada di permintaan_dosen.');
+        $this->assertFalse(array_key_exists('signer_role', $row1), 'Kolom entitas mati signer_role tidak boleh lagi ada di permintaan_dosen.');
         $this->assertSame($dtJtikPejabat, (int) $row1['document_type_id'], 'document_type_id harus sesuai.');
 
         // 2. Valid pejabat JTM saat memilih unit tujuan JTM (101)
@@ -266,10 +266,8 @@ PHP, '.tmp_t02_create_');
         $this->assertSame("Surat Kustom Uji {$tag}", $detail3['title'] ?? null, 'title harus berasal dari nama_surat_kustom.');
         $this->assertTrue(array_key_exists('target_recipient', $detail3), 'getDetail() harus memiliki key target_recipient.');
         $this->assertSame(null, $detail3['target_recipient'], 'target_recipient harus NULL.');
-        $this->assertTrue(array_key_exists('activity_date', $detail3), 'getDetail() harus memiliki key activity_date.');
-        $this->assertSame(null, $detail3['activity_date'], 'activity_date harus NULL.');
-        $this->assertTrue(array_key_exists('signer_role', $detail3), 'getDetail() harus memiliki key signer_role.');
-        $this->assertSame(null, $detail3['signer_role'], 'signer_role harus NULL.');
+        $this->assertFalse(array_key_exists('activity_date', $detail3), 'getDetail() tidak boleh mengandung key activity_date.');
+        $this->assertFalse(array_key_exists('signer_role', $detail3), 'getDetail() tidak boleh mengandung key signer_role.');
     }
 
     public function testStoreRejectsOutOfScopeNonPejabatInactiveHiddenAndInvalidFields(): void {
@@ -353,7 +351,7 @@ PHP, '.tmp_t02_create_');
         $this->assertTrue(!empty($sysLainnya['id']), 'SYS-LAINNYA harus tersedia.');
 
         $requestModel = new \App\Models\PermintaanDosen();
-        // Tiket A: pejabat JTM dengan needed_by lampau & activity_date/signer_role/target_recipient NULL
+        // Tiket A: pejabat JTM dengan needed_by lampau & target_recipient NULL
         $ticketA = $requestModel->createRequest([
             'user_id'                 => $dosen['user_id'],
             'title'                   => "Uji Reapply JTM {$tag}",
@@ -361,11 +359,9 @@ PHP, '.tmp_t02_create_');
             'document_type_category'  => 'pejabat',
             'target_recipient'        => null,
             'purpose'                 => "Keperluan Reapply JTM {$tag}",
-            'activity_date'           => null,
             'needed_by'               => date('Y-m-d', strtotime('-3 days')),
             'directed_to'             => 'Admin Jurusan Jurusan Teknik Mesin',
             'target_academic_unit_id' => 101,
-            'signer_role'             => null,
             'requester_note'          => "Catatan Reapply {$tag}",
         ]);
         $this->createdTicketIds[] = (int) $ticketA['id'];
@@ -379,11 +375,9 @@ PHP, '.tmp_t02_create_');
             'document_type_category'  => 'Lainnya',
             'target_recipient'        => "Mitra Reapply {$tag}",
             'purpose'                 => "Keperluan Reapply Lainnya {$tag}",
-            'activity_date'           => null,
             'needed_by'               => $futureDate,
             'directed_to'             => 'Admin Jurusan Jurusan Teknik Informatika dan Komputer',
             'target_academic_unit_id' => 1,
-            'signer_role'             => null,
             'requester_note'          => null,
         ]);
         $this->createdTicketIds[] = (int) $ticketB['id'];
@@ -432,11 +426,9 @@ PHP, '.tmp_t02_reapply_b_');
             'document_type_category'  => 'langsung_dosen',
             'target_recipient'        => "Mitra Legacy {$tag}",
             'purpose'                 => "Keperluan Reapply Legacy {$tag}",
-            'activity_date'           => null,
             'needed_by'               => $futureDate,
             'directed_to'             => 'Admin Jurusan Jurusan Teknik Informatika dan Komputer',
             'target_academic_unit_id' => 1,
-            'signer_role'             => null,
         ]);
         $this->createdTicketIds[] = (int) $ticketC['id'];
 

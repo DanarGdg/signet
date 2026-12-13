@@ -790,7 +790,6 @@ class Issue08DosenPortalActionsHistoryDashboardMintaSuratTest {
                 'needed_by'               => '2026-12-10',
                 'sent_at'                 => '2026-12-05 10:00:00',
                 'document_number'         => '0055/TE/ST/2026',
-                'signer_role'             => 'Kajur',
             ]],
         ]);
 

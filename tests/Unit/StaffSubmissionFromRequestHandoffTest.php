@@ -114,9 +114,9 @@ class StaffSubmissionFromRequestHandoffTest {
         $code = 'PMT-TEST-' . strtoupper(bin2hex(random_bytes(4)));
         $stmt = $this->db->prepare("
             INSERT INTO permintaan_dosen
-                (request_code, title, document_type_id, requester_id, target_recipient, purpose, activity_date, needed_by, directed_to, requester_note, status, is_sent_without_official, related_document_id)
+                (request_code, title, document_type_id, requester_id, target_recipient, purpose, needed_by, directed_to, requester_note, status, is_sent_without_official, related_document_id)
             VALUES
-                (:request_code, :title, :document_type_id, :requester_id, :target_recipient, :purpose, :activity_date, :needed_by, :directed_to, :requester_note, :status, :is_sent_without_official, :related_document_id)
+                (:request_code, :title, :document_type_id, :requester_id, :target_recipient, :purpose, :needed_by, :directed_to, :requester_note, :status, :is_sent_without_official, :related_document_id)
             RETURNING id
         ");
         $stmt->execute([
@@ -126,7 +126,6 @@ class StaffSubmissionFromRequestHandoffTest {
             'requester_id'             => $data['requester_id'],
             'target_recipient'         => $data['target_recipient'] ?? null,
             'purpose'                  => $data['purpose'] ?? '',
-            'activity_date'            => $data['activity_date'] ?? null,
             'needed_by'                => $data['needed_by'] ?? '2026-12-20',
             'directed_to'              => $data['directed_to'] ?? 'Admin Prodi Teknik Informatika',
             'requester_note'           => $data['requester_note'] ?? null,
@@ -203,7 +202,6 @@ PHP);
             'requester_id'     => $fx['jtik_lecturer_uid'],
             'target_recipient' => $targetRecipient,
             'purpose'          => $purpose,
-            'activity_date'    => '2026-12-22',
             'needed_by'        => '2026-12-20',
             'requester_note'   => $requesterNote,
             'status'           => 'baru',

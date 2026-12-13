@@ -272,11 +272,9 @@ class MintaSuratController extends Controller {
                 'document_type_category'  => $category,
                 'target_recipient'        => $targetRecipient !== '' ? $targetRecipient : null,
                 'purpose'                 => $purpose,
-                'activity_date'           => null,
                 'needed_by'               => $validatedNeededBy,
                 'directed_to'             => $directedTo,
                 'target_academic_unit_id' => $resolvedTargetUnitId,
-                'signer_role'             => null,
                 'requester_note'          => $requesterNote !== '' ? $requesterNote : null,
             ], $validatedAttachments);
 

@@ -29,9 +29,8 @@ $requesterUnit = $requesterUnitRaw !== '' && $requesterUnitRaw !== '-'
     ? format_unit_label(strip_unit_prefix($requesterUnitRaw))
     : '-';
 $staffName = $item['assigned_staff_name'] ?? '-';
-$recipient = $item['target_recipient'] ?? '-';
+$recipient = trim((string) ($item['target_recipient'] ?? ''));
 $purpose = $item['purpose'] ?? '-';
-$activityDate = !empty($item['activity_date']) ? format_indo_date((string) $item['activity_date'], false, true) : '-';
 $neededBy = !empty($item['needed_by']) ? format_indo_date((string) $item['needed_by'], false, true) : '-';
 $neededByRemainingText = '';
 if (!$isFinal && !empty($item['needed_by'])) {
@@ -59,7 +58,6 @@ if (preg_match('/^(staff\s+tu|admin)\s+(jurusan|program\s+studi|prodi)\s+(.+)$/i
         ? format_unit_label(strip_unit_prefix($directedToRaw))
         : '-';
 }
-$signerRole = $item['signer_role'] ?? '-';
 $requesterNote = $item['requester_note'] ?? null;
 $createdAt = !empty($item['created_at']) ? format_indo_date((string) $item['created_at'], true, true) . ' WIB' : '-';
 $createdAtStep = !empty($item['created_at']) ? format_indo_date((string) $item['created_at'], true, true) : '-';
@@ -171,25 +169,19 @@ $attachments = $item['attachments'] ?? [];
                         </div>
                     </div>
 
-                    <!-- Tujuan surat -->
-                    <div class="permintaan-detail-row">
-                        <div style="color: #64748B;">Tujuan surat</div>
-                        <div style="color: #1E293B;"><?= e($recipient) ?></div>
-                    </div>
+                    <?php if ($recipient !== ''): ?>
+                        <!-- Ditujukan Kepada -->
+                        <div class="permintaan-detail-row">
+                            <div style="color: #64748B;">Ditujukan Kepada</div>
+                            <div style="color: #1E293B;"><?= e($recipient) ?></div>
+                        </div>
+                    <?php endif; ?>
 
                     <!-- Keperluan -->
                     <div class="permintaan-detail-row">
                         <div style="color: #64748B;">Keperluan</div>
                         <div style="color: #1E293B; line-height: 1.5;"><?= e($purpose) ?></div>
                     </div>
-
-                    <!-- Tanggal kegiatan -->
-                    <?php if (!empty($activityDate)): ?>
-                        <div class="permintaan-detail-row">
-                            <div style="color: #64748B;">Tanggal kegiatan</div>
-                            <div style="color: #1E293B;"><?= e($activityDate) ?></div>
-                        </div>
-                    <?php endif; ?>
 
                     <!-- Dibutuhkan paling lambat -->
                     <div class="permintaan-detail-row">
@@ -206,12 +198,6 @@ $attachments = $item['attachments'] ?? [];
                     <div class="permintaan-detail-row">
                         <div style="color: #64748B;">Ditujukan ke</div>
                         <div style="color: #1E293B;"><?= e($directedTo) ?></div>
-                    </div>
-
-                    <!-- Penandatangan -->
-                    <div class="permintaan-detail-row">
-                        <div style="color: #64748B;">Penandatangan</div>
-                        <div style="color: #1E293B;"><?= e($signerRole) ?></div>
                     </div>
 
                     <!-- Catatan dosen -->

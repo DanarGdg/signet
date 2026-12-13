@@ -10,14 +10,14 @@ $isRejectedByStaff = \App\Models\PermintaanDosen::isRejectedByStaff($request);
 $isCancelledByDosen = \App\Models\PermintaanDosen::isCancelledByDosen($request);
 $isTerminated = $isRejectedByStaff || $isCancelledByDosen;
 $documentNumber = $request['document_number'] ?? ($request['related_submission_code'] ?? ($request['request_code'] ?? '-'));
-$signedDateRaw = $request['sent_at'] ?? ($request['updated_at'] ?? ($request['created_at'] ?? null));
-$signedDateLabel = !empty($signedDateRaw) ? format_indo_date($signedDateRaw, false, true) : '-';
-$signedByInfo = $request['signed_by_info'] ?? ((!empty($request['signer_role']) ? $request['signer_role'] : 'Pejabat') . ' · ' . $signedDateLabel);
+$signedByInfo = array_key_exists('signed_by_info', $request)
+    ? (string) ($request['signed_by_info'] ?? '')
+    : (format_lecturer_request_signed_by_info($request) ?? '');
 $unitFallback = !empty($request['directed_to'])
     ? (string) $request['directed_to']
     : (!empty($request['requester_unit']) ? 'Staff TU ' . (string) $request['requester_unit'] : 'Staff TU');
 $staffName = !empty($request['assigned_staff_name']) ? (string) $request['assigned_staff_name'] : $unitFallback;
-$signerRole = $request['signer_role'] ?? 'Biar Staff TU yang menentukan';
+$targetRecipient = trim((string) ($request['target_recipient'] ?? ''));
 $attachments = $request['attachments'] ?? [];
 $requesterName = $request['requester_name'] ?? ($user['name'] ?? 'Dosen');
 [$step1State, $step2State, $step3State, $step4State] = \App\Models\PermintaanDosen::resolveStepperStates($status);
@@ -124,13 +124,15 @@ $requesterName = $request['requester_name'] ?? ($user['name'] ?? 'Dosen');
                         </div>
                     </div>
 
-                    <!-- Row 2: Tujuan Surat -->
-                    <div class="minta-surat-kv-row">
-                        <span class="minta-surat-kv-label">Tujuan surat</span>
-                        <span class="minta-surat-kv-value minta-surat-kv-text">
-                            <?= e($request['target_recipient'] ?? '-') ?>
-                        </span>
-                    </div>
+                    <?php if ($targetRecipient !== ''): ?>
+                        <!-- Row 2: Ditujukan Kepada (opsional, disembunyikan saat kosong) -->
+                        <div class="minta-surat-kv-row">
+                            <span class="minta-surat-kv-label">Ditujukan Kepada</span>
+                            <span class="minta-surat-kv-value minta-surat-kv-text">
+                                <?= e($targetRecipient) ?>
+                            </span>
+                        </div>
+                    <?php endif; ?>
 
                     <!-- Row 3: Keperluan -->
                     <div class="minta-surat-kv-row minta-surat-kv-row--top">
@@ -140,15 +142,7 @@ $requesterName = $request['requester_name'] ?? ($user['name'] ?? 'Dosen');
                         </span>
                     </div>
 
-                    <!-- Row 4: Tanggal Kegiatan -->
-                    <div class="minta-surat-kv-row">
-                        <span class="minta-surat-kv-label">Tanggal kegiatan</span>
-                        <span class="minta-surat-kv-value minta-surat-kv-text">
-                            <?= !empty($request['activity_date']) ? format_indo_date($request['activity_date'], false, true) : '-' ?>
-                        </span>
-                    </div>
-
-                    <!-- Row 5: Dibutuhkan Paling Lambat -->
+                    <!-- Row 4: Dibutuhkan Paling Lambat -->
                     <div class="minta-surat-kv-row">
                         <span class="minta-surat-kv-label">Dibutuhkan paling lambat</span>
                         <div class="minta-surat-kv-value minta-surat-kv-value--stack">
@@ -163,19 +157,11 @@ $requesterName = $request['requester_name'] ?? ($user['name'] ?? 'Dosen');
                         </div>
                     </div>
 
-                    <!-- Row 6: Ditujukan Ke -->
-                    <div class="minta-surat-kv-row">
+                    <!-- Row 5: Ditujukan Ke -->
+                    <div class="minta-surat-kv-row minta-surat-kv-row--last">
                         <span class="minta-surat-kv-label">Ditujukan ke</span>
                         <span class="minta-surat-kv-value minta-surat-kv-text">
                             <?= e(!empty($request['directed_to']) ? $request['directed_to'] : 'Staff TU') ?>
-                        </span>
-                    </div>
-
-                    <!-- Row 7: Usulan Penandatangan -->
-                    <div class="minta-surat-kv-row minta-surat-kv-row--last">
-                        <span class="minta-surat-kv-label">Usulan Penandatangan</span>
-                        <span class="minta-surat-kv-value<?= str_contains(strtolower($signerRole), 'biar') ? ' minta-surat-kv-value--muted' : ' minta-surat-kv-value--signer' ?>">
-                            <?= e($signerRole) ?>
                         </span>
                     </div>
                 </div>

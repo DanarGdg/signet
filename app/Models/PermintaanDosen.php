@@ -622,10 +622,8 @@ class PermintaanDosen extends Model {
                 COALESCE(target_au.type, au.type) AS target_unit_type,
                 pd.target_recipient,
                 pd.purpose,
-                pd.activity_date,
                 pd.needed_by,
                 pd.directed_to,
-                pd.signer_role,
                 pd.status,
                 pd.assigned_staff_id,
                 st.name AS assigned_staff_name,
@@ -738,7 +736,7 @@ class PermintaanDosen extends Model {
 
         $sql = "
             SELECT 
-                pd.*,
+                {$this->ticketBaseColumnsSql()},
                 dt.name AS document_type_name,
                 dt.code AS document_type_code,
                 l.name AS requester_name,
@@ -748,7 +746,8 @@ class PermintaanDosen extends Model {
                 target_au.type AS target_unit_type,
                 st.name AS assigned_staff_name,
                 NULLIF(rd.letter_number, '') AS document_number,
-                NULLIF(rd.submission_code, '') AS related_submission_code
+                NULLIF(rd.submission_code, '') AS related_submission_code,
+                {$this->actualSignerSelectColumnsSql()}
             FROM {$this->table} pd
             JOIN document_types dt ON pd.document_type_id = dt.id
             JOIN lecturers l ON pd.requester_id = l.user_id
@@ -756,6 +755,7 @@ class PermintaanDosen extends Model {
             LEFT JOIN academic_units target_au ON pd.target_academic_unit_id = target_au.id
             LEFT JOIN staff st ON pd.assigned_staff_id = st.user_id
             LEFT JOIN documents rd ON pd.related_document_id = rd.id
+            {$this->actualSignerLateralJoinsSql()}
             WHERE {$whereClause}
             {$scopeSql}
             LIMIT 1
@@ -801,7 +801,7 @@ class PermintaanDosen extends Model {
             }
         }
 
-        return $item;
+        return $this->attachSignedByInfo($item);
     }
 
     /**
@@ -811,7 +811,7 @@ class PermintaanDosen extends Model {
     public function getListByRequester(int $requesterId, string $tab = 'aktif', ?string $search = null): array {
         $sql = "
             SELECT 
-                pd.*,
+                {$this->ticketBaseColumnsSql()},
                 dt.name AS document_type_name,
                 dt.code AS document_type_code,
                 l.name AS requester_name,
@@ -820,6 +820,7 @@ class PermintaanDosen extends Model {
                 st.name AS assigned_staff_name,
                 NULLIF(rd.letter_number, '') AS document_number,
                 NULLIF(rd.submission_code, '') AS related_submission_code,
+                {$this->actualSignerSelectColumnsSql()},
                 (SELECT COUNT(*) FROM lampiran_permintaan_dosen lpd WHERE lpd.request_id = pd.id) AS attachments_count,
                 (SELECT lpd2.file_name FROM lampiran_permintaan_dosen lpd2 WHERE lpd2.request_id = pd.id ORDER BY lpd2.id ASC LIMIT 1) AS first_attachment_name
             FROM {$this->table} pd
@@ -828,6 +829,7 @@ class PermintaanDosen extends Model {
             LEFT JOIN academic_units au ON l.academic_unit_id = au.id
             LEFT JOIN staff st ON pd.assigned_staff_id = st.user_id
             LEFT JOIN documents rd ON pd.related_document_id = rd.id
+            {$this->actualSignerLateralJoinsSql()}
             WHERE pd.requester_id = :requester_id
         ";
         $params = ['requester_id' => $requesterId];
@@ -857,7 +859,104 @@ class PermintaanDosen extends Model {
 
         $stmt = $this->db->prepare($sql);
         $stmt->execute($params);
-        return $stmt->fetchAll(PDO::FETCH_ASSOC) ?: [];
+        $rows = $stmt->fetchAll(PDO::FETCH_ASSOC) ?: [];
+        return array_map(fn (array $row): array => $this->attachSignedByInfo($row), $rows);
+    }
+
+    /**
+     * Daftar kolom inti tabel `permintaan_dosen` untuk query detail dan daftar dosen.
+     */
+    private function ticketBaseColumnsSql(): string {
+        return '
+                pd.id,
+                pd.request_code,
+                pd.title,
+                pd.document_type_id,
+                pd.document_type_category,
+                pd.requester_id,
+                pd.assigned_staff_id,
+                pd.target_recipient,
+                pd.purpose,
+                pd.needed_by,
+                pd.directed_to,
+                pd.target_academic_unit_id,
+                pd.requester_note,
+                pd.status,
+                pd.sent_file_path,
+                pd.sent_file_name,
+                pd.sent_file_size,
+                pd.sent_at,
+                pd.sent_note,
+                pd.is_sent_without_official,
+                pd.related_document_id,
+                pd.cancel_reason,
+                pd.created_at,
+                pd.updated_at
+        ';
+    }
+
+    /**
+     * Ekspresi kolom SELECT untuk nama dan waktu Penandatangan aktual dari dokumen resmi tertaut.
+     */
+    private function actualSignerSelectColumnsSql(): string {
+        return '
+                CASE
+                    WHEN COALESCE(pd.is_sent_without_official, 0) = 0 AND pd.related_document_id IS NOT NULL
+                    THEN COALESCE(sig_last.signer_label, das_last.signer_label)
+                    ELSE NULL
+                END AS actual_signer_name,
+                CASE
+                    WHEN COALESCE(pd.is_sent_without_official, 0) = 0 AND pd.related_document_id IS NOT NULL
+                    THEN COALESCE(sig_last.signed_at, das_last.signed_at)
+                    ELSE NULL
+                END AS actual_signed_at
+        ';
+    }
+
+    /**
+     * Klausa LEFT JOIN LATERAL untuk menarik identitas & waktu Penandatangan aktual terakhir
+     * dari dokumen resmi tertaut (prioritas: signatures digital terbaru -> document_approval_steps sign approved terakhir).
+     */
+    private function actualSignerLateralJoinsSql(): string {
+        return "
+            LEFT JOIN LATERAL (
+                SELECT
+                    COALESCE(NULLIF(TRIM(l_sig.name), ''), NULLIF(TRIM(das_sig.role_label), '')) AS signer_label,
+                    sig.signed_at AS signed_at
+                FROM signatures sig
+                LEFT JOIN lecturers l_sig ON l_sig.user_id = sig.user_id
+                LEFT JOIN document_approval_steps das_sig ON das_sig.id = sig.document_approval_step_id
+                WHERE sig.document_id = pd.related_document_id
+                  AND sig.signature_type = 'digital'
+                ORDER BY sig.signed_at DESC NULLS LAST, sig.id DESC
+                LIMIT 1
+            ) sig_last ON pd.related_document_id IS NOT NULL AND COALESCE(pd.is_sent_without_official, 0) = 0
+            LEFT JOIN LATERAL (
+                SELECT
+                    COALESCE(NULLIF(TRIM(l_das.name), ''), NULLIF(TRIM(das.role_label), '')) AS signer_label,
+                    COALESCE(das.action_at, das.updated_at) AS signed_at
+                FROM document_approval_steps das
+                LEFT JOIN lecturers l_das ON l_das.user_id = das.approver_user_id
+                WHERE das.document_id = pd.related_document_id
+                  AND das.action_type = 'sign'
+                  AND das.status = 'approved'
+                ORDER BY das.action_at DESC NULLS LAST, das.step_order DESC, das.id DESC
+                LIMIT 1
+            ) das_last ON pd.related_document_id IS NOT NULL AND COALESCE(pd.is_sent_without_official, 0) = 0
+        ";
+    }
+
+    /**
+     * Menyusun label ringkas `<identitas penandatangan aktual> · <tanggal Indonesia>` untuk tiket selesai jalur resmi.
+     *
+     * @param array<string, mixed> $row
+     * @return array<string, mixed>
+     */
+    private function attachSignedByInfo(array $row): array {
+        $row['signed_by_info'] = function_exists('format_lecturer_request_signed_by_info')
+            ? format_lecturer_request_signed_by_info($row)
+            : null;
+        return $row;
     }
 
     /**
@@ -929,12 +1028,12 @@ class PermintaanDosen extends Model {
             INSERT INTO {$this->table} (
                 request_code, title, document_type_id, document_type_category,
                 requester_id, assigned_staff_id, target_recipient, purpose,
-                activity_date, needed_by, directed_to, target_academic_unit_id, signer_role, requester_note,
+                needed_by, directed_to, target_academic_unit_id, requester_note,
                 status, created_at, updated_at
             ) VALUES (
                 :request_code, :title, :document_type_id, :document_type_category,
                 :requester_id, NULL, :target_recipient, :purpose,
-                :activity_date, :needed_by, :directed_to, :target_academic_unit_id, :signer_role, :requester_note,
+                :needed_by, :directed_to, :target_academic_unit_id, :requester_note,
                 'baru', NOW(), NOW()
             )
             RETURNING id
@@ -943,8 +1042,6 @@ class PermintaanDosen extends Model {
         $stmt = $this->db->prepare($sql);
         $title = $data['title'] ?? 'Surat Permintaan';
         $targetRecipientRaw = trim((string) ($data['target_recipient'] ?? ''));
-        $activityDateRaw = trim((string) ($data['activity_date'] ?? ''));
-        $signerRoleRaw = trim((string) ($data['signer_role'] ?? ''));
         $requesterNoteRaw = trim((string) ($data['requester_note'] ?? ''));
         $stmt->execute([
             'request_code'            => $requestCode,
@@ -954,11 +1051,9 @@ class PermintaanDosen extends Model {
             'requester_id'            => $userId,
             'target_recipient'        => $targetRecipientRaw !== '' ? $targetRecipientRaw : null,
             'purpose'                 => $data['purpose'] ?? '',
-            'activity_date'           => $activityDateRaw !== '' ? $activityDateRaw : null,
             'needed_by'               => !empty($data['needed_by']) ? $data['needed_by'] : date('Y-m-d', strtotime('+7 days')),
             'directed_to'             => $data['directed_to'] ?? 'Admin Prodi Teknik Informatika',
             'target_academic_unit_id' => $targetAcademicUnitId,
-            'signer_role'             => $signerRoleRaw !== '' ? $signerRoleRaw : null,
             'requester_note'          => $requesterNoteRaw !== '' ? $requesterNoteRaw : null,
         ]);
 

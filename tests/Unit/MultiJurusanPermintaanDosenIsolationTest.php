@@ -147,7 +147,6 @@ class MultiJurusanPermintaanDosenIsolationTest {
                 'needed_by'               => date('Y-m-d', strtotime('+5 days')),
                 'directed_to'             => 'Admin Prodi JTM',
                 'target_academic_unit_id' => $jtmProdiId,
-                'signer_role'             => 'Kaprodi',
             ]);
             $createdTicketIds[] = (int) $ticketA['id'];
 
@@ -161,7 +160,6 @@ class MultiJurusanPermintaanDosenIsolationTest {
                 'needed_by'               => date('Y-m-d', strtotime('+5 days')),
                 'directed_to'             => 'Admin Jurusan JTIK',
                 'target_academic_unit_id' => null,
-                'signer_role'             => 'Kajur',
             ]);
             $createdTicketIds[] = (int) $ticketB['id'];
 
@@ -227,7 +225,6 @@ class MultiJurusanPermintaanDosenIsolationTest {
                 'needed_by'               => date('Y-m-d', strtotime('+5 days')),
                 'directed_to'             => 'Admin Prodi JTM',
                 'target_academic_unit_id' => $jtmProdiId,
-                'signer_role'             => 'Kaprodi',
             ]);
             $createdTicketIds[] = (int) $ticketA['id'];
 
@@ -240,7 +237,6 @@ class MultiJurusanPermintaanDosenIsolationTest {
                 'needed_by'               => date('Y-m-d', strtotime('+5 days')),
                 'directed_to'             => 'Admin Jurusan JTIK',
                 'target_academic_unit_id' => null,
-                'signer_role'             => 'Kajur',
             ]);
             $createdTicketIds[] = (int) $ticketB['id'];
 
