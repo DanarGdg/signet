@@ -1,22 +1,22 @@
 (function () {
     'use strict';
 
-    var baseUrl = (window.SIGNET_BASE_URL || '').replace(/\/$/, '');
-    var pendingForm = null;
+    const baseUrl = (window.SIGNET_BASE_URL || '').replace(/\/$/, '');
+    let pendingForm = null;
 
     function appUrl(path) {
         return baseUrl + path;
     }
 
     function setValue(id, value) {
-        var element = document.getElementById(id);
+        const element = document.getElementById(id);
         if (element) {
             element.value = value == null ? '' : value;
         }
     }
 
     function collaborationPathFromClass(className) {
-        var match = String(className || '').match(/(?:^|\s)(CCIT|MSU|JGU)\s+[1-8][ABC]$/);
+        const match = String(className || '').match(/(?:^|\s)(CCIT|MSU|JGU)\s+[1-8][ABC]$/);
         return match ? match[1] : '';
     }
 
@@ -25,20 +25,20 @@
             return;
         }
 
-        var semester = semesterSelect.value;
-        var currentClass = selectedClass || classSelect.value;
-        var classMatch = String(currentClass || '').match(/([1-8])([A-Z])$/);
-        var classLetter = classMatch ? classMatch[2] : 'A';
-        var selectedProdi = prodiSelect && prodiSelect.selectedIndex >= 0
+        const semester = semesterSelect.value;
+        const currentClass = selectedClass || classSelect.value;
+        const classMatch = String(currentClass || '').match(/([1-8])([A-Z])$/);
+        const classLetter = classMatch ? classMatch[2] : 'A';
+        const selectedProdi = prodiSelect && prodiSelect.selectedIndex >= 0
             ? prodiSelect.options[prodiSelect.selectedIndex]
             : null;
-        var prodiCode = selectedProdi ? selectedProdi.getAttribute('data-prodi-code') || '' : '';
-        var collaborationPath = collaborationSelect ? collaborationSelect.value : '';
+        const prodiCode = selectedProdi ? selectedProdi.getAttribute('data-prodi-code') || '' : '';
+        const collaborationPath = collaborationSelect ? collaborationSelect.value : '';
         classSelect.setAttribute('data-prodi-code', prodiCode);
         classSelect.innerHTML = '';
         classSelect.disabled = prodiCode === '';
 
-        var placeholder = document.createElement('option');
+        const placeholder = document.createElement('option');
         placeholder.value = '';
         placeholder.textContent = 'Pilih kelas';
         classSelect.appendChild(placeholder);
@@ -49,16 +49,16 @@
         }
 
         ['A', 'B', 'C'].forEach(function (letter) {
-            var value = prodiCode
+            const value = prodiCode
                 + (collaborationPath ? ' ' + collaborationPath : '')
                 + ' ' + semester + letter;
-            var option = document.createElement('option');
+            const option = document.createElement('option');
             option.value = value;
             option.textContent = value;
             classSelect.appendChild(option);
         });
 
-        var preferredClass = prodiCode
+        const preferredClass = prodiCode
             + (collaborationPath ? ' ' + collaborationPath : '')
             + ' ' + semester + classLetter;
         classSelect.value = preferredClass;
@@ -69,10 +69,10 @@
             return;
         }
 
-        var jurusanId = jurusanSelect.value;
-        var hasSelection = false;
+        const jurusanId = jurusanSelect.value;
+        let hasSelection = false;
         Array.prototype.forEach.call(prodiSelect.options, function (option) {
-            var matches = option.value !== '' && option.getAttribute('data-jurusan-id') === jurusanId;
+            const matches = option.value !== '' && option.getAttribute('data-jurusan-id') === jurusanId;
             option.hidden = option.value !== '' && !matches;
             option.disabled = option.value !== '' && !matches;
             if (matches && String(option.value) === String(selectedId || '')) {
@@ -83,7 +83,7 @@
     }
 
     function setEditForm(user) {
-        var form = document.getElementById('formEditUser');
+        const form = document.getElementById('formEditUser');
         if (!form) {
             return;
         }
@@ -101,16 +101,16 @@
         setValue('editUserEntryYear', user.entry_year);
         setValue('editUserId', user.id);
 
-        var idInput = form.querySelector('input[name="id"]');
+        const idInput = form.querySelector('input[name="id"]');
         if (idInput) {
             idInput.value = user.id;
         }
 
-        var page = document.querySelector('.admin-users-page');
+        const page = document.querySelector('.admin-users-page');
         if (page && page.dataset.userType === 'mahasiswa') {
-            var jurusanSelect = document.getElementById('studentEditJurusan');
-            var prodiSelect = document.getElementById('studentEditProdi');
-            var option = null;
+            const jurusanSelect = document.getElementById('studentEditJurusan');
+            const prodiSelect = document.getElementById('studentEditProdi');
+            let option = null;
             if (prodiSelect) {
                 Array.prototype.some.call(prodiSelect.options, function (candidate) {
                     if (String(candidate.value) === String(user.academic_unit_id)) {
@@ -124,7 +124,7 @@
                 jurusanSelect.value = option.getAttribute('data-jurusan-id') || '';
                 filterStudentProdis(jurusanSelect, prodiSelect, user.academic_unit_id);
             }
-            var collaborationSelect = document.getElementById('editStudentCollaboration');
+            const collaborationSelect = document.getElementById('editStudentCollaboration');
             if (collaborationSelect) {
                 collaborationSelect.value = collaborationPathFromClass(user.class_name);
             }
@@ -136,14 +136,14 @@
                 collaborationSelect
             );
         } else if (page && page.dataset.userType === 'dosen') {
-            var lecturerId = user.lecturer_id ? String(user.lecturer_id) : '';
+            const lecturerId = user.lecturer_id ? String(user.lecturer_id) : '';
             form.dataset.lecturerId = lecturerId;
 
-            var positionSelect = document.getElementById('editUserPosition');
-            var unitSelect = document.getElementById('editUserUnit');
-            var prodiGroup = document.getElementById('editDosenPositionProdiGroup');
-            var prodiSelect = document.getElementById('editDosenPositionProdi');
-            var normalizedPosition = normalizeLecturerPosition(user.structural_position_name || user.position);
+            const positionSelect = document.getElementById('editUserPosition');
+            const unitSelect = document.getElementById('editUserUnit');
+            const prodiGroup = document.getElementById('editDosenPositionProdiGroup');
+            const prodiSelect = document.getElementById('editDosenPositionProdi');
+            const normalizedPosition = normalizeLecturerPosition(user.structural_position_name || user.position);
 
             if (positionSelect) {
                 positionSelect.value = normalizedPosition;
@@ -165,8 +165,8 @@
                 currentLecturerId: lecturerId,
             });
 
-            var affiliationContainer = document.getElementById('editDosenAffiliations');
-            var affiliationIds = String(user.lecturer_affiliation_ids || '')
+            const affiliationContainer = document.getElementById('editDosenAffiliations');
+            const affiliationIds = String(user.lecturer_affiliation_ids || '')
                 .split(',')
                 .filter(function (id) { return id !== ''; });
             if (affiliationContainer) {
@@ -194,16 +194,16 @@
     }
 
     function openResetModal(button) {
-        var userId = button.getAttribute('data-user-id') || '';
-        var userName = button.getAttribute('data-user-name') || 'akun ini';
-        var form = document.getElementById('formResetPassword');
+        const userId = button.getAttribute('data-user-id') || '';
+        const userName = button.getAttribute('data-user-name') || 'akun ini';
+        const form = document.getElementById('formResetPassword');
         if (!form) {
             return;
         }
 
         form.action = appUrl('/admin/pengguna/' + encodeURIComponent(userId) + '/reset-password');
         setValue('resetUserId', userId);
-        var description = document.getElementById('resetUserDescription');
+        const description = document.getElementById('resetUserDescription');
         if (description) {
             description.textContent = 'Atur kata sandi baru untuk ' + userName + '.';
         }
@@ -214,24 +214,24 @@
     }
 
     function openResetPinModal(button) {
-        var userId = button.getAttribute('data-user-id') || '';
-        var userName = button.getAttribute('data-user-name') || 'akun ini';
-        var userIdentifier = button.getAttribute('data-user-identifier') || '';
-        var userRole = button.getAttribute('data-user-role') || '';
-        var form = document.getElementById('formResetPin');
+        const userId = button.getAttribute('data-user-id') || '';
+        const userName = button.getAttribute('data-user-name') || 'akun ini';
+        const userIdentifier = button.getAttribute('data-user-identifier') || '';
+        const userRole = button.getAttribute('data-user-role') || '';
+        const form = document.getElementById('formResetPin');
         if (!form) {
             return;
         }
 
         form.action = appUrl('/admin/pengguna/' + encodeURIComponent(userId) + '/reset-pin');
         setValue('resetPinUserId', userId);
-        var nameEl = document.getElementById('resetPinUserName');
+        const nameEl = document.getElementById('resetPinUserName');
         if (nameEl) {
             nameEl.textContent = userName;
         }
-        var metaEl = document.getElementById('resetPinUserMeta');
+        const metaEl = document.getElementById('resetPinUserMeta');
         if (metaEl) {
-            var metaParts = [];
+            const metaParts = [];
             if (userRole) {
                 metaParts.push(userRole);
             }
@@ -245,8 +245,8 @@
 
     function openConfirmation(title, message, form) {
         pendingForm = form;
-        var titleElement = document.getElementById('confirmUserTitle');
-        var messageElement = document.getElementById('confirmUserMessage');
+        const titleElement = document.getElementById('confirmUserTitle');
+        const messageElement = document.getElementById('confirmUserMessage');
         if (titleElement) {
             titleElement.textContent = title || 'Konfirmasi tindakan';
         }
@@ -257,35 +257,35 @@
     }
 
     function setupStaffAssignmentFilter() {
-        var categorySelect = document.getElementById('staffAddCategory');
-        var jurusanGroup = document.getElementById('staffAddJurusanGroup');
-        var jurusanSelect = document.getElementById('staffAddJurusan');
-        var unitGroup = document.getElementById('staffAddUnitGroup');
-        var unitLabel = document.getElementById('staffAddUnitLabel');
-        var unitSelect = document.getElementById('staffAddUnit');
+        const categorySelect = document.getElementById('staffAddCategory');
+        const jurusanGroup = document.getElementById('staffAddJurusanGroup');
+        const jurusanSelect = document.getElementById('staffAddJurusan');
+        const unitGroup = document.getElementById('staffAddUnitGroup');
+        const unitLabel = document.getElementById('staffAddUnitLabel');
+        const unitSelect = document.getElementById('staffAddUnit');
         if (!categorySelect || !jurusanGroup || !jurusanSelect || !unitGroup || !unitSelect) {
             return;
         }
 
         function updateUnits() {
-            var category = categorySelect.value;
-            var selectedJurusan = jurusanSelect.value;
-            var selectedUnit = unitSelect.value;
-            var isProdiAdmin = category === 'Admin Prodi';
-            var isJurusanAdmin = category === 'Admin Jurusan';
-            var isFinanceAdmin = category === 'Admin Keuangan';
+            const category = categorySelect.value;
+            let selectedJurusan = jurusanSelect.value;
+            let selectedUnit = unitSelect.value;
+            const isProdiAdmin = category === 'Admin Prodi';
+            const isJurusanAdmin = category === 'Admin Jurusan';
+            const isFinanceAdmin = category === 'Admin Keuangan';
 
             jurusanGroup.hidden = category === '';
             jurusanSelect.disabled = category === '';
             jurusanSelect.required = category !== '';
 
-            var hasSelectedJurusan = false;
+            let hasSelectedJurusan = false;
             Array.prototype.forEach.call(jurusanSelect.options, function (option) {
                 if (!option.value) {
                     return;
                 }
 
-                var matches = isProdiAdmin
+                const matches = isProdiAdmin
                     || (isJurusanAdmin && option.getAttribute('data-available-admin-jurusan') === '1')
                     || (isFinanceAdmin && option.getAttribute('data-available-admin-keuangan') === '1');
                 option.hidden = !matches;
@@ -299,13 +299,13 @@
                 selectedJurusan = '';
             }
 
-            var hasAvailableUnit = false;
+            let hasAvailableUnit = false;
             Array.prototype.forEach.call(unitSelect.options, function (option) {
                 if (!option.value) {
                     return;
                 }
 
-                var matches = false;
+                let matches = false;
                 if (isJurusanAdmin) {
                     matches = option.getAttribute('data-unit-type') === 'jurusan'
                         && option.getAttribute('data-available-admin-jurusan') === '1'
@@ -337,7 +337,7 @@
             if (unitLabel) {
                 unitLabel.textContent = isProdiAdmin ? 'Program Studi *' : 'Unit kerja *';
             }
-            var placeholder = unitSelect.options[0];
+            const placeholder = unitSelect.options[0];
             if (placeholder) {
                 placeholder.textContent = isProdiAdmin
                     ? 'Pilih Program Studi yang tersedia'
@@ -355,25 +355,25 @@
             return;
         }
 
-        var category = categorySelect.value;
-        var selectedUnit = String(unitSelect.value || '');
-        var isProdiAdmin = category === 'Admin Prodi';
-        var isJurusanAdmin = category === 'Admin Jurusan';
-        var isFinanceAdmin = category === 'Admin Keuangan';
-        var hasSelected = false;
+        const category = categorySelect.value;
+        const selectedUnit = String(unitSelect.value || '');
+        const isProdiAdmin = category === 'Admin Prodi';
+        const isJurusanAdmin = category === 'Admin Jurusan';
+        const isFinanceAdmin = category === 'Admin Keuangan';
+        let hasSelected = false;
 
         Array.prototype.forEach.call(unitSelect.options, function (option) {
             if (!option.value) {
                 return;
             }
-            var unitType = option.getAttribute('data-unit-type') || '';
-            var isOwnUnit = currentUnitId !== ''
+            const unitType = option.getAttribute('data-unit-type') || '';
+            const isOwnUnit = currentUnitId !== ''
                 && String(option.value) === String(currentUnitId)
                 && (currentCategory === '' || currentCategory === category);
-            var matchesType = isProdiAdmin
+            const matchesType = isProdiAdmin
                 ? unitType === 'prodi'
                 : ((isJurusanAdmin || isFinanceAdmin) ? unitType === 'jurusan' : true);
-            var isAvailable = true;
+            let isAvailable = true;
             if (isProdiAdmin) {
                 isAvailable = option.getAttribute('data-available-admin-prodi') === '1' || isOwnUnit;
             } else if (isJurusanAdmin) {
@@ -382,7 +382,7 @@
                 isAvailable = option.getAttribute('data-available-admin-keuangan') === '1' || isOwnUnit;
             }
 
-            var allowed = matchesType && isAvailable;
+            const allowed = matchesType && isAvailable;
             option.hidden = !allowed;
             option.disabled = !allowed;
             if (allowed && String(option.value) === selectedUnit) {
@@ -396,14 +396,14 @@
     }
 
     function setupEditStaffAssignmentFilter() {
-        var form = document.getElementById('formEditUser');
-        var categorySelect = document.getElementById('editUserCategory');
-        var unitSelect = document.getElementById('editUserUnit');
+        const form = document.getElementById('formEditUser');
+        const categorySelect = document.getElementById('editUserCategory');
+        const unitSelect = document.getElementById('editUserUnit');
         if (!form || !categorySelect || !unitSelect) {
             return;
         }
 
-        var page = document.querySelector('.admin-users-page');
+        const page = document.querySelector('.admin-users-page');
         if (!page || page.dataset.userType !== 'staff_tu') {
             return;
         }
@@ -428,7 +428,7 @@
     }
 
     function normalizeLecturerPosition(rawPosition) {
-        var normalized = String(rawPosition || '').trim().toLowerCase();
+        const normalized = String(rawPosition || '').trim().toLowerCase();
         if (matchesRolePrefix(normalized, ['kajur', 'ketua jurusan', 'kepala jurusan'])) {
             return 'Ketua Jurusan';
         }
@@ -442,14 +442,14 @@
     }
 
     function filterSlotSelect(selectElement, isAllowed) {
-        var selectedValue = String(selectElement.value || '');
-        var selectedAvailable = false;
+        const selectedValue = String(selectElement.value || '');
+        let selectedAvailable = false;
 
         Array.prototype.forEach.call(selectElement.options, function (option) {
             if (!option.value) {
                 return;
             }
-            var allowed = isAllowed(option);
+            const allowed = isAllowed(option);
             option.hidden = !allowed;
             option.disabled = !allowed;
             if (allowed && String(option.value) === selectedValue) {
@@ -463,24 +463,24 @@
     }
 
     function isSlotAvailableForLecturer(option, slotName, currentLecturerId) {
-        var isOccupied = option.getAttribute('data-has-' + slotName) === '1';
-        var ownerId = String(option.getAttribute('data-' + slotName + '-lecturer-id') || '');
+        const isOccupied = option.getAttribute('data-has-' + slotName) === '1';
+        const ownerId = String(option.getAttribute('data-' + slotName + '-lecturer-id') || '');
         return !isOccupied || (currentLecturerId !== '' && ownerId === currentLecturerId);
     }
 
     function syncLecturerPositionFields(config) {
-        var positionSelect = config.positionSelect;
-        var unitSelect = config.unitSelect;
-        var prodiGroup = config.prodiGroup;
-        var prodiSelect = config.prodiSelect;
-        var currentLecturerId = String(config.currentLecturerId || '');
+        const positionSelect = config.positionSelect;
+        const unitSelect = config.unitSelect;
+        const prodiGroup = config.prodiGroup;
+        const prodiSelect = config.prodiSelect;
+        const currentLecturerId = String(config.currentLecturerId || '');
 
         if (!positionSelect || !unitSelect) {
             return;
         }
 
-        var position = positionSelect.value;
-        var roleSlot = position === 'Ketua Jurusan'
+        const position = positionSelect.value;
+        const roleSlot = position === 'Ketua Jurusan'
             ? 'kajur'
             : (position === 'Sekretaris Jurusan' ? 'sekjur' : '');
 
@@ -492,7 +492,7 @@
             return;
         }
 
-        var isKaprodi = position === 'Kaprodi';
+        const isKaprodi = position === 'Kaprodi';
         prodiGroup.hidden = !isKaprodi;
         prodiSelect.disabled = !isKaprodi;
         prodiSelect.required = isKaprodi;
@@ -502,9 +502,9 @@
             return;
         }
 
-        var selectedJurusanId = String(unitSelect.value || '');
+        const selectedJurusanId = String(unitSelect.value || '');
         filterSlotSelect(prodiSelect, function (option) {
-            var matchesParent = selectedJurusanId !== ''
+            const matchesParent = selectedJurusanId !== ''
                 && String(option.getAttribute('data-parent-id') || '') === selectedJurusanId;
             return matchesParent && isSlotAvailableForLecturer(option, 'kaprodi', currentLecturerId);
         });
@@ -515,15 +515,15 @@
             return;
         }
 
-        var primaryId = String(primaryUnitSelect.value || '');
+        const primaryId = String(primaryUnitSelect.value || '');
         Array.prototype.forEach.call(
             affiliationContainer.querySelectorAll('[data-affiliation-item]'),
             function (item) {
-                var checkbox = item.querySelector('input[type="checkbox"]');
+                const checkbox = item.querySelector('input[type="checkbox"]');
                 if (!checkbox) {
                     return;
                 }
-                var isPrimary = primaryId !== '' && String(checkbox.value) === primaryId;
+                const isPrimary = primaryId !== '' && String(checkbox.value) === primaryId;
                 item.hidden = isPrimary;
                 checkbox.disabled = isPrimary;
                 if (isPrimary) {
@@ -534,12 +534,12 @@
     }
 
     function setupLecturerForm(config) {
-        var form = document.getElementById(config.formId);
-        var positionSelect = document.getElementById(config.positionId);
-        var unitSelect = document.getElementById(config.unitId);
-        var prodiGroup = document.getElementById(config.prodiGroupId);
-        var prodiSelect = document.getElementById(config.prodiId);
-        var affiliationContainer = document.getElementById(config.affiliationsId);
+        const form = document.getElementById(config.formId);
+        const positionSelect = document.getElementById(config.positionId);
+        const unitSelect = document.getElementById(config.unitId);
+        const prodiGroup = document.getElementById(config.prodiGroupId);
+        const prodiSelect = document.getElementById(config.prodiId);
+        const affiliationContainer = document.getElementById(config.affiliationsId);
 
         if (!positionSelect || !unitSelect) {
             return;
@@ -581,22 +581,22 @@
     }
 
     document.addEventListener('click', function (event) {
-        var openButton = event.target.closest('[data-open-modal]');
+        const openButton = event.target.closest('[data-open-modal]');
         if (openButton) {
             window.openAdminModal(openButton.getAttribute('data-open-modal'));
             return;
         }
 
-        var closeButton = event.target.closest('[data-close-modal]');
+        const closeButton = event.target.closest('[data-close-modal]');
         if (closeButton) {
-            var modal = closeButton.closest('.admin-modal-backdrop');
+            const modal = closeButton.closest('.admin-modal-backdrop');
             if (modal) {
                 window.closeAdminModal(modal.id);
             }
             return;
         }
 
-        var editButton = event.target.closest('[data-edit-user]');
+        const editButton = event.target.closest('[data-edit-user]');
         if (editButton) {
             try {
                 setEditForm(JSON.parse(editButton.getAttribute('data-user') || '{}'));
@@ -606,20 +606,20 @@
             return;
         }
 
-        var resetButton = event.target.closest('[data-reset-user]');
+        const resetButton = event.target.closest('[data-reset-user]');
         if (resetButton) {
             openResetModal(resetButton);
             return;
         }
 
-        var resetPinButton = event.target.closest('[data-reset-pin]');
+        const resetPinButton = event.target.closest('[data-reset-pin]');
         if (resetPinButton && !resetPinButton.disabled) {
             openResetPinModal(resetPinButton);
             return;
         }
 
         if (event.target.closest('#confirmUserAction') && pendingForm) {
-            var form = pendingForm;
+            const form = pendingForm;
             pendingForm = null;
             window.closeAdminModal('modalConfirmPengguna');
             form.submit();
@@ -627,7 +627,7 @@
     });
 
     document.addEventListener('submit', function (event) {
-        var form = event.target;
+        const form = event.target;
         if (!(form instanceof HTMLFormElement)) {
             return;
         }
@@ -653,21 +653,21 @@
     });
 
     document.addEventListener('DOMContentLoaded', function () {
-        var page = document.querySelector('.admin-users-page');
+        const page = document.querySelector('.admin-users-page');
         if (!page) {
             return;
         }
 
-        var addJurusan = document.getElementById('studentAddJurusan');
-        var addProdi = document.getElementById('studentAddProdi');
-        var editJurusan = document.getElementById('studentEditJurusan');
-        var editProdi = document.getElementById('studentEditProdi');
-        var addSemester = document.getElementById('studentAddSemester');
-        var addClass = document.getElementById('studentAddClass');
-        var addCollaboration = document.getElementById('studentAddCollaboration');
-        var editSemester = document.getElementById('editUserSemester');
-        var editClass = document.getElementById('editUserClass');
-        var editCollaboration = document.getElementById('editStudentCollaboration');
+        const addJurusan = document.getElementById('studentAddJurusan');
+        const addProdi = document.getElementById('studentAddProdi');
+        const editJurusan = document.getElementById('studentEditJurusan');
+        const editProdi = document.getElementById('studentEditProdi');
+        const addSemester = document.getElementById('studentAddSemester');
+        const addClass = document.getElementById('studentAddClass');
+        const addCollaboration = document.getElementById('studentAddCollaboration');
+        const editSemester = document.getElementById('editUserSemester');
+        const editClass = document.getElementById('editUserClass');
+        const editCollaboration = document.getElementById('editStudentCollaboration');
 
         setupStaffAssignmentFilter();
         setupEditStaffAssignmentFilter();
@@ -716,7 +716,7 @@
         }
 
         if (editJurusan && editProdi) {
-            var initialEditOption = editProdi.options[editProdi.selectedIndex];
+            const initialEditOption = editProdi.options[editProdi.selectedIndex];
             if (initialEditOption && initialEditOption.value) {
                 editJurusan.value = initialEditOption.getAttribute('data-jurusan-id') || '';
                 filterStudentProdis(editJurusan, editProdi, initialEditOption.value);
@@ -727,14 +727,14 @@
             });
         }
 
-        var formMode = page.getAttribute('data-form-mode');
+        const formMode = page.getAttribute('data-form-mode');
         if (formMode === 'add' && document.getElementById('modalAddUser')) {
             window.openAdminModal('modalAddUser');
         } else if (formMode === 'edit' && document.getElementById('modalEditUser')) {
             window.openAdminModal('modalEditUser');
         } else if (formMode === 'reset' && document.getElementById('modalResetPassword')) {
-            var resetForm = document.getElementById('formResetPassword');
-            var resetId = resetForm ? resetForm.querySelector('input[name="id"]').value : '';
+            const resetForm = document.getElementById('formResetPassword');
+            const resetId = resetForm ? resetForm.querySelector('input[name="id"]').value : '';
             if (resetForm && resetId) {
                 resetForm.action = appUrl('/admin/pengguna/' + encodeURIComponent(resetId) + '/reset-password');
             }

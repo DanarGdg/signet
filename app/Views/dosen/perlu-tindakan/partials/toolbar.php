@@ -11,8 +11,7 @@
 $roleOptions = $roleOptions ?? [];
 $defaultRole = $defaultRole ?? '';
 ?>
-<!-- Pencarian dan filter -->
-<!-- TODO: Pencarian, filter jabatan, dan urutan dijalankan di sisi klien (pada data dummy). Saat data dari database, kirim parameter search, role, dan sort ke server. -->
+<!-- Pencarian, filter Jabatan Struktural, dan pengurutan di sisi klien -->
 <div class="dpt-toolbar">
     <form class="dpt-search" role="search" autocomplete="off" onsubmit="return false;">
         <img src="<?= asset('assets/icons/icon_search.svg') ?>" alt="" class="dpt-search-icon">

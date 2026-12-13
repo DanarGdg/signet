@@ -5,7 +5,7 @@
 (function () {
     'use strict';
 
-    var debounceTimer = null;
+    let debounceTimer = null;
 
     function escapeHtml(value) {
         return String(value === null || value === undefined ? '' : value)
@@ -21,15 +21,15 @@
             return '-';
         }
 
-        var normalized = String(value).replace(' ', 'T');
-        var date = new Date(normalized);
+        const normalized = String(value).replace(' ', 'T');
+        const date = new Date(normalized);
 
         if (isNaN(date.getTime())) {
             return String(value);
         }
 
-        var months = window.SIGNET_AUDIT_MONTHS || {};
-        var monthLabel = months[date.getMonth() + 1] || '';
+        const months = window.SIGNET_AUDIT_MONTHS || {};
+        const monthLabel = months[date.getMonth() + 1] || '';
 
         function pad(num) {
             return num < 10 ? '0' + num : String(num);
@@ -44,7 +44,7 @@
             clearTimeout(debounceTimer);
         }
         debounceTimer = setTimeout(function () {
-            var form = document.getElementById('filterAuditForm');
+            const form = document.getElementById('filterAuditForm');
             if (form) {
                 form.submit();
             }
@@ -56,20 +56,20 @@
             return;
         }
 
-        var roles = window.SIGNET_AUDIT_ROLES || {};
-        var roleKey = log.role || 'sistem';
-        var roleLabel = roles[roleKey] || roleKey.replace(/_/g, ' ');
+        const roles = window.SIGNET_AUDIT_ROLES || {};
+        const roleKey = log.role || 'sistem';
+        const roleLabel = roles[roleKey] || roleKey.replace(/_/g, ' ');
 
-        var userName = log.user_name || 'Sistem';
-        var email = log.email && log.email !== '' ? ' (' + log.email + ')' : '';
+        const userName = log.user_name || 'Sistem';
+        const email = log.email && log.email !== '' ? ' (' + log.email + ')' : '';
 
-        var unit = '-';
+        let unit = '-';
         if (log.unit_name) {
             unit = log.unit_name + (log.unit_code ? ' (' + log.unit_code + ')' : '');
         }
 
-        var setText = function (id, value) {
-            var el = document.getElementById(id);
+        const setText = function (id, value) {
+            const el = document.getElementById(id);
             if (el) {
                 el.textContent = value;
             }
@@ -84,7 +84,7 @@
         setText('auditDetailIp', log.ip_address || '-');
         setText('auditDetailId', log.id ? '#' + log.id : '-');
 
-        var actionEl = document.getElementById('auditDetailAction');
+        const actionEl = document.getElementById('auditDetailAction');
         if (actionEl) {
             actionEl.innerHTML = '<span class="admin-code">' + escapeHtml(log.action || '-') + '</span>';
         }

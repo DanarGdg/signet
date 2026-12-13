@@ -77,17 +77,22 @@ class Issue05SecurityAndAdr0015Test {
         // 1. Cek UI & JS tidak lagi menerima .webp
         $mhsView = (string) file_get_contents(BASE_PATH . '/app/Views/mahasiswa/settings/signature.php');
         $dsnView = (string) file_get_contents(BASE_PATH . '/app/Views/dosen/pengaturan/tanda-tangan.php');
+        $sharedSigView = (string) file_get_contents(BASE_PATH . '/app/Views/components/signing-credential-signature.php');
         $jsFile  = (string) file_get_contents(BASE_PATH . '/public/js/pengaturan.js');
 
         $this->assertTrue(stripos($mhsView, 'webp') === false, 'View pengaturan TTD Mahasiswa tidak boleh mencantumkan WEBP.');
         $this->assertTrue(stripos($dsnView, 'webp') === false, 'View pengaturan TTD Dosen tidak boleh mencantumkan WEBP.');
+        $this->assertTrue(stripos($sharedSigView, 'webp') === false, 'Partial pengaturan TTD bersama tidak boleh mencantumkan WEBP.');
         $this->assertTrue(stripos($jsFile, 'webp') === false, 'public/js/pengaturan.js tidak boleh menerima WEBP.');
 
-        // 2. Cek kode server SettingsController & Dosen\SettingsController tidak menggunakan pathinfo($file[name], PATHINFO_EXTENSION)
+        // 2. Cek kode server SettingsController, Dosen\SettingsController & controller dasar bersama tidak menggunakan pathinfo($file[name], PATHINFO_EXTENSION)
+        $baseCtrl = (string) file_get_contents(BASE_PATH . '/app/Controllers/BaseSigningCredentialSettingsController.php');
         $mhsCtrl = (string) file_get_contents(BASE_PATH . '/app/Controllers/SettingsController.php');
         $dsnCtrl = (string) file_get_contents(BASE_PATH . '/app/Controllers/Dosen/SettingsController.php');
+        $this->assertTrue(stripos($baseCtrl, 'image/webp') === false, 'BaseSigningCredentialSettingsController tidak boleh mengizinkan image/webp.');
         $this->assertTrue(stripos($mhsCtrl, 'image/webp') === false, 'SettingsController Mahasiswa tidak boleh mengizinkan image/webp.');
         $this->assertTrue(stripos($dsnCtrl, 'image/webp') === false, 'SettingsController Dosen tidak boleh mengizinkan image/webp.');
+        $this->assertTrue(!str_contains($baseCtrl, "pathinfo(\$file['name']"), 'BaseSigningCredentialSettingsController tidak boleh mengambil ekstensi dari nama file unggahan.');
         $this->assertTrue(!str_contains($mhsCtrl, "pathinfo(\$file['name']"), 'SettingsController Mahasiswa tidak boleh mengambil ekstensi dari nama file unggahan.');
         $this->assertTrue(!str_contains($dsnCtrl, "pathinfo(\$file['name']"), 'SettingsController Dosen tidak boleh mengambil ekstensi dari nama file unggahan.');
     }
@@ -134,6 +139,7 @@ PHP;
         );
 
         // Pastikan SettingsController::deleteSignature & Dosen\SettingsController::deleteSignature mencatat AuditLog
+        $baseCtrl = (string) file_get_contents(BASE_PATH . '/app/Controllers/BaseSigningCredentialSettingsController.php');
         $mhsCtrl = (string) file_get_contents(BASE_PATH . '/app/Controllers/SettingsController.php');
         $dsnCtrl = (string) file_get_contents(BASE_PATH . '/app/Controllers/Dosen/SettingsController.php');
         $this->assertTrue(
@@ -147,12 +153,10 @@ PHP;
 
         // Pastikan savePin menghapus password hash sebelum menyimpan ke Session::set('user', ...)
         $this->assertTrue(
-            str_contains($mhsCtrl, "unset(\$freshUser['password'])"),
-            'SettingsController::savePin harus menghapus password hash sebelum menyimpannya ke sesi.'
-        );
-        $this->assertTrue(
-            str_contains($dsnCtrl, "unset(\$freshUser['password'])"),
-            'Dosen\\SettingsController::savePin harus menghapus password hash sebelum menyimpannya ke sesi.'
+            is_subclass_of('\\App\\Controllers\\SettingsController', '\\App\\Controllers\\BaseSigningCredentialSettingsController')
+            && is_subclass_of('\\App\\Controllers\\Dosen\\SettingsController', '\\App\\Controllers\\BaseSigningCredentialSettingsController')
+            && str_contains($baseCtrl, "unset(\$freshUser['password'])"),
+            'savePin pada controller dasar bersama harus menghapus password hash sebelum menyimpannya ke sesi.'
         );
     }
 
