@@ -1192,26 +1192,36 @@ PHP, '.tmp_t02_logs_');
             ]);
             $docIds[] = $ownWaitingId;
 
-            // Sisipkan 1 tiket permintaan dosen 'baru' dari Dosen JTIK (user 4) dan 1 dari Dosen JTM (user 921)
+            // Sisipkan 1 tiket permintaan dosen 'baru' ke Prodi TI (unit 2), 1 legacy NULL (homebase Jurusan JTIK), dan 1 legacy NULL (homebase Jurusan JTM)
             $stmtTicket = $this->db->prepare("
                 INSERT INTO permintaan_dosen (
-                    request_code, title, document_type_id, requester_id, purpose, status, created_at, updated_at
+                    request_code, title, document_type_id, requester_id, target_academic_unit_id, purpose, status, created_at, updated_at
                 ) VALUES (
-                    :code, :title, 6, :requester_id, 'Uji Tiket 02', 'baru', NOW(), NOW()
+                    :code, :title, 6, :requester_id, :target_unit_id, 'Uji Tiket 02', 'baru', NOW(), NOW()
                 )
                 RETURNING id
             ");
             $stmtTicket->execute([
-                'code'         => "PMT-{$tag}-JTIK",
-                'title'        => "Tiket Dosen JTIK {$tag}",
-                'requester_id' => 4,
+                'code'           => "PMT-{$tag}-PRODI2",
+                'title'          => "Tiket Dosen Prodi TI {$tag}",
+                'requester_id'   => 4,
+                'target_unit_id' => 2,
             ]);
             $ticketIds[] = (int) $stmtTicket->fetchColumn();
 
             $stmtTicket->execute([
-                'code'         => "PMT-{$tag}-JTM",
-                'title'        => "Tiket Dosen JTM {$tag}",
-                'requester_id' => 921,
+                'code'           => "PMT-{$tag}-JTIK",
+                'title'          => "Tiket Dosen JTIK {$tag}",
+                'requester_id'   => 4,
+                'target_unit_id' => null,
+            ]);
+            $ticketIds[] = (int) $stmtTicket->fetchColumn();
+
+            $stmtTicket->execute([
+                'code'           => "PMT-{$tag}-JTM",
+                'title'          => "Tiket Dosen JTM {$tag}",
+                'requester_id'   => 921,
+                'target_unit_id' => null,
             ]);
             $ticketIds[] = (int) $stmtTicket->fetchColumn();
 

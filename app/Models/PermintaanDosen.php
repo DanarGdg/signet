@@ -721,8 +721,11 @@ class PermintaanDosen extends Model {
                 $item['related_document'] = $doc;
                 // Sinkronisasi status selesai jika dokumen resmi telah ditandatangani (ADR 0007)
                 if ($doc['status'] === 'signed' && $item['status'] === 'diproses') {
-                    $this->db->prepare("UPDATE {$this->table} SET status = 'selesai', updated_at = NOW() WHERE id = :id")->execute(['id' => $item['id']]);
+                    $this->db->prepare("UPDATE {$this->table} SET status = 'selesai', sent_at = COALESCE(sent_at, NOW()), updated_at = NOW() WHERE id = :id")->execute(['id' => $item['id']]);
                     $item['status'] = 'selesai';
+                    if (empty($item['sent_at'])) {
+                        $item['sent_at'] = date('Y-m-d H:i:s');
+                    }
                 }
             }
         }
