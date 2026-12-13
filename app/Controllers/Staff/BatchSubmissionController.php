@@ -49,7 +49,7 @@ class BatchSubmissionController extends Controller {
         $positionUnitIds = $context['jurusan_unit_ids'];
         $documentTypes   = $this->staffSubmissionModel->documentTypes($docTypeUnitIds);
         $positions       = $this->staffSubmissionModel->positionsFor($positionUnitIds);
-        $students = array_map(static fn(array $student): array => [
+        $students = array_map(static fn (array $student): array => [
             'name'      => (string) $student['name'],
             'nim_nip'   => (string) $student['nim_nip'],
             'unit_name' => (string) ($student['unit_name'] ?? ''),
@@ -288,7 +288,7 @@ class BatchSubmissionController extends Controller {
         ?callable $filePersister = null
     ): array {
         $typeId = (int) ($docType['id'] ?? 0);
-        $storeFile = $filePersister ?? static fn(array $file): array => FileUpload::handlePdfUpload($file);
+        $storeFile = $filePersister ?? static fn (array $file): array => FileUpload::handlePdfUpload($file);
         $storedPaths = [];
         $createdDocuments = [];
 
@@ -1111,11 +1111,11 @@ class BatchSubmissionController extends Controller {
         }
 
         $normalizedBound = array_values(array_unique(array_map(
-            static fn(string $m): string => strtolower(trim($m)),
+            static fn (string $m): string => strtolower(trim($m)),
             $boundSignatureMarkers
         )));
         $visibleMarkers = array_values(array_unique(array_map(
-            static fn(mixed $m): string => strtolower(trim((string) $m)),
+            static fn (mixed $m): string => strtolower(trim((string) $m)),
             (array) ($discovery['markers'] ?? [])
         )));
         $orphanMarkers = array_values(array_diff($visibleMarkers, $normalizedBound));

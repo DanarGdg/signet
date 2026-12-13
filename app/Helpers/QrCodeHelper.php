@@ -7,7 +7,6 @@ namespace App\Helpers;
  * Helper untuk pembuatan URL verifikasi QR code dan penanganan payload verifikasi publik.
  */
 class QrCodeHelper {
-
     /**
      * Menghasilkan URL verifikasi publik untuk kode pengajuan, nomor surat, atau hash tanda tangan.
      *

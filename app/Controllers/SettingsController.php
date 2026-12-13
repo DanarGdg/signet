@@ -3,15 +3,14 @@ declare(strict_types=1);
 
 namespace App\Controllers;
 
+use App\Helpers\Flash;
+use App\Helpers\Session;
+use App\Models\User;
 use Core\Controller;
 use Core\Request;
 use Core\Response;
-use App\Helpers\Session;
-use App\Helpers\Flash;
-use App\Models\User;
 
 class SettingsController extends Controller {
-
     /**
      * Tampilan Pengaturan Tanda Tangan Saya (Spesimen TTD)
      */

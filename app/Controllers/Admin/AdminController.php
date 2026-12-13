@@ -3,19 +3,18 @@ declare(strict_types=1);
 
 namespace App\Controllers\Admin;
 
+use App\Helpers\AuditLog;
+use App\Helpers\Flash;
+use App\Helpers\Session;
+use App\Models\AcademicUnit;
+use App\Models\Document;
+use App\Models\LecturerAffiliation;
+use App\Models\Notification;
+use App\Models\User;
+use App\Models\UserProfileValidationException;
 use Core\Controller;
 use Core\Request;
 use Core\Response;
-use App\Models\AcademicUnit;
-use App\Models\User;
-use App\Models\UserProfileValidationException;
-use App\Models\LecturerAffiliation;
-use App\Models\Document;
-use App\Models\Notification;
-use App\Helpers\Session;
-use App\Helpers\Flash;
-use App\Helpers\AuditLog;
-use App\Helpers\Validator;
 
 class AdminController extends Controller {
     private const STAFF_CATEGORY_BY_SUB_ROLE = [
@@ -48,7 +47,7 @@ class AdminController extends Controller {
         // Statistik Ringkasan
         $jurusans = $this->unitModel->getAllJurusanWithProdiCount();
         $jurusanCount = count($jurusans);
-        
+
         $allProdis = $this->unitModel->getAllProdis();
         $prodiCount = count($allProdis);
 
@@ -104,13 +103,13 @@ class AdminController extends Controller {
 
         // Client/server filter
         if (!empty($search)) {
-            $jurusans = array_filter($jurusans, function($j) use ($search) {
+            $jurusans = array_filter($jurusans, function ($j) use ($search) {
                 return stripos($j['name'], $search) !== false || stripos($j['code'], $search) !== false;
             });
         }
         if ($status !== null && $status !== '' && $status !== 'semua') {
             $isActive = ($status === 'aktif' || $status === '1') ? 1 : 0;
-            $jurusans = array_filter($jurusans, function($j) use ($isActive) {
+            $jurusans = array_filter($jurusans, function ($j) use ($isActive) {
                 return (int)$j['is_active'] === $isActive;
             });
         }
@@ -149,7 +148,7 @@ class AdminController extends Controller {
 
         $this->render('admin.program-studi', [
             'title'        => 'Jurusan dan Prodi',
-            'activeJurusan'=> $jurusan,
+            'activeJurusan' => $jurusan,
             'prodis'       => $pagination['items'],
             'pagination'   => $pagination,
             'allJurusans'  => $allJurusans,
@@ -396,7 +395,7 @@ class AdminController extends Controller {
             'staffOverview'         => $staffOverview,
             'currentUnitId'         => $prodiId,
             'currentStatus'         => $status,
-            'currentServiceCategory'=> $serviceCategory,
+            'currentServiceCategory' => $serviceCategory,
             'currentSearch'         => $search,
             'totalStaff'            => count($staffList),
             'returnTo'              => $returnTo,
@@ -1062,7 +1061,7 @@ class AdminController extends Controller {
     public function apiProdiByJurusan(Request $request, Response $response, string $jurusanId = ''): void {
         $id = (int) $jurusanId;
         $prodis = $id > 0 ? $this->unitModel->getProdisByJurusan($id) : [];
-        $result = array_map(static function(array $p): array {
+        $result = array_map(static function (array $p): array {
             return [
                 'id'           => (int) $p['id'],
                 'name'         => $p['name'],
@@ -1078,7 +1077,7 @@ class AdminController extends Controller {
      */
     public function apiAllProdis(Request $request, Response $response): void {
         $prodis = $this->unitModel->getAllProdis();
-        $result = array_map(static function(array $p): array {
+        $result = array_map(static function (array $p): array {
             return [
                 'id'           => (int) $p['id'],
                 'name'         => $p['name'],
@@ -1096,7 +1095,7 @@ class AdminController extends Controller {
      */
     public function apiStaffOptions(Request $request, Response $response): void {
         $staffUsers = $this->userModel->getAdminProdiOptions();
-        $result = array_map(static function(array $s): array {
+        $result = array_map(static function (array $s): array {
             return [
                 'id'               => (int) $s['id'],
                 'name'             => $s['name'],

@@ -3,13 +3,12 @@ declare(strict_types=1);
 
 namespace App\Controllers\Staff;
 
+use App\Helpers\Flash;
+use App\Models\StaffSubmission;
+use App\Services\DocumentWorkflow;
 use Core\Controller;
 use Core\Request;
 use Core\Response;
-use App\Helpers\Flash;
-use App\Helpers\Session;
-use App\Models\StaffSubmission;
-use App\Services\DocumentWorkflow;
 
 /**
  * PengajuanSayaController - Pemantauan dan penarikan pengajuan milik Staff TU sendiri (ADR 0002, ADR 0020).
@@ -23,7 +22,6 @@ use App\Services\DocumentWorkflow;
  *   POST /staff/pengajuan/{id}/tarik        → withdraw()
  */
 class PengajuanSayaController extends Controller {
-
     private const PER_PAGE = 10;
 
     private StaffSubmission $submissionModel;

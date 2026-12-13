@@ -3,8 +3,8 @@ declare(strict_types=1);
 
 namespace Core;
 
-use App\Helpers\Session;
 use App\Helpers\Flash;
+use App\Helpers\Session;
 
 class Middleware {
     private static function isAjaxRequest(): bool {

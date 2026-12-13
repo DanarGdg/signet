@@ -3,8 +3,8 @@ declare(strict_types=1);
 
 namespace App\Models;
 
-use Core\Model;
 use App\Services\DocumentWorkflow;
+use Core\Model;
 use PDO;
 
 /**
@@ -16,7 +16,6 @@ use PDO;
  * Mengikuti skema v2 (3NF, ADR 0001, ADR 0002, ADR 0003, ADR 0004).
  */
 class StaffSubmission extends Model {
-
     private function pdo(): PDO {
         return $this->db;
     }
@@ -171,7 +170,7 @@ class StaffSubmission extends Model {
             array_merge([DocumentType::CATEGORY_PEJABAT], $hiddenCodes, $units)
         );
 
-        return array_map(static fn(array $r): array => [
+        return array_map(static fn (array $r): array => [
             'id'                     => (int) $r['id'],
             'name'                   => (string) $r['name'],
             'code'                   => (string) $r['code'],
@@ -195,7 +194,7 @@ class StaffSubmission extends Model {
             array_merge([$documentTypeId], $units)
         );
 
-        return array_map(static fn(array $r): array => [
+        return array_map(static fn (array $r): array => [
             'id'               => (int) $r['id'],
             'name'             => (string) $r['name'],
             'document_type_id' => (int) $r['document_type_id'],
@@ -586,7 +585,7 @@ class StaffSubmission extends Model {
         $rows = $this->rows($sql, $params);
 
         return array_map(
-            fn(array $r): array => $this->formatApplicantRow($r, $type, $unitLabelOverride),
+            fn (array $r): array => $this->formatApplicantRow($r, $type, $unitLabelOverride),
             $rows
         );
     }
@@ -1500,7 +1499,7 @@ class StaffSubmission extends Model {
             if ($targetUnitId !== null) {
                 $matchingPositions = array_values(array_filter(
                     $positions,
-                    static fn(array $candidate): bool =>
+                    static fn (array $candidate): bool =>
                         (int) ($candidate['academic_unit_id'] ?? 0) === $targetUnitId
                         && self::positionMatchesRole($roleLabel, (string) ($candidate['short_role'] ?? ''))
                 ));
@@ -1537,7 +1536,7 @@ class StaffSubmission extends Model {
     private static function normalizeUnitIds(array $unitIds): array {
         return array_values(array_unique(array_filter(
             array_map('intval', $unitIds),
-            static fn(int $id): bool => $id > 0
+            static fn (int $id): bool => $id > 0
         )));
     }
 
@@ -1589,7 +1588,7 @@ class StaffSubmission extends Model {
 
         $units = array_values(array_unique(array_filter(
             array_map('intval', $jurusanUnitIds),
-            static fn(int $id): bool => $id > 0
+            static fn (int $id): bool => $id > 0
         )));
         if ($units === []) {
             return false;

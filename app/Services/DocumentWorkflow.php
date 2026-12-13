@@ -13,7 +13,6 @@ use PDO;
  * dan audit_logs dalam transaksi database atomik.
  */
 class DocumentWorkflow {
-
     /**
      * Pendaftaran draf pengajuan baru (Mahasiswa atau Staff TU).
      */
@@ -230,7 +229,7 @@ class DocumentWorkflow {
             } elseif (!empty($routeSteps)) {
                 $routeSteps = array_values(array_filter(
                     $routeSteps,
-                    static fn(array $s): bool => ($s['role_type'] ?? '') !== 'staff_tu'
+                    static fn (array $s): bool => ($s['role_type'] ?? '') !== 'staff_tu'
                 ));
             }
 
@@ -1740,7 +1739,7 @@ class DocumentWorkflow {
                 $creatorUid = (int) ($doc['created_by'] ?? 0);
                 $finalRecipients = array_values(array_unique(array_filter(
                     [$applicantUid, $creatorUid],
-                    static fn(int $uid): bool => $uid > 0
+                    static fn (int $uid): bool => $uid > 0
                 )));
 
                 $stmtNotif = $db->prepare("
@@ -2027,7 +2026,7 @@ class DocumentWorkflow {
             // Kirim notifikasi in-app ke pejabat aktif yang sedang memproses dokumen
             $uniqueRecipients = array_values(array_filter(
                 array_unique(array_map('intval', $notifyUserIds)),
-                static fn(int $uid): bool => $uid > 0 && $uid !== $creatorUserId
+                static fn (int $uid): bool => $uid > 0 && $uid !== $creatorUserId
             ));
             if ($uniqueRecipients !== []) {
                 $docTitle = (string) ($doc['title'] ?? 'Dokumen');

@@ -54,15 +54,15 @@ class Position extends Model {
 
         if ($containsMatch) {
             $likes = array_map(
-                static fn(string $s): string => "LOWER({$columnExpression}) LIKE '%{$s}%'",
+                static fn (string $s): string => "LOWER({$columnExpression}) LIKE '%{$s}%'",
                 $synonyms
             );
             return '(' . implode(' OR ', $likes) . ')';
         }
 
-        $inList = implode(', ', array_map(static fn(string $s): string => "'{$s}'", $synonyms));
+        $inList = implode(', ', array_map(static fn (string $s): string => "'{$s}'", $synonyms));
         $prefixLikes = array_map(
-            static fn(string $s): string => "LOWER(TRIM({$columnExpression})) LIKE '{$s} %'",
+            static fn (string $s): string => "LOWER(TRIM({$columnExpression})) LIKE '{$s} %'",
             $synonyms
         );
 
@@ -216,7 +216,9 @@ class Position extends Model {
      */
     public function getImpactedDocuments(int $positionId): array {
         $pos = $this->findWithDetails($positionId);
-        if (!$pos) return [];
+        if (!$pos) {
+            return [];
+        }
 
         $lecturerUserId = !empty($pos['lecturer_user_id']) ? (int) $pos['lecturer_user_id'] : null;
         $unitIds = $this->resolveUnitScopeIds((int) ($pos['academic_unit_id'] ?? 0));
@@ -263,7 +265,9 @@ class Position extends Model {
      */
     public function updateWithHistory(int $positionId, array $data, ?int $changedBy = null): bool {
         $current = $this->find($positionId);
-        if (!$current) return false;
+        if (!$current) {
+            return false;
+        }
 
         $newLecturerId = !empty($data['lecturer_id']) ? (int) $data['lecturer_id'] : null;
         $newStatus = $data['status'] ?? 'definitif';
@@ -411,7 +415,7 @@ class Position extends Model {
     ): ?array {
         $structural = array_values(array_filter(
             $positions,
-            static fn(array $p): bool => empty($p['is_functional'])
+            static fn (array $p): bool => empty($p['is_functional'])
         ));
 
         if ($positionId > 0) {
@@ -498,4 +502,3 @@ class Position extends Model {
         ];
     }
 }
-

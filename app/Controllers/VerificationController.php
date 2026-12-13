@@ -3,18 +3,17 @@ declare(strict_types=1);
 
 namespace App\Controllers;
 
+use App\Helpers\FileUpload;
+use App\Helpers\Flash;
+use App\Helpers\PdfSigner;
+use App\Helpers\Session;
+use App\Models\Document;
+use App\Services\DocumentWorkflow;
 use Core\Controller;
 use Core\Request;
 use Core\Response;
-use App\Helpers\FileUpload;
-use App\Helpers\Session;
-use App\Helpers\Flash;
-use App\Helpers\PdfSigner;
-use App\Models\Document;
-use App\Services\DocumentWorkflow;
 
 class VerificationController extends Controller {
-
     /**
      * Tampilan utama Verifikasi Dokumen Publik / Mahasiswa
      */

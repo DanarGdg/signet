@@ -18,7 +18,7 @@ class Request {
         // Tangani subdirektori (misal: /signet/public atau /signet)
         $scriptName = $_SERVER['SCRIPT_NAME'] ?? '';
         $scriptDir = dirname($scriptName);
-        
+
         // Cek jika URI diawali scriptDir
         if ($scriptDir !== '/' && $scriptDir !== '\\' && strpos($path, $scriptDir) === 0) {
             $path = substr($path, strlen($scriptDir));
@@ -96,7 +96,7 @@ class Request {
         $xRequestedWith = strtolower($_SERVER['HTTP_X_REQUESTED_WITH'] ?? '');
         $httpAccept = strtolower($_SERVER['HTTP_ACCEPT'] ?? '');
 
-        return $xRequestedWith === 'xmlhttprequest' 
+        return $xRequestedWith === 'xmlhttprequest'
             || str_contains($httpAccept, 'application/json');
     }
 
