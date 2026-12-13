@@ -3,12 +3,12 @@ declare(strict_types=1);
 
 namespace App\Controllers;
 
+use App\Helpers\Session;
+use App\Models\Document;
+use App\Models\User;
 use Core\Controller;
 use Core\Request;
 use Core\Response;
-use App\Helpers\Session;
-use App\Models\User;
-use App\Models\Document;
 
 class DashboardController extends Controller {
     public function index(Request $request, Response $response): void {

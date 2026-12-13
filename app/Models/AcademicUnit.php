@@ -710,7 +710,7 @@ class AcademicUnit extends Model {
     public function createProdi(array $data): int|string {
         $parent = $this->find((int)$data['parent_id']);
         $letterFormat = $parent['letter_format'] ?? ('{urut}/' . ($parent['code'] ?? 'UNIT') . '/{jenis}/{bulan}/{tahun}');
-        
+
         return $this->create([
             'name'          => $data['name'],
             'code'          => strtoupper(trim($data['code'])),

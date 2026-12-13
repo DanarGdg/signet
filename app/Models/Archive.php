@@ -404,7 +404,7 @@ class Archive extends Model {
         $stmt->execute(['jurusan_id' => $jurusanId]);
         $rows = $stmt->fetchAll(PDO::FETCH_ASSOC);
 
-        return array_map(static fn(array $r): array => [
+        return array_map(static fn (array $r): array => [
             'id'   => (int) $r['id'],
             'code' => (string) $r['code'],
             'name' => (string) $r['name'],
@@ -445,7 +445,7 @@ class Archive extends Model {
         $params = [];
         $cleanUnits = array_values(array_unique(array_filter(
             array_map('intval', $docTypeUnitIds),
-            static fn(int $id): bool => $id > 0
+            static fn (int $id): bool => $id > 0
         )));
 
         if ($cleanUnits !== []) {
@@ -484,7 +484,7 @@ class Archive extends Model {
         $stmt->execute($params);
         $rows = $stmt->fetchAll(PDO::FETCH_ASSOC) ?: [];
 
-        return array_map(static fn(array $r): array => [
+        return array_map(static fn (array $r): array => [
             'id'        => (int) $r['id'],
             'name'      => (string) $r['name'],
             'is_active' => (int) ($r['is_active'] ?? 1),
@@ -500,8 +500,8 @@ class Archive extends Model {
      */
     private function preloadBatchMetadata(array $rows): array {
         $docIds = array_values(array_unique(array_filter(
-            array_map(static fn(array $r): int => (int) ($r['document_id'] ?? 0), $rows),
-            static fn(int $id): bool => $id > 0
+            array_map(static fn (array $r): int => (int) ($r['document_id'] ?? 0), $rows),
+            static fn (int $id): bool => $id > 0
         )));
 
         $result = [
@@ -684,8 +684,8 @@ class Archive extends Model {
 
         // 5. Fallback category_label dari document_templates bila functional_category kosong
         $docTypeIds = array_values(array_unique(array_filter(
-            array_map(static fn(array $r): int => (int) ($r['document_type_id'] ?? 0), $rows),
-            static fn(int $id): bool => $id > 0
+            array_map(static fn (array $r): int => (int) ($r['document_type_id'] ?? 0), $rows),
+            static fn (int $id): bool => $id > 0
         )));
         if ($docTypeIds !== []) {
             $tHolders = [];
@@ -746,7 +746,7 @@ class Archive extends Model {
         $rows = $stmt->fetchAll(PDO::FETCH_ASSOC);
 
         $preloaded = $this->preloadBatchMetadata($rows);
-        return array_map(fn($row) => $this->formatArchiveRow($row, $preloaded), $rows);
+        return array_map(fn ($row) => $this->formatArchiveRow($row, $preloaded), $rows);
     }
 
     /**

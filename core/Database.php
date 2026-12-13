@@ -48,7 +48,8 @@ class Database {
     }
 
     // Mencegah cloning dan unserialize singleton
-    private function __clone() {}
+    private function __clone() {
+    }
     public function __wakeup() {
         throw new \Exception("Tidak dapat melakukan unserialize singleton Database.");
     }

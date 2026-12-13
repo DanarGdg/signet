@@ -3,16 +3,15 @@ declare(strict_types=1);
 
 namespace App\Controllers\Staff;
 
-use Core\Controller;
-use Core\Request;
-use Core\Response;
+use App\Helpers\FileUpload;
+use App\Helpers\Flash;
 use App\Models\LampiranPermintaanDosen;
 use App\Models\PermintaanDosen;
 use App\Models\StaffSubmission;
 use App\Models\User;
-use App\Helpers\FileUpload;
-use App\Helpers\Session;
-use App\Helpers\Flash;
+use Core\Controller;
+use Core\Request;
+use Core\Response;
 
 class PermintaanDosenController extends Controller {
     private const MAX_INT32 = 2147483647;
@@ -40,7 +39,7 @@ class PermintaanDosenController extends Controller {
         }
         return array_values(array_unique(array_filter(
             array_map('intval', (array) ($ctx['jurusan_unit_ids'] ?? [])),
-            static fn(int $id): bool => $id > 0
+            static fn (int $id): bool => $id > 0
         )));
     }
 
@@ -80,7 +79,7 @@ class PermintaanDosenController extends Controller {
         $jurusanUnitIds = $staffCtx !== null
             ? array_values(array_unique(array_filter(
                 array_map('intval', (array) ($staffCtx['jurusan_unit_ids'] ?? [])),
-                static fn(int $id): bool => $id > 0
+                static fn (int $id): bool => $id > 0
             )))
             : [];
         $staffUnitId = (int) ($staffCtx['unit_id'] ?? 0);
