@@ -2380,7 +2380,7 @@ class DocumentWorkflow {
             $requesterId = (int) ($ticket['requester_id'] ?? 0);
             if ($requesterId > 0) {
                 $ticketCode = trim((string) ($ticket['request_code'] ?? ('#' . (int) $ticket['id'])));
-                $ticketTitle = trim((string) ($ticket['title'] ?? 'Permintaan Surat'));
+                $ticketTitle = trim((string) ($ticket['title'] ?? 'Tiket Permintaan Dosen'));
                 $reasonSuffix = $cleanReason !== '' ? " Alasan: {$cleanReason}." : '';
 
                 if ($isWithdrawn) {

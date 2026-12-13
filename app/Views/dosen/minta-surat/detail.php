@@ -520,72 +520,21 @@ $requesterName = $request['requester_name'] ?? ($user['name'] ?? 'Dosen');
                         if ($sentExt === '' && !empty($request['sent_file_path'])) {
                             $sentExt = strtolower(pathinfo((string) $request['sent_file_path'], PATHINFO_EXTENSION));
                         }
-                        if ($sentExt === 'pdf') {
-                            $sentBadgeBg = '#FFF1F0';
-                            $sentBadgeColor = '#BA1A1A';
-                            $sentExtLabel = 'PDF';
-                        } elseif (in_array($sentExt, ['doc', 'docx'], true)) {
-                            $sentBadgeBg = '#EFF6FF';
-                            $sentBadgeColor = '#1D4ED8';
-                            $sentExtLabel = strtoupper($sentExt);
-                        } elseif (in_array($sentExt, ['xls', 'xlsx'], true)) {
-                            $sentBadgeBg = '#ECF5EF';
-                            $sentBadgeColor = '#347554';
-                            $sentExtLabel = strtoupper($sentExt);
-                        } else {
-                            $sentBadgeBg = '#F1F5F9';
-                            $sentBadgeColor = '#475569';
-                            $sentExtLabel = $sentExt !== '' ? strtoupper($sentExt) : 'FILE';
-                        }
-
-                        $sentFileSizeBytes = (isset($request['sent_file_size']) && is_numeric($request['sent_file_size']))
-                            ? (int) $request['sent_file_size']
-                            : 0;
-                        if ($sentFileSizeBytes <= 0 && !empty($request['sent_file_path']) && defined('BASE_PATH')) {
-                            $sentBase = rtrim(BASE_PATH, '/\\');
-                            $resolvedSentPath = \App\Helpers\FileUpload::resolveContainedFilePath(
-                                (string) $request['sent_file_path'],
-                                [
-                                    $sentBase . '/storage/uploads/permintaan_dosen/selesai',
-                                    $sentBase . '/public/uploads/permintaan_dosen/selesai',
-                                    $sentBase . '/storage/uploads/permintaan_dosen',
-                                    $sentBase . '/public/uploads/permintaan_dosen',
-                                ]
-                            );
-                            if ($resolvedSentPath !== null) {
-                                $diskSize = @filesize($resolvedSentPath);
-                                if ($diskSize !== false && $diskSize > 0) {
-                                    $sentFileSizeBytes = (int) $diskSize;
-                                }
-                            }
-                        }
-                        $sentFileSizeLabel = format_file_size($sentFileSizeBytes);
+                        $sentFileSizeBytes = (isset($sentFileSize) && is_numeric($sentFileSize))
+                            ? (int) $sentFileSize
+                            : \App\Models\PermintaanDosen::resolveDirectSentFileSize($request);
                     ?>
-                    <div style="margin-top: 16px; padding: 12px 16px; border: 1px solid #E2E8F0; border-radius: 6px; display: flex; justify-content: space-between; align-items: center; background: #FFFFFF;">
-                        <div style="display: flex; align-items: center; gap: 12px; min-width: 0;">
-                            <div style="width: 38px; height: 44px; border-radius: 4px; background: <?= $sentBadgeBg ?>; color: <?= $sentBadgeColor ?>; display: flex; flex-direction: column; align-items: center; justify-content: center; flex-shrink: 0;">
-                                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                                    <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path>
-                                    <polyline points="14 2 14 8 20 8"></polyline>
-                                </svg>
-                                <span style="font-size: 8px; font-weight: 700; margin-top: 2px;"><?= e($sentExtLabel) ?></span>
-                            </div>
-                            <div style="display: flex; flex-direction: column; gap: 2px; min-width: 0;">
-                                <span style="font-family: 'IBM Plex Mono', monospace; font-size: 14px; font-weight: 500; color: #0B1F3A; text-overflow: ellipsis; overflow: hidden; white-space: nowrap;">
-                                    <?= e($sentFileName) ?>
-                                </span>
-                                <span style="font-size: 12px; color: #5B6B82;">
-                                    <?= e($sentFileSizeLabel) ?>
-                                </span>
-                            </div>
-                        </div>
-
-                        <a href="<?= e(base_url('/dosen/minta-surat/' . urlencode((string) $request['id']) . '/download')) ?>" download style="display: inline-flex; align-items: center; gap: 6px; font-family: 'DM Sans', sans-serif; font-size: 14px; font-weight: 600; color: #0C7D9E; text-decoration: none; padding: 4px 8px; flex-shrink: 0;">
-                            <svg width="12" height="12" viewBox="0 0 12 12" fill="none" xmlns="http://www.w3.org/2000/svg">
-                                <path d="M6 9L2.25 5.25L3.3 4.1625L5.25 6.1125V0H6.75V6.1125L8.7 4.1625L9.75 5.25L6 9M1.5 12C1.0875 12 0.734375 11.8531 0.440625 11.5594C0.146875 11.2656 0 10.9125 0 10.5V8.25H1.5V10.5H10.5V8.25H12V10.5C12 10.9125 11.8531 11.2656 11.5594 11.5594C11.2656 11.8531 10.9125 12 10.5 12H1.5V12" fill="#0C7D9E"/>
-                            </svg>
-                            <span>Unduh</span>
-                        </a>
+                    <div style="margin-top: 16px;">
+                        <?php
+                        $attachmentName = $sentFileName;
+                        $attachmentSize = $sentFileSizeBytes;
+                        $attachmentExt = $sentExt !== '' ? $sentExt : null;
+                        $attachmentUrl = base_url('/dosen/minta-surat/' . urlencode((string) $request['id']) . '/download');
+                        $attachmentOpenInNewTab = false;
+                        $attachmentDownloadAttr = true;
+                        $attachmentTag = 'div';
+                        include BASE_PATH . '/app/Views/components/attachment-row.php';
+                        ?>
                     </div>
                 </div>
 

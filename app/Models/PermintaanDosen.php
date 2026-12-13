@@ -9,6 +9,7 @@ use PDO;
 class PermintaanDosen extends Model {
     protected string $table = 'permintaan_dosen';
     private const MAX_INT32 = 2147483647;
+    private const REQUEST_CODE_LOCK_NAMESPACE = 194501;
     public const STATUS_BARU = 'baru';
     public const STATUS_DIPROSES = 'diproses';
     public const STATUS_SELESAI = 'selesai';
@@ -245,6 +246,59 @@ class PermintaanDosen extends Model {
 
     public static function isActiveStatus(?string $status): bool {
         return in_array(strtolower(trim((string) $status)), self::ACTIVE_STATUSES, true);
+    }
+
+    /**
+     * Daftar direktori aman yang diizinkan untuk berkas kirim langsung Staff TU.
+     *
+     * @return string[]
+     */
+    public static function allowedSentFileDirs(): array {
+        if (!defined('BASE_PATH')) {
+            return [];
+        }
+        $base = rtrim(BASE_PATH, '/\\');
+        return [
+            $base . '/storage/uploads/permintaan_dosen/selesai',
+            $base . '/public/uploads/permintaan_dosen/selesai',
+            $base . '/storage/uploads/permintaan_dosen',
+            $base . '/public/uploads/permintaan_dosen',
+        ];
+    }
+
+    /**
+     * Menyelesaikan jalur fisik berkas kirim langsung yang terkurung di direktori yang diizinkan.
+     */
+    public static function resolveDirectSentFilePath(?string $relativePath): ?string {
+        $dirs = self::allowedSentFileDirs();
+        if ($dirs === []) {
+            return null;
+        }
+        return \App\Helpers\FileUpload::resolveContainedFilePath($relativePath, $dirs);
+    }
+
+    /**
+     * Menghitung ukuran berkas kirim langsung dalam byte (dari metadata DB atau fallback fisik aman).
+     *
+     * @param array<string, mixed> $request
+     */
+    public static function resolveDirectSentFileSize(array $request): int {
+        $sizeBytes = (isset($request['sent_file_size']) && is_numeric($request['sent_file_size']))
+            ? (int) $request['sent_file_size']
+            : 0;
+        if ($sizeBytes > 0) {
+            return $sizeBytes;
+        }
+        $sentPath = trim((string) ($request['sent_file_path'] ?? ''));
+        if ($sentPath === '') {
+            return 0;
+        }
+        $resolved = self::resolveDirectSentFilePath($sentPath);
+        if ($resolved === null) {
+            return 0;
+        }
+        $diskSize = @filesize($resolved);
+        return ($diskSize !== false && $diskSize > 0) ? (int) $diskSize : 0;
     }
 
     /**
@@ -965,7 +1019,7 @@ class PermintaanDosen extends Model {
         try {
             // Kunci advisory berbasis transaksi per tahun agar alokasi kode PMT-YYYY-XXXX aman terhadap konkurensi
             $lockStmt = $this->db->prepare("SELECT pg_advisory_xact_lock(:lock_ns, :lock_year)");
-            $lockStmt->bindValue(':lock_ns', 194501, PDO::PARAM_INT);
+            $lockStmt->bindValue(':lock_ns', self::REQUEST_CODE_LOCK_NAMESPACE, PDO::PARAM_INT);
             $lockStmt->bindValue(':lock_year', $yearInt, PDO::PARAM_INT);
             $lockStmt->execute();
 

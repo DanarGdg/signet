@@ -305,7 +305,7 @@ class MintaSuratController extends Controller {
             return;
         } catch (\Throwable $e) {
             error_log('[MintaSuratController::store] ' . $e->getMessage());
-            $safeMessage = 'Terjadi kesalahan sistem saat menyimpan permintaan surat. Silakan coba lagi.';
+            $safeMessage = 'Terjadi kesalahan sistem saat menyimpan Tiket Permintaan Dosen. Silakan coba lagi.';
             if ($isAjax) {
                 $response->json([
                     'success' => false,
@@ -381,11 +381,16 @@ class MintaSuratController extends Controller {
             }
         }
 
+        $sentFileSize = !empty($item['is_sent_without_official'])
+            ? PermintaanDosen::resolveDirectSentFileSize($item)
+            : 0;
+
         $this->render('dosen.minta-surat.detail', [
             'title'            => $item['title'] ?? 'Rincian Permintaan Surat',
             'user'             => $user,
             'request'          => $item,
             'relativeDaysText' => $relativeDaysText,
+            'sentFileSize'     => $sentFileSize,
         ], 'dosen');
     }
 
@@ -439,7 +444,7 @@ class MintaSuratController extends Controller {
             return;
         }
         $userId = (int) $user['id'];
-        if (ctype_digit($id) && (strlen($id) > 10 || (int) $id <= 0 || (int) $id > self::MAX_INT32)) {
+        if (ctype_digit($id) && !$this->isValidPositiveInt32($id)) {
             $response->setStatusCode(404);
             $this->render('errors.404', [], 'none');
             return;
@@ -459,7 +464,7 @@ class MintaSuratController extends Controller {
             return;
         }
 
-        if (!ctype_digit($attachmentId) || strlen($attachmentId) > 10 || (int) $attachmentId <= 0 || (int) $attachmentId > self::MAX_INT32) {
+        if (!$this->isValidPositiveInt32($attachmentId)) {
             $response->setStatusCode(404);
             $this->render('errors.404', [], 'none');
             return;
@@ -554,13 +559,7 @@ class MintaSuratController extends Controller {
             return;
         }
 
-        $base = rtrim(BASE_PATH, '/\\');
-        $targetPath = FileUpload::resolveContainedFilePath($sentPath, [
-            $base . '/storage/uploads/permintaan_dosen/selesai',
-            $base . '/public/uploads/permintaan_dosen/selesai',
-            $base . '/storage/uploads/permintaan_dosen',
-            $base . '/public/uploads/permintaan_dosen',
-        ]);
+        $targetPath = PermintaanDosen::resolveDirectSentFilePath($sentPath);
         if ($targetPath === null) {
             $response->setStatusCode(404);
             $this->render('errors.404', [], 'none');
@@ -596,6 +595,10 @@ class MintaSuratController extends Controller {
             'Cache-Control: private, max-age=0, must-revalidate',
             'Pragma: public',
         ]);
+    }
+
+    private function isValidPositiveInt32(string $value): bool {
+        return ctype_digit($value) && strlen($value) <= 10 && (int) $value > 0 && (int) $value <= self::MAX_INT32;
     }
 
     /**
