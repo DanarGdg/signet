@@ -1,7 +1,9 @@
 <?php
 $tplName = $template['name'] ?? '-';
 $tplId = (int) ($template['id'] ?? $templateId);
-$canManage = isset($canManageTemplate) ? (bool) $canManageTemplate : true;
+$canManage = isset($canEditTemplate)
+    ? (bool) $canEditTemplate
+    : (isset($canManageTemplate) ? (bool) $canManageTemplate : true);
 
 $activeVersion = null;
 $maxVerNum = 0;

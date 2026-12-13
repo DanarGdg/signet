@@ -247,10 +247,15 @@ $canCreateTemplate = isset($canCreateTemplate) ? (bool) $canCreateTemplate : tru
                                         </a>
 
                                         <?php
-                                        $canManageRow = !array_key_exists('can_manage', $t) || !empty($t['can_manage']);
+                                        $canEditRow = array_key_exists('can_edit', $t)
+                                            ? !empty($t['can_edit'])
+                                            : (!array_key_exists('can_manage', $t) || !empty($t['can_manage']));
+                                        $canDeleteRow = array_key_exists('can_delete', $t)
+                                            ? !empty($t['can_delete'])
+                                            : (!array_key_exists('can_manage', $t) || !empty($t['can_manage']));
                                         $nextVerAttr = (string) ($t['next_version'] ?? ('v' . (((int) ($t['version_number'] ?? 1)) + 1) . '.0'));
                                         ?>
-                                        <?php if ($canManageRow): ?>
+                                        <?php if ($canEditRow): ?>
                                         <!-- Edit Template -->
                                         <button type="button" class="btn-icon-square btn-open-edit-modal" title="Edit Template"
                                                 data-id="<?= $tplId ?>"
@@ -289,7 +294,7 @@ $canCreateTemplate = isset($canCreateTemplate) ? (bool) $canCreateTemplate : tru
                                             </svg>
                                         </a>
 
-                                        <?php if ($canManageRow): ?>
+                                        <?php if ($canDeleteRow): ?>
                                         <!-- Hapus Template -->
                                         <form method="POST" action="<?= base_url('/staff/templates/' . $tplId . '/delete') ?>" style="margin: 0; display: inline-flex;" onsubmit="return confirm('Hapus template surat &quot;<?= e($tplName) ?>&quot; beserta seluruh riwayat versinya?');">
                                             <?= csrf_field() ?>

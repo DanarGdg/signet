@@ -958,12 +958,12 @@ INSERT INTO document_templates (id, document_type_id, academic_unit_id, name, de
 (4, 9, 5, 'Surat Pengantar Magang - D4 Rekayasa Keamanan Siber', 'Surat pengantar resmi pelaksanaan Praktik Kerja Lapangan / Magang Industri untuk mahasiswa Program Studi D4 Rekayasa Keamanan Siber.', 'storage/templates/template_pengantar_magang_prodi_RKS.docx', 'storage/templates/template_pengantar_magang_prodi_RKS.pdf', 1, 2, 1),
 (5, 10, 6, 'Surat Pengantar Magang - D1 Teknik Komputer dan Jaringan', 'Surat pengantar resmi pelaksanaan Praktik Kerja Lapangan / Magang Industri untuk mahasiswa Program Studi D1 Teknik Komputer dan Jaringan.', 'storage/templates/template_pengantar_magang_prodi_TKJ.docx', 'storage/templates/template_pengantar_magang_prodi_TKJ.pdf', 1, 2, 1),
 
--- 5 Template Bersama Tingkat Jurusan TIK
-(6, 1, 1, 'Surat Keterangan Mahasiswa Aktif JTIK', 'Bukti status mahasiswa aktif kuliah di Jurusan Teknik Informatika dan Komputer untuk keperluan beasiswa, tunjangan, atau instansi luar.', 'storage/templates/template_surat_aktif_jtik.docx', 'storage/templates/template_surat_aktif_jtik.pdf', 1, 2, 1),
-(7, 6, 1, 'Surat Rekomendasi Lomba JTIK', 'Surat rekomendasi dan delegasi resmi mahasiswa dari pimpinan Jurusan TIK untuk partisipasi kegiatan perlombaan atau kompetisi.', 'storage/templates/template_rekomendasi_lomba_jtik.docx', 'storage/templates/template_rekomendasi_lomba_jtik.pdf', 1, 2, 1),
-(8, 3, 1, 'Surat Persetujuan MBKM JTIK', 'Surat persetujuan resmi keikutsertaan program Merdeka Belajar Kampus Merdeka (MBKM / MSIB) di lingkungan Jurusan TIK.', 'storage/templates/template_persetujuan_mbkm_jtik.docx', 'storage/templates/template_persetujuan_mbkm_jtik.pdf', 1, 2, 1),
-(9, 4, 1, 'Persetujuan Pembimbing Tugas Akhir JTIK', 'Lembar pengesahan dan persetujuan naskah Tugas Akhir / Skripsi yang ditandatangani oleh dosen pembimbing.', 'storage/templates/template_persetujuan_ta_jtik.docx', 'storage/templates/template_persetujuan_ta_jtik.pdf', 1, 2, 1),
-(10, 5, 1, 'Surat Bebas Perpustakaan Mandiri', 'Dokumen pernyataan bebas pinjaman dan tanggungan perpustakaan mandiri oleh mahasiswa.', 'storage/templates/template_bebas_pustaka_mandiri.docx', 'storage/templates/template_bebas_pustaka_mandiri.pdf', 1, 2, 1)
+-- 5 Template Bersama Tingkat Jurusan TIK (diunggah oleh Staff TU Jurusan JTIK user_id 1001)
+(6, 1, 1, 'Surat Keterangan Mahasiswa Aktif JTIK', 'Bukti status mahasiswa aktif kuliah di Jurusan Teknik Informatika dan Komputer untuk keperluan beasiswa, tunjangan, atau instansi luar.', 'storage/templates/template_surat_aktif_jtik.docx', 'storage/templates/template_surat_aktif_jtik.pdf', 1, 1001, 1),
+(7, 6, 1, 'Surat Rekomendasi Lomba JTIK', 'Surat rekomendasi dan delegasi resmi mahasiswa dari pimpinan Jurusan TIK untuk partisipasi kegiatan perlombaan atau kompetisi.', 'storage/templates/template_rekomendasi_lomba_jtik.docx', 'storage/templates/template_rekomendasi_lomba_jtik.pdf', 1, 1001, 1),
+(8, 3, 1, 'Surat Persetujuan MBKM JTIK', 'Surat persetujuan resmi keikutsertaan program Merdeka Belajar Kampus Merdeka (MBKM / MSIB) di lingkungan Jurusan TIK.', 'storage/templates/template_persetujuan_mbkm_jtik.docx', 'storage/templates/template_persetujuan_mbkm_jtik.pdf', 1, 1001, 1),
+(9, 4, 1, 'Persetujuan Pembimbing Tugas Akhir JTIK', 'Lembar pengesahan dan persetujuan naskah Tugas Akhir / Skripsi yang ditandatangani oleh dosen pembimbing.', 'storage/templates/template_persetujuan_ta_jtik.docx', 'storage/templates/template_persetujuan_ta_jtik.pdf', 1, 1001, 1),
+(10, 5, 1, 'Surat Bebas Perpustakaan Mandiri', 'Dokumen pernyataan bebas pinjaman dan tanggungan perpustakaan mandiri oleh mahasiswa.', 'storage/templates/template_bebas_pustaka_mandiri.docx', 'storage/templates/template_bebas_pustaka_mandiri.pdf', 1, 1001, 1)
 ON CONFLICT (id) DO UPDATE SET 
     document_type_id = EXCLUDED.document_type_id,
     academic_unit_id = EXCLUDED.academic_unit_id,
@@ -981,11 +981,11 @@ INSERT INTO document_template_versions (id, template_id, version_string, version
 (3, 3, 'v1.0', 1, 'storage/templates/template_pengantar_magang_prodi_TMJ.docx', 'storage/templates/template_pengantar_magang_prodi_TMJ.pdf', 'template_pengantar_magang_prodi_TMJ.docx', 2, 'Versi rilis perdana template resmi PNJ', '["{{nomor_surat}}","{{ttd_1}}","{{ttd_2}}","{{qr_verifikasi}}"]', 1, 2, '2026-11-24 08:00:00'),
 (4, 4, 'v1.0', 1, 'storage/templates/template_pengantar_magang_prodi_RKS.docx', 'storage/templates/template_pengantar_magang_prodi_RKS.pdf', 'template_pengantar_magang_prodi_RKS.docx', 2, 'Versi rilis perdana template resmi PNJ', '["{{nomor_surat}}","{{ttd_1}}","{{ttd_2}}","{{qr_verifikasi}}"]', 1, 2, '2026-11-24 08:00:00'),
 (5, 5, 'v1.0', 1, 'storage/templates/template_pengantar_magang_prodi_TKJ.docx', 'storage/templates/template_pengantar_magang_prodi_TKJ.pdf', 'template_pengantar_magang_prodi_TKJ.docx', 2, 'Versi rilis perdana template resmi PNJ', '["{{nomor_surat}}","{{ttd_1}}","{{ttd_2}}","{{qr_verifikasi}}"]', 1, 2, '2026-11-24 08:00:00'),
-(6, 6, 'v1.0', 1, 'storage/templates/template_surat_aktif_jtik.docx', 'storage/templates/template_surat_aktif_jtik.pdf', 'template_surat_aktif_jtik.docx', 2, 'Versi rilis perdana template resmi PNJ', '["{{nomor_surat}}","{{ttd_1}}","{{qr_verifikasi}}"]', 1, 2, '2026-11-24 08:00:00'),
-(7, 7, 'v1.0', 1, 'storage/templates/template_rekomendasi_lomba_jtik.docx', 'storage/templates/template_rekomendasi_lomba_jtik.pdf', 'template_rekomendasi_lomba_jtik.docx', 2, 'Versi rilis perdana template resmi PNJ', '["{{nomor_surat}}","{{ttd_1}}","{{qr_verifikasi}}"]', 1, 2, '2026-11-24 08:00:00'),
-(8, 8, 'v1.0', 1, 'storage/templates/template_persetujuan_mbkm_jtik.docx', 'storage/templates/template_persetujuan_mbkm_jtik.pdf', 'template_persetujuan_mbkm_jtik.docx', 2, 'Versi rilis perdana template resmi PNJ', '["{{nomor_surat}}","{{ttd_1}}","{{qr_verifikasi}}"]', 1, 2, '2026-11-24 08:00:00'),
-(9, 9, 'v1.0', 1, 'storage/templates/template_persetujuan_ta_jtik.docx', 'storage/templates/template_persetujuan_ta_jtik.pdf', 'template_persetujuan_ta_jtik.docx', 2, 'Versi rilis perdana template resmi PNJ', '["{{ttd}}","{{qr_verifikasi}}"]', 1, 2, '2026-11-24 08:00:00'),
-(10, 10, 'v1.0', 1, 'storage/templates/template_bebas_pustaka_mandiri.docx', 'storage/templates/template_bebas_pustaka_mandiri.pdf', 'template_bebas_pustaka_mandiri.docx', 2, 'Versi rilis perdana template resmi PNJ', '["{{ttd}}","{{qr_verifikasi}}"]', 1, 2, '2026-11-24 08:00:00')
+(6, 6, 'v1.0', 1, 'storage/templates/template_surat_aktif_jtik.docx', 'storage/templates/template_surat_aktif_jtik.pdf', 'template_surat_aktif_jtik.docx', 2, 'Versi rilis perdana template resmi PNJ', '["{{nomor_surat}}","{{ttd_1}}","{{qr_verifikasi}}"]', 1, 1001, '2026-11-24 08:00:00'),
+(7, 7, 'v1.0', 1, 'storage/templates/template_rekomendasi_lomba_jtik.docx', 'storage/templates/template_rekomendasi_lomba_jtik.pdf', 'template_rekomendasi_lomba_jtik.docx', 2, 'Versi rilis perdana template resmi PNJ', '["{{nomor_surat}}","{{ttd_1}}","{{qr_verifikasi}}"]', 1, 1001, '2026-11-24 08:00:00'),
+(8, 8, 'v1.0', 1, 'storage/templates/template_persetujuan_mbkm_jtik.docx', 'storage/templates/template_persetujuan_mbkm_jtik.pdf', 'template_persetujuan_mbkm_jtik.docx', 2, 'Versi rilis perdana template resmi PNJ', '["{{nomor_surat}}","{{ttd_1}}","{{qr_verifikasi}}"]', 1, 1001, '2026-11-24 08:00:00'),
+(9, 9, 'v1.0', 1, 'storage/templates/template_persetujuan_ta_jtik.docx', 'storage/templates/template_persetujuan_ta_jtik.pdf', 'template_persetujuan_ta_jtik.docx', 2, 'Versi rilis perdana template resmi PNJ', '["{{ttd}}","{{qr_verifikasi}}"]', 1, 1001, '2026-11-24 08:00:00'),
+(10, 10, 'v1.0', 1, 'storage/templates/template_bebas_pustaka_mandiri.docx', 'storage/templates/template_bebas_pustaka_mandiri.pdf', 'template_bebas_pustaka_mandiri.docx', 2, 'Versi rilis perdana template resmi PNJ', '["{{ttd}}","{{qr_verifikasi}}"]', 1, 1001, '2026-11-24 08:00:00')
 ON CONFLICT (id) DO UPDATE SET 
     template_id = EXCLUDED.template_id,
     version_string = EXCLUDED.version_string,
@@ -996,6 +996,7 @@ ON CONFLICT (id) DO UPDATE SET
     file_size_kb = EXCLUDED.file_size_kb,
     change_notes = EXCLUDED.change_notes,
     system_placeholders = EXCLUDED.system_placeholders,
+    uploaded_by = EXCLUDED.uploaded_by,
     is_active = EXCLUDED.is_active;
 
 -- ----------------------------------------------------------------------------
