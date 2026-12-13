@@ -64,13 +64,18 @@ class TandaTanganMandiriFullIntegrationTest {
     }
 
     public function testDosenDanMahasiswaTandaTanganMandiriTanpaDokumenMockupDanEmptyState(): void {
-        $controllerFile = BASE_PATH . '/app/Controllers/Dosen/SelfSignController.php';
-        $controllerCode = (string) file_get_contents($controllerFile);
+        $controllerFiles = [
+            BASE_PATH . '/app/Controllers/BaseSelfSignController.php',
+            BASE_PATH . '/app/Controllers/Dosen/SelfSignController.php',
+        ];
+        foreach ($controllerFiles as $controllerFile) {
+            $controllerCode = (string) file_get_contents($controllerFile);
 
-        $this->assertStringNotContains('Surat_Tugas_Pengabdian_Masyarakat.pdf', $controllerCode, 'Mock dokumen dosen harus dihapus.');
-        $this->assertStringNotContains('Formulir_Penilaian_Seminar_Proposal.pdf', $controllerCode, 'Mock dokumen dosen harus dihapus.');
-        $this->assertStringNotContains('Surat_Pernyataan_Bebas_Plagiarisme_Buku.pdf', $controllerCode, 'Mock dokumen dosen harus dihapus.');
-        $this->assertStringNotContains('TS/2026/0512', $controllerCode, 'Mock kode pengajuan TS/2026/0512 harus dihapus.');
+            $this->assertStringNotContains('Surat_Tugas_Pengabdian_Masyarakat.pdf', $controllerCode, 'Mock dokumen dosen harus dihapus.');
+            $this->assertStringNotContains('Formulir_Penilaian_Seminar_Proposal.pdf', $controllerCode, 'Mock dokumen dosen harus dihapus.');
+            $this->assertStringNotContains('Surat_Pernyataan_Bebas_Plagiarisme_Buku.pdf', $controllerCode, 'Mock dokumen dosen harus dihapus.');
+            $this->assertStringNotContains('TS/2026/0512', $controllerCode, 'Mock kode pengajuan TS/2026/0512 harus dihapus.');
+        }
 
         $docs = $this->documentModel->getSelfSigned(999999);
         $this->assertEmpty($docs, 'User tanpa riwayat tanda tangan mandiri harus mengembalikan array kosong.');
@@ -151,17 +156,21 @@ class TandaTanganMandiriFullIntegrationTest {
         $this->assertEquals('tanda_tangan_mandiri', $docType['category'] ?? null, 'Kategori jenis dokumen harus tanda_tangan_mandiri.');
         $this->assertEquals(1, (int) ($docType['is_active'] ?? 0), 'Jenis dokumen harus aktif.');
 
+        $baseCtrl = (string) file_get_contents(BASE_PATH . '/app/Controllers/BaseSelfSignController.php');
         $dosenCtrl = (string) file_get_contents(BASE_PATH . '/app/Controllers/Dosen/SelfSignController.php');
         $mhsCtrl = (string) file_get_contents(BASE_PATH . '/app/Controllers/Mahasiswa/SelfSignController.php');
 
+        $this->assertStringNotContains("'document_type_id'           => 5", $baseCtrl, 'BaseSelfSignController tidak boleh hardcode document_type_id => 5.');
         $this->assertStringNotContains("'document_type_id'           => 5", $dosenCtrl, 'Dosen SelfSignController tidak boleh hardcode document_type_id => 5.');
         $this->assertStringNotContains("'document_type_id'           => 5", $mhsCtrl, 'Mahasiswa SelfSignController tidak boleh hardcode document_type_id => 5.');
     }
 
     public function testPratinjauWizardTanpaKodePengajuanDummy512Atau413(): void {
         $files = [
+            BASE_PATH . '/app/Controllers/BaseSelfSignController.php',
             BASE_PATH . '/app/Controllers/Dosen/SelfSignController.php',
             BASE_PATH . '/app/Controllers/Mahasiswa/SelfSignController.php',
+            BASE_PATH . '/app/Views/components/self-sign-create-page.php',
             BASE_PATH . '/app/Views/dosen/tanda-tangan-sendiri/create.php',
             BASE_PATH . '/app/Views/mahasiswa/self-sign/create.php',
         ];
@@ -271,14 +280,18 @@ class TandaTanganMandiriFullIntegrationTest {
 
     public function testUnggahBerkasVerifikasiSesiSebelumMenulisKeDisk(): void {
         $controllers = [
-            'Dosen' => BASE_PATH . '/app/Controllers/Dosen/SelfSignController.php',
-            'Mahasiswa' => BASE_PATH . '/app/Controllers/Mahasiswa/SelfSignController.php',
+            'Dosen'     => DosenTandaTanganMandiriController::class,
+            'Mahasiswa' => MahasiswaTandaTanganMandiriController::class,
         ];
 
-        foreach ($controllers as $role => $path) {
-            $code = (string) file_get_contents($path);
+        foreach ($controllers as $role => $ctrlClass) {
+            $ref = new \ReflectionClass($ctrlClass);
+            $this->assertTrue($ref->hasMethod('uploadDocument'), "Method uploadDocument harus ada di {$role} SelfSignController.");
+            $methodRef = $ref->getMethod('uploadDocument');
+            $declaringFile = (string) $methodRef->getFileName();
+            $code = (string) file_get_contents($declaringFile);
             $uploadFnPos = strpos($code, 'function uploadDocument(');
-            $this->assertTrue($uploadFnPos !== false, "Method uploadDocument harus ada di {$role} SelfSignController.");
+            $this->assertTrue($uploadFnPos !== false, "Method uploadDocument harus ditemukan pada {$declaringFile}.");
             $uploadBody = substr($code, (int) $uploadFnPos);
             $authInUpload = strpos($uploadBody, 'getAuthenticatedUser()');
             $processInUpload = strpos($uploadBody, 'processUploadedPdf(');
@@ -289,6 +302,7 @@ class TandaTanganMandiriFullIntegrationTest {
 
     public function testKegagalanStampingMembatalkanTransaksiTanpaFallback(): void {
         $controllers = [
+            BASE_PATH . '/app/Controllers/BaseSelfSignController.php',
             BASE_PATH . '/app/Controllers/Dosen/SelfSignController.php',
             BASE_PATH . '/app/Controllers/Mahasiswa/SelfSignController.php',
         ];
@@ -367,11 +381,12 @@ class TandaTanganMandiriFullIntegrationTest {
 
     public function testLayananBersamaMenyatukanLogikaKredensialJenisDokumenDanValidasi(): void {
         $this->assertTrue(class_exists(\App\Services\SelfSignService::class), 'App\\Services\\SelfSignService harus ada.');
-        $dosenCode = (string) file_get_contents(BASE_PATH . '/app/Controllers/Dosen/SelfSignController.php');
-        $mhsCode = (string) file_get_contents(BASE_PATH . '/app/Controllers/Mahasiswa/SelfSignController.php');
+        $this->assertTrue(class_exists(\App\Controllers\BaseSelfSignController::class), 'App\\Controllers\\BaseSelfSignController harus ada.');
 
-        $this->assertStringContains('SelfSignService', $dosenCode, 'Dosen SelfSignController harus menggunakan SelfSignService.');
-        $this->assertStringContains('SelfSignService', $mhsCode, 'Mahasiswa SelfSignController harus menggunakan SelfSignService.');
+        $baseCode = (string) file_get_contents(BASE_PATH . '/app/Controllers/BaseSelfSignController.php');
+        $this->assertStringContains('SelfSignService', $baseCode, 'BaseSelfSignController harus menggunakan SelfSignService.');
+        $this->assertTrue(is_subclass_of(DosenTandaTanganMandiriController::class, \App\Controllers\BaseSelfSignController::class), 'Dosen SelfSignController harus mewarisi BaseSelfSignController.');
+        $this->assertTrue(is_subclass_of(MahasiswaTandaTanganMandiriController::class, \App\Controllers\BaseSelfSignController::class), 'Mahasiswa SelfSignController harus mewarisi BaseSelfSignController.');
     }
 
     public function testRollbackAtomikDanPembersihanBerkasSaatEksekusiGagal(): void {

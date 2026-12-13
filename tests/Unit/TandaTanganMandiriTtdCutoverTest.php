@@ -241,6 +241,8 @@ class TandaTanganMandiriTtdCutoverTest {
         }
 
         $viewFiles = [
+            BASE_PATH . '/app/Views/components/self-sign-index-page.php',
+            BASE_PATH . '/app/Views/components/self-sign-create-page.php',
             BASE_PATH . '/app/Views/mahasiswa/self-sign/index.php',
             BASE_PATH . '/app/Views/mahasiswa/self-sign/create.php',
             BASE_PATH . '/app/Views/dosen/tanda-tangan-sendiri/index.php',
@@ -254,12 +256,9 @@ class TandaTanganMandiriTtdCutoverTest {
         }
 
         $contractFiles = [
-            BASE_PATH . '/app/Views/mahasiswa/self-sign/index.php',
-            BASE_PATH . '/app/Views/mahasiswa/self-sign/create.php',
-            BASE_PATH . '/app/Views/dosen/tanda-tangan-sendiri/index.php',
-            BASE_PATH . '/app/Views/dosen/tanda-tangan-sendiri/create.php',
-            BASE_PATH . '/app/Controllers/Mahasiswa/SelfSignController.php',
-            BASE_PATH . '/app/Controllers/Dosen/SelfSignController.php',
+            BASE_PATH . '/app/Views/components/self-sign-index-page.php',
+            BASE_PATH . '/app/Views/components/self-sign-create-page.php',
+            BASE_PATH . '/app/Controllers/BaseSelfSignController.php',
             BASE_PATH . '/app/Services/SelfSignService.php',
         ];
 
@@ -267,6 +266,20 @@ class TandaTanganMandiriTtdCutoverTest {
             $content = (string) file_get_contents($file);
             $rel = str_replace(BASE_PATH . '/', '', $file);
             $this->assertTrue(str_contains($content, '{{ttd}}'), "{$rel} wajib menyebut penanda {{ttd}}.");
+            $this->assertFalse(str_contains($content, '{{ttd_saya}}'), "{$rel} tidak boleh lagi menyebut {{ttd_saya}}.");
+        }
+
+        $wrapperFiles = [
+            BASE_PATH . '/app/Views/mahasiswa/self-sign/index.php',
+            BASE_PATH . '/app/Views/mahasiswa/self-sign/create.php',
+            BASE_PATH . '/app/Views/dosen/tanda-tangan-sendiri/index.php',
+            BASE_PATH . '/app/Views/dosen/tanda-tangan-sendiri/create.php',
+            BASE_PATH . '/app/Controllers/Mahasiswa/SelfSignController.php',
+            BASE_PATH . '/app/Controllers/Dosen/SelfSignController.php',
+        ];
+        foreach ($wrapperFiles as $file) {
+            $content = (string) file_get_contents($file);
+            $rel = str_replace(BASE_PATH . '/', '', $file);
             $this->assertFalse(str_contains($content, '{{ttd_saya}}'), "{$rel} tidak boleh lagi menyebut {{ttd_saya}}.");
         }
     }

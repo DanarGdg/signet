@@ -380,8 +380,9 @@ PHP;
 
         // 3. Cek tabel riwayat Dosen Tanda Tangan Sendiri memakai endpoint streaming bukan base_url($item[file_path])
         $dosenIdx = (string) file_get_contents(BASE_PATH . '/app/Views/dosen/tanda-tangan-sendiri/index.php');
+        $sharedIdx = (string) file_get_contents(BASE_PATH . '/app/Views/components/self-sign-index-page.php');
         $this->assertTrue(
-            !str_contains($dosenIdx, "base_url(\$item['file_path'])"),
+            !str_contains($dosenIdx, "base_url(\$item['file_path'])") && !str_contains($sharedIdx, "base_url(\$item['file_path'])"),
             'Tabel Tanda Tangan Sendiri Dosen tidak boleh menautkan file_path statis secara langsung.'
         );
     }
@@ -494,13 +495,17 @@ PHP;
         );
 
         // 2. View create Mahasiswa & Dosen harus menautkan Verifikasi Dokumen dengan ?code= dinamis & ID mobile bar
+        $sharedCreateHtml = (string) file_get_contents(BASE_PATH . '/app/Views/components/self-sign-create-page.php');
         foreach ([
             BASE_PATH . '/app/Views/mahasiswa/self-sign/create.php',
             BASE_PATH . '/app/Views/dosen/tanda-tangan-sendiri/create.php',
         ] as $viewPath) {
-            $html = (string) file_get_contents($viewPath);
+            $wrapperHtml = (string) file_get_contents($viewPath);
+            $effectiveHtml = str_contains($wrapperHtml, 'self-sign-create-page.php')
+                ? ($wrapperHtml . "\n" . $sharedCreateHtml)
+                : $wrapperHtml;
             $this->assertTrue(
-                str_contains($html, 'btnStep4Verify') && str_contains($html, 'step3MobileOpenPdf') && str_contains($html, 'step2MobileOpenPdf'),
+                str_contains($effectiveHtml, 'btnStep4Verify') && str_contains($effectiveHtml, 'step3MobileOpenPdf') && str_contains($effectiveHtml, 'step2MobileOpenPdf'),
                 "View {$viewPath} harus memiliki ID dinamis btnStep4Verify, step2MobileOpenPdf, dan step3MobileOpenPdf."
             );
         }
