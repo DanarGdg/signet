@@ -322,14 +322,14 @@ if (!function_exists('format_indo_date')) {
     }
 }
 
-if (!function_exists('format_permintaan_signed_by_info')) {
+if (!function_exists('format_lecturer_request_signed_by_info')) {
     /**
      * Memformat label ringkas `<Penandatangan aktual> · <tanggal Indonesia>` untuk Tiket Permintaan Dosen
      * berstatus `selesai` pada jalur resmi. Mengembalikan null untuk tiket non-`selesai` atau kirim langsung.
      *
      * @param array<string, mixed> $row
      */
-    function format_permintaan_signed_by_info(array $row): ?string {
+    function format_lecturer_request_signed_by_info(array $row): ?string {
         if (!empty($row['is_sent_without_official']) || strtolower(trim((string) ($row['status'] ?? ''))) !== 'selesai') {
             return null;
         }

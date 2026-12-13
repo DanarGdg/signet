@@ -10,9 +10,9 @@ $isRejectedByStaff = \App\Models\PermintaanDosen::isRejectedByStaff($request);
 $isCancelledByDosen = \App\Models\PermintaanDosen::isCancelledByDosen($request);
 $isTerminated = $isRejectedByStaff || $isCancelledByDosen;
 $documentNumber = $request['document_number'] ?? ($request['related_submission_code'] ?? ($request['request_code'] ?? '-'));
-$signedByInfo = !empty($request['signed_by_info'])
-    ? (string) $request['signed_by_info']
-    : (format_permintaan_signed_by_info($request) ?? '');
+$signedByInfo = array_key_exists('signed_by_info', $request)
+    ? (string) ($request['signed_by_info'] ?? '')
+    : (format_lecturer_request_signed_by_info($request) ?? '');
 $unitFallback = !empty($request['directed_to'])
     ? (string) $request['directed_to']
     : (!empty($request['requester_unit']) ? 'Staff TU ' . (string) $request['requester_unit'] : 'Staff TU');

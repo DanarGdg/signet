@@ -39,6 +39,9 @@ class PermintaanDosenSchemaContractionTest {
         $this->db = $db;
     }
 
+    /**
+     * @return array<string, array{passed: bool, error: ?string}>
+     */
     public function runAll(): array {
         $results = [];
         $methods = [

@@ -37,6 +37,9 @@ class PermintaanDosenDetailCleanupAndActualSignerTest {
         $this->db = $db;
     }
 
+    /**
+     * @return array<string, array{passed: bool, error: ?string}>
+     */
     public function runAll(): array {
         $results = [];
         $methods = [
@@ -116,6 +119,10 @@ class PermintaanDosenDetailCleanupAndActualSignerTest {
         });
     }
 
+    /**
+     * @param array<string, mixed> $postData
+     * @return array{status: int, body: ?array<string, mixed>, raw: string}
+     */
     private function invokeDosenStore(int $dosenUserId, array $postData): array {
         $postExport = var_export($postData, true);
         $php = <<<PHP
@@ -206,6 +213,9 @@ PHP;
         $this->assertFalse(array_key_exists('signer_role', $foundInStaffList), 'getList() tidak boleh lagi memuat key signer_role.');
     }
 
+    /**
+     * @param array<string, mixed> $overrides
+     */
     private function insertTempTicket(array $overrides = []): int {
         $code = $overrides['request_code'] ?? ('PMT-T01-' . strtoupper(bin2hex(random_bytes(3))));
         $stmt = $this->db->prepare("

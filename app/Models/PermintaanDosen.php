@@ -953,28 +953,9 @@ class PermintaanDosen extends Model {
      * @return array<string, mixed>
      */
     private function attachSignedByInfo(array $row): array {
-        if (function_exists('format_permintaan_signed_by_info')) {
-            $row['signed_by_info'] = format_permintaan_signed_by_info($row);
-            return $row;
-        }
-
-        if (!empty($row['is_sent_without_official']) || strtolower(trim((string) ($row['status'] ?? ''))) !== self::STATUS_SELESAI) {
-            $row['signed_by_info'] = null;
-            return $row;
-        }
-
-        $signerLabel = trim((string) ($row['actual_signer_name'] ?? ''));
-        if ($signerLabel === '') {
-            $signerLabel = 'Pejabat';
-        }
-
-        $signedDateRaw = $row['actual_signed_at']
-            ?? ($row['sent_at'] ?? ($row['updated_at'] ?? ($row['created_at'] ?? null)));
-        $dateLabel = (!empty($signedDateRaw) && function_exists('format_indo_date'))
-            ? format_indo_date((string) $signedDateRaw, false, true)
-            : '-';
-
-        $row['signed_by_info'] = $signerLabel . ' · ' . $dateLabel;
+        $row['signed_by_info'] = function_exists('format_lecturer_request_signed_by_info')
+            ? format_lecturer_request_signed_by_info($row)
+            : null;
         return $row;
     }
 
