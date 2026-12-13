@@ -3,6 +3,7 @@ declare(strict_types=1);
 
 namespace App\Controllers\Dosen;
 
+use App\Exceptions\AttachmentStorageException;
 use App\Helpers\FileUpload;
 use App\Helpers\Flash;
 use App\Helpers\Session;
@@ -26,10 +27,10 @@ class MintaSuratController extends Controller {
     private AcademicUnit $unitModel;
     private User $userModel;
 
-    public function __construct() {
+    public function __construct(?PermintaanDosenService $requestService = null) {
         $this->requestModel = new PermintaanDosen();
         $this->lampiranModel = new LampiranPermintaanDosen();
-        $this->requestService = new PermintaanDosenService($this->requestModel, $this->lampiranModel);
+        $this->requestService = $requestService ?? new PermintaanDosenService($this->requestModel, $this->lampiranModel);
         $this->docTypeModel = new DocumentType();
         $this->unitModel = new AcademicUnit();
         $this->userModel = new User();
@@ -282,7 +283,7 @@ class MintaSuratController extends Controller {
 
             $requestId = (int) ($created['id'] ?? 0);
             $requestCode = (string) ($created['request_code'] ?? '');
-        } catch (\Throwable $e) {
+        } catch (AttachmentStorageException $e) {
             $storageErrors = [
                 'attachments' => $e->getMessage() !== ''
                     ? $e->getMessage()
@@ -299,6 +300,21 @@ class MintaSuratController extends Controller {
 
             Flash::set('danger', $storageErrors['attachments']);
             Session::set('validation_errors', $storageErrors);
+            Session::set('old_input', $_POST);
+            $response->redirect('/dosen/minta-surat/create');
+            return;
+        } catch (\Throwable $e) {
+            error_log('[MintaSuratController::store] ' . $e->getMessage());
+            $safeMessage = 'Terjadi kesalahan sistem saat menyimpan permintaan surat. Silakan coba lagi.';
+            if ($isAjax) {
+                $response->json([
+                    'success' => false,
+                    'message' => $safeMessage,
+                ], 500);
+                return;
+            }
+
+            Flash::set('danger', $safeMessage);
             Session::set('old_input', $_POST);
             $response->redirect('/dosen/minta-surat/create');
             return;
@@ -621,7 +637,7 @@ class MintaSuratController extends Controller {
                     $homebaseJurusan = $this->unitModel->find($parentId);
                     $homebaseProdis = $this->unitModel->getProdisByJurusan($parentId);
                 } else {
-                    $homebaseProdis = [$unit];
+                    $homebaseProdis = ((int) ($unit['is_active'] ?? 1) === 1) ? [$unit] : [];
                 }
             }
         }
