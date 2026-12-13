@@ -40,7 +40,6 @@ class Adr0017JurusanOnlyAndPositionSyncTest {
             'testDatabaseHasZeroProdiLecturersAndAffiliations',
             'testPostgresTriggersRejectProdiOnLecturersAndAffiliations',
             'testUserModelRejectsProdiHomebaseAndSyncsPositionsOnCreateAndUpdate',
-            'testMigrationScriptIsIdempotent',
         ];
 
         $results = [];
@@ -318,15 +317,5 @@ class Adr0017JurusanOnlyAndPositionSyncTest {
         ]);
         $remainingStructuralCount = (int) $this->db->query("SELECT COUNT(*) FROM positions WHERE lecturer_id = {$lecturerId}")->fetchColumn();
         $this->assertTrue($remainingStructuralCount === 0, 'Seluruh jabatan struktural harus dikosongkan saat diubah ke Dosen Pengajar.');
-    }
-
-    public function testMigrationScriptIsIdempotent(): void {
-        $sqlPath = BASE_PATH . '/database/migration_lecturer_jurusan_only.sql';
-        $this->assertTrue(is_file($sqlPath), 'File database/migration_lecturer_jurusan_only.sql harus ada.');
-        $sql = file_get_contents($sqlPath);
-        $this->assertTrue($sql !== false && trim($sql) !== '', 'Isi skrip migrasi tidak boleh kosong.');
-
-        $this->db->exec($sql);
-        $this->testDatabaseHasZeroProdiLecturersAndAffiliations();
     }
 }

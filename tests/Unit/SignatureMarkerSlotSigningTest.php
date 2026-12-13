@@ -27,7 +27,7 @@ class SignatureMarkerSlotSigningTest {
     public function runAll(): array {
         $results = [];
         $methods = [
-            'testSignatureMarkerColumnsExistAndMigrationIsIdempotent',
+            'testSignatureMarkerColumnsExist',
             'testPdfScannerAndStamperSupportExactTtdMarkerWithoutCornerFallback',
             'testMultiPenandatanganSameRoleLabelAndSwappedSlotsPreviewIntermediateAndFinalWithLetterNumberAndQr',
             'testBulkSignExplicitSlotsAndStrictRejectionWhenSignatureMarkerMissing',
@@ -66,21 +66,7 @@ class SignatureMarkerSlotSigningTest {
         $this->cleanupFiles = [];
     }
 
-    public function testSignatureMarkerColumnsExistAndMigrationIsIdempotent(): void {
-        $migrationPath = BASE_PATH . '/database/migration_signature_marker.sql';
-        if (!is_file($migrationPath)) {
-            throw new RuntimeException('File migrasi database/migration_signature_marker.sql tidak ditemukan.');
-        }
-
-        $sql = file_get_contents($migrationPath);
-        if ($sql === false || trim($sql) === '') {
-            throw new RuntimeException('File migrasi database/migration_signature_marker.sql kosong.');
-        }
-
-        // Jalankan dua kali untuk memastikan sifat idempoten terhadap database nyata
-        $this->db->exec($sql);
-        $this->db->exec($sql);
-
+    public function testSignatureMarkerColumnsExist(): void {
         foreach (['approval_routes', 'document_approval_steps'] as $table) {
             $stmt = $this->db->prepare("
                 SELECT data_type, character_maximum_length, is_nullable

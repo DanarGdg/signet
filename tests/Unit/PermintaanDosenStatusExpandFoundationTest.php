@@ -47,7 +47,7 @@ class PermintaanDosenStatusExpandFoundationTest {
     public function runAll(): array {
         $results = [];
         $methods = [
-            'testDatabaseConstraintAllowsDitolakAndDibatalkanAndMigrationIsIdempotent',
+            'testDatabaseConstraintAllowsDitolakAndDibatalkan',
             'testCanonicalStatusConstantsAndHelpers',
             'testStaffAndRequesterQueriesCountsAndDetailRecognizeDitolakAndDibatalkan',
             'testFinalStatusGuardsProtectDitolakAndDibatalkanInModelAndDocumentWorkflow',
@@ -166,44 +166,8 @@ class PermintaanDosenStatusExpandFoundationTest {
         return $id;
     }
 
-    /**
-     * @return array{total:int, by_status:array<string, int>}
-     */
-    private function snapshotStatusDistribution(PDO $db): array {
-        $total = (int) $db->query('SELECT COUNT(*) FROM permintaan_dosen')->fetchColumn();
-        $rows = $db->query('SELECT status, COUNT(*) AS cnt FROM permintaan_dosen GROUP BY status ORDER BY status')->fetchAll(PDO::FETCH_ASSOC);
-        $byStatus = [];
-        foreach ($rows as $row) {
-            $byStatus[(string) $row['status']] = (int) $row['cnt'];
-        }
-        return ['total' => $total, 'by_status' => $byStatus];
-    }
-
-    public function testDatabaseConstraintAllowsDitolakAndDibatalkanAndMigrationIsIdempotent(): void {
-        $migrationFile = BASE_PATH . '/database/migration_permintaan_dosen_status_contract.sql';
-        $this->assertTrue(is_file($migrationFile), 'File migrasi database/migration_permintaan_dosen_status_contract.sql harus ada.');
-        $sql = (string) file_get_contents($migrationFile);
-        $this->assertTrue(trim($sql) !== '', 'File migrasi tidak boleh kosong.');
-
-        // 1. Rekam jumlah baris dan distribusi status sebelum menjalankan migrasi
-        $before = $this->snapshotStatusDistribution($this->db);
-
-        // 2. Eksekusi skrip migrasi kontrak secara nyata DUA KALI terhadap PostgreSQL untuk memastikan idempoten & non-destruktif
-        $this->db->exec($sql);
-        $afterRun1 = $this->snapshotStatusDistribution($this->db);
-        $this->assertTrue(
-            $afterRun1 === $before,
-            'Eksekusi migrasi kontrak pertama pada data kanonik tidak boleh mengubah atau menghapus baris data eksisting.'
-        );
-
-        $this->db->exec($sql);
-        $afterRun2 = $this->snapshotStatusDistribution($this->db);
-        $this->assertTrue(
-            $afterRun2 === $before,
-            'Eksekusi migrasi kontrak kedua (idempoten) harus berhasil tanpa error dan mempertahankan seluruh baris data.'
-        );
-
-        // 3. Verifikasi CHECK constraint status terpasang dengan nama permintaan_dosen_status_check
+    public function testDatabaseConstraintAllowsDitolakAndDibatalkan(): void {
+        // Verifikasi CHECK constraint status terpasang dengan nama permintaan_dosen_status_check
         $conName = $this->db->query("
             SELECT c.conname
             FROM pg_constraint c

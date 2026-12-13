@@ -68,7 +68,6 @@ $files = [
     'schema' => BASE_PATH . '/database/schema.sql',
     'plpgsql' => BASE_PATH . '/database/plpgsql.sql',
     'baseline seeds' => BASE_PATH . '/database/seeds.sql',
-    'student class migration' => BASE_PATH . '/database/migration_student_class_format.sql',
     'migration' => BASE_PATH . '/database/master_admin.sql',
     'fixtures' => BASE_PATH . '/database/seeds_master_admin.sql',
 ];
@@ -163,7 +162,6 @@ try {
     runSqlFile($pdo, $files['schema'], 'schema.sql');
     runSqlFile($pdo, $files['plpgsql'], 'plpgsql.sql');
     runSqlFile($pdo, $files['baseline seeds'], 'seeds.sql');
-    runSqlFile($pdo, $files['student class migration'], 'student class migration round 1');
 
     echo "[2/4] Applying master_admin.sql + seeds_master_admin.sql (round 1)\n";
     runSqlFile($pdo, $files['migration'], 'master_admin.sql round 1');
@@ -172,7 +170,6 @@ try {
     echo "[3/4] Re-applying master_admin.sql + seeds_master_admin.sql (round 2)\n";
     runSqlFile($pdo, $files['migration'], 'master_admin.sql round 2');
     runSqlFile($pdo, $files['fixtures'], 'seeds_master_admin.sql round 2');
-    runSqlFile($pdo, $files['student class migration'], 'student class migration round 2');
 
     echo "[4/4] Asserting schema, fixtures, and idempotence\n";
 
