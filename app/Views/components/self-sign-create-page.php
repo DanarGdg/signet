@@ -452,7 +452,9 @@ async function savePdfToDb(file, meta) {
         if (!db) return;
         const tx = db.transaction('pdfs', 'readwrite');
         tx.objectStore('pdfs').put(file, 'current_pdf');
-    } catch (e) {}
+    } catch (e) {
+        console.warn('[self-sign] Gagal menyimpan draf PDF lokal:', e);
+    }
 }
 
 async function loadPdfFromDb() {
@@ -483,7 +485,9 @@ async function loadPdfFromDb() {
             };
             req.onerror = () => resolve();
         });
-    } catch (e) {}
+    } catch (e) {
+        console.warn('[self-sign] Gagal memuat draf PDF lokal:', e);
+    }
 }
 
 async function clearStoredPdf() {
@@ -493,7 +497,9 @@ async function clearStoredPdf() {
         if (!db) return;
         const tx = db.transaction('pdfs', 'readwrite');
         tx.objectStore('pdfs').delete('current_pdf');
-    } catch (e) {}
+    } catch (e) {
+        console.warn('[self-sign] Gagal membersihkan draf PDF lokal:', e);
+    }
 }
 
 function applyPdfViewerUrl(url) {
@@ -607,7 +613,9 @@ function handleFileDrop(e) {
         const input = document.getElementById('inputPdfFile');
         try {
             input.files = e.dataTransfer.files;
-        } catch (err) {}
+        } catch (err) {
+            console.warn('[self-sign] Gagal menyinkronkan berkas ke input file:', err);
+        }
         processSelectedPdf(e.dataTransfer.files[0]);
     }
 }
@@ -641,7 +649,9 @@ async function processSelectedPdf(file) {
         if (matches && matches.length > 0) {
             pageCount = matches.length;
         }
-    } catch (err) {}
+    } catch (err) {
+        console.warn('[self-sign] Gagal membaca jumlah halaman PDF:', err);
+    }
 
     wizardState.fileName = file.name;
     wizardState.fileSize = sizeStr;

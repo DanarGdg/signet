@@ -29,19 +29,19 @@ abstract class BaseSelfSignController extends Controller {
      * Mengembalikan konfigurasi Tanda Tangan Mandiri khusus peran.
      *
      * @return array{
-     *     route_prefix: string,
-     *     draft_session_key: string,
+     *     routePrefix: string,
+     *     draftSessionKey: string,
      *     layout: string,
-     *     index_view: string,
-     *     create_view: string,
-     *     index_extra_data: array<string, mixed>,
-     *     create_extra_data: array<string, mixed>,
-     *     output_prefix: string,
-     *     default_signer_label: string,
-     *     applicant_type: string,
-     *     default_document_title: string,
-     *     audit_event: string,
-     *     audit_message_prefix: string
+     *     indexView: string,
+     *     createView: string,
+     *     indexExtraData: array<string, mixed>,
+     *     createExtraData: array<string, mixed>,
+     *     outputPrefix: string,
+     *     defaultSignerLabel: string,
+     *     applicantType: string,
+     *     defaultDocumentTitle: string,
+     *     auditEvent: string,
+     *     auditMessagePrefix: string
      * }
      */
     abstract protected function getSelfSignConfig(): array;
@@ -65,23 +65,18 @@ abstract class BaseSelfSignController extends Controller {
         try {
             $allSelfSigned = $documentModel->getSelfSigned((int) ($user['id'] ?? 0));
         } catch (\Throwable $e) {
+            error_log('[BaseSelfSignController::index] ' . $e->getMessage());
             $allSelfSigned = [];
         }
 
-        $indoMonths = [
-            1 => 'Jan', 2 => 'Feb', 3 => 'Mar', 4 => 'Apr',
-            5 => 'Mei', 6 => 'Jun', 7 => 'Jul', 8 => 'Agu',
-            9 => 'Sep', 10 => 'Okt', 11 => 'Nov', 12 => 'Des',
-        ];
         foreach ($allSelfSigned as &$item) {
             if (!isset($item['signed_at_label'])) {
                 $rawDate = $item['updated_at'] ?? ($item['created_at'] ?? null);
-                $ts = !empty($rawDate) ? strtotime((string) $rawDate) : false;
-                if ($ts !== false) {
-                    $item['signed_at_label'] = date('j', $ts) . ' ' . ($indoMonths[(int) date('n', $ts)] ?? date('M', $ts)) . ' ' . date('Y', $ts);
-                } else {
-                    $item['signed_at_label'] = '-';
-                }
+                $item['signed_at_label'] = format_indo_date(
+                    is_string($rawDate) ? $rawDate : null,
+                    false,
+                    true
+                );
             }
             if (!isset($item['tracking_number'])) {
                 $item['tracking_number'] = $item['submission_code'] ?? '';
@@ -95,7 +90,7 @@ abstract class BaseSelfSignController extends Controller {
         $currentPage = max(1, min($totalPages, (int) $request->input('page', 1)));
         $recentSelfSigned = array_slice($allSelfSigned, ($currentPage - 1) * $perPage, $perPage);
 
-        $viewData = array_merge($config['index_extra_data'], [
+        $viewData = array_merge($config['indexExtraData'], [
             'title'            => 'Tanda Tangan Sendiri',
             'user'             => $user,
             'isConfigured'     => $isConfigured,
@@ -105,7 +100,7 @@ abstract class BaseSelfSignController extends Controller {
             'totalPages'       => $totalPages,
         ]);
 
-        $this->render($config['index_view'], $viewData, $config['layout']);
+        $this->render($config['indexView'], $viewData, $config['layout']);
     }
 
     /**
@@ -120,8 +115,8 @@ abstract class BaseSelfSignController extends Controller {
         }
 
         $config = $this->getSelfSignConfig();
-        $routePrefix = $config['route_prefix'];
-        $draftSessionKey = $config['draft_session_key'];
+        $routePrefix = $config['routePrefix'];
+        $draftSessionKey = $config['draftSessionKey'];
 
         if (!$this->service->isUserConfigured($user)) {
             Flash::set('warning', 'Anda belum mengatur Tanda Tangan atau PIN keamanan. Silakan atur terlebih dahulu.');
@@ -208,14 +203,14 @@ abstract class BaseSelfSignController extends Controller {
             Session::set($draftSessionKey, $docDraft);
         }
 
-        $viewData = array_merge($config['create_extra_data'], [
+        $viewData = array_merge($config['createExtraData'], [
             'title'    => 'Tandatangani Dokumen',
             'step'     => $step,
             'user'     => $user,
             'docDraft' => $docDraft,
         ]);
 
-        $this->render($config['create_view'], $viewData, $config['layout']);
+        $this->render($config['createView'], $viewData, $config['layout']);
     }
 
     /**
@@ -230,7 +225,7 @@ abstract class BaseSelfSignController extends Controller {
         }
 
         $config = $this->getSelfSignConfig();
-        $draft = Session::get($config['draft_session_key'], []);
+        $draft = Session::get($config['draftSessionKey'], []);
         $relPath = is_array($draft) ? (string) ($draft['signed_pdf_url'] ?? ($draft['file_url'] ?? '')) : '';
         $targetPath = $this->service->resolveSourcePdfPath($relPath);
         $baseDir = realpath(BASE_PATH . '/storage/uploads/documents');
@@ -280,8 +275,8 @@ abstract class BaseSelfSignController extends Controller {
         }
 
         $config = $this->getSelfSignConfig();
-        $routePrefix = $config['route_prefix'];
-        $draftSessionKey = $config['draft_session_key'];
+        $routePrefix = $config['routePrefix'];
+        $draftSessionKey = $config['draftSessionKey'];
 
         $oldDraft = Session::get($draftSessionKey, []);
         if (is_array($oldDraft) && empty($oldDraft['document_id'])) {
@@ -294,8 +289,8 @@ abstract class BaseSelfSignController extends Controller {
         $result = $this->service->processUploadedPdf(
             $user,
             $_FILES['document_file'] ?? null,
-            $config['output_prefix'],
-            $config['default_signer_label'],
+            $config['outputPrefix'],
+            $config['defaultSignerLabel'],
             $routePrefix . '/draft-preview'
         );
         if (!$result['ok']) {
@@ -379,8 +374,8 @@ abstract class BaseSelfSignController extends Controller {
         }
 
         $config = $this->getSelfSignConfig();
-        $routePrefix = $config['route_prefix'];
-        $draftSessionKey = $config['draft_session_key'];
+        $routePrefix = $config['routePrefix'];
+        $draftSessionKey = $config['draftSessionKey'];
 
         $draft = Session::get($draftSessionKey, []);
         if (!is_array($draft)) {
@@ -389,7 +384,7 @@ abstract class BaseSelfSignController extends Controller {
 
         $title = trim((string) ($body['title'] ?? ($draft['file_name'] ?? '')));
         if ($title === '') {
-            $title = $config['default_document_title'];
+            $title = $config['defaultDocumentTitle'];
         }
 
         $sourceFile = $this->service->resolveSourcePdfPath($draft['file_url'] ?? null);
@@ -397,7 +392,7 @@ abstract class BaseSelfSignController extends Controller {
         $result = $this->service->stampAndPersist([
             'user'             => $user,
             'user_id'          => $userId,
-            'applicant_type'   => $config['applicant_type'],
+            'applicant_type'   => $config['applicantType'],
             'pin_for_workflow' => $this->service->resolvePinForWorkflow($userId, $pin),
             'title'            => $title,
             'source_file'      => $sourceFile,
@@ -405,7 +400,7 @@ abstract class BaseSelfSignController extends Controller {
             'position'         => (string) ($body['position'] ?? 'bottom_left'),
             'markers'          => $draft['markers'] ?? null,
             'tracking_code'    => (string) ($draft['tracking_code'] ?? ''),
-            'output_prefix'    => $config['output_prefix'],
+            'output_prefix'    => $config['outputPrefix'],
             'cleanup_files'    => [
                 (string) ($draft['file_url'] ?? ''),
                 (string) ($draft['signed_pdf_url'] ?? ''),
@@ -427,8 +422,8 @@ abstract class BaseSelfSignController extends Controller {
         Session::set($draftSessionKey, $draft);
 
         AuditLog::log(
-            $config['audit_event'],
-            "{$config['audit_message_prefix']} '{$title}' ({$trackingCode})",
+            $config['auditEvent'],
+            "{$config['auditMessagePrefix']} '{$title}' ({$trackingCode})",
             (int) $result['document_id'],
             $userId
         );

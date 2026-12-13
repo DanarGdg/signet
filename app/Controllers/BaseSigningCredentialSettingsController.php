@@ -112,7 +112,7 @@ abstract class BaseSigningCredentialSettingsController extends Controller {
         }
 
         $body = $request->getBody();
-        if (($body['_csrf_token'] ?? '') !== Session::get('_csrf_token')) {
+        if (!$this->isValidCsrfToken($body)) {
             Flash::set('danger', 'Validasi keamanan gagal. Silakan coba kembali.');
             $this->redirect($config['signatureRoute']);
             return;
@@ -196,7 +196,7 @@ abstract class BaseSigningCredentialSettingsController extends Controller {
         }
 
         $body = $request->getBody();
-        if (($body['_csrf_token'] ?? '') !== Session::get('_csrf_token')) {
+        if (!$this->isValidCsrfToken($body)) {
             Flash::set('danger', 'Validasi keamanan gagal. Silakan coba kembali.');
             $this->redirect($config['signatureRoute']);
             return;
@@ -267,7 +267,7 @@ abstract class BaseSigningCredentialSettingsController extends Controller {
         }
 
         $body = $request->getBody();
-        if (($body['_csrf_token'] ?? '') !== Session::get('_csrf_token')) {
+        if (!$this->isValidCsrfToken($body)) {
             Flash::set('danger', 'Validasi keamanan gagal. Silakan coba kembali.');
             $this->redirect($config['pinRoute']);
             return;
@@ -328,6 +328,18 @@ abstract class BaseSigningCredentialSettingsController extends Controller {
 
         Flash::set('success', "PIN keamanan 6-digit Anda berhasil {$actionText}!");
         $this->redirect($config['pinRoute']);
+    }
+
+    /**
+     * Memvalidasi kecocokan token CSRF dari payload formulir terhadap sesi aktif.
+     *
+     * @param array<string, mixed> $body
+     */
+    private function isValidCsrfToken(array $body): bool {
+        $submitted = $body['_csrf_token'] ?? '';
+        $expected = Session::get('_csrf_token');
+
+        return is_string($submitted) && is_string($expected) && $expected !== '' && hash_equals($expected, $submitted);
     }
 
     /**

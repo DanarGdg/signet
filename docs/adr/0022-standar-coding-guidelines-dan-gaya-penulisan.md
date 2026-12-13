@@ -33,7 +33,7 @@ Terdapat dua ketegangan utama yang perlu diputuskan secara eksplisit:
 
 ## Considered Options
 
-- **Mengadopsi PSR-12 Allman penuh sekarang**: Ditolak untuk saat ini karena menimbulkan perubahan massal pada hampir seluruh baris deklarasi class dan method tanpa manfaat langsung bagi stabilitas fitur. Keputusan ini dapat ditinjau ulang di fase mendatang bila tim sepakat melakukan migrasi format penuh.
+- **Mengadopsi PSR-12 Allman penuh sekarang**: Ditolak untuk saat ini karena menimbulkan perubahan massal pada hampir seluruh baris deklarasi class dan method tanpa manfaat langsung bagi stabilitas fitur. Keputusan ini dapat ditinjau ulang di fase mendatang bila tim sepakat memigrasikan format secara penuh.
 - **Mengganti nama seluruh class, rute, dan tabel berbahasa Indonesia ke Bahasa Inggris sekaligus**: Ditolak karena berisiko tinggi memutus banyak tautan URL, skema database, dan 143 unit test yang sudah berjalan.
 - **Menulis panduan hanya sebagai dokumen tanpa linter/formatter**: Ditolak karena aturan gaya kode yang tidak diperiksa secara otomatis cepat menyimpang ketika fitur baru ditambahkan.
 

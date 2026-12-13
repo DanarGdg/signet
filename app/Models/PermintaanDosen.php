@@ -3,7 +3,6 @@ declare(strict_types=1);
 
 namespace App\Models;
 
-use App\Helpers\FileUpload;
 use Core\Model;
 use PDO;
 
@@ -994,69 +993,6 @@ class PermintaanDosen extends Model {
             'id'           => $newId,
             'request_code' => $requestCode,
         ];
-    }
-
-    /**
-     * Membuat Tiket Permintaan Dosen beserta seluruh Lampiran Permintaan Dosen dalam satu transaksi atomik.
-     * Membatalkan transaksi dan menghapus berkas tersimpan bila terjadi kegagalan penyimpanan.
-     *
-     * @param array<string, mixed> $data
-     * @param array<int, array<string, mixed>> $validatedAttachments
-     * @param callable|null $attachmentStorer Opsional pengganti FileUpload::storeLecturerAttachments untuk pengujian terisolasi
-     * @return array{id:int, request_code:string, stored_attachments: array<int, array<string, mixed>>}
-     */
-    public function createRequestWithAttachments(
-        array $data,
-        array $validatedAttachments = [],
-        ?callable $attachmentStorer = null,
-        ?LampiranPermintaanDosen $lampiranModel = null
-    ): array {
-        if (!$this->db instanceof PDO) {
-            throw new \RuntimeException('Koneksi database tidak tersedia.');
-        }
-
-        $attachmentModel = $lampiranModel ?? new LampiranPermintaanDosen();
-        $storeAttachments = $attachmentStorer ?? static fn (array $files): array => FileUpload::storeLecturerAttachments($files);
-        $startedTx = !$this->db->inTransaction();
-        if ($startedTx) {
-            $this->db->beginTransaction();
-        }
-
-        $storedAttachments = [];
-        try {
-            $created = $this->createRequest($data);
-            $requestId = (int) ($created['id'] ?? 0);
-            $requestCode = (string) ($created['request_code'] ?? '');
-
-            if ($validatedAttachments !== []) {
-                $storeResult = $storeAttachments($validatedAttachments);
-                if (empty($storeResult['success'])) {
-                    throw new \RuntimeException((string) ($storeResult['error'] ?? 'Gagal menyimpan berkas lampiran.'));
-                }
-                $storedAttachments = is_array($storeResult['stored'] ?? null) ? $storeResult['stored'] : [];
-                foreach ($storedAttachments as $storedItem) {
-                    $attachmentModel->addAttachment($requestId, $storedItem);
-                }
-            }
-
-            if ($startedTx && $this->db->inTransaction()) {
-                $this->db->commit();
-            }
-
-            return [
-                'id'                 => $requestId,
-                'request_code'       => $requestCode,
-                'stored_attachments' => $storedAttachments,
-            ];
-        } catch (\Throwable $e) {
-            if ($startedTx && $this->db->inTransaction()) {
-                $this->db->rollBack();
-            }
-            foreach ($storedAttachments as $storedItem) {
-                FileUpload::deleteStoredFile((string) ($storedItem['file_path'] ?? ''));
-            }
-            throw $e;
-        }
     }
 
     /**

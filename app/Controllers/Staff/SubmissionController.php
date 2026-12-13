@@ -10,6 +10,7 @@ use App\Helpers\SubmissionIdempotency;
 use App\Models\DocumentType;
 use App\Models\PermintaanDosen;
 use App\Models\StaffSubmission;
+use App\Services\StaffSubmissionService;
 use Core\Controller;
 use Core\Request;
 use Core\Response;
@@ -36,9 +37,11 @@ class SubmissionController extends Controller {
     private const MAX_FILE_BYTES       = 10 * 1024 * 1024;
 
     private StaffSubmission $model;
+    private StaffSubmissionService $submissionService;
 
     public function __construct() {
         $this->model = new StaffSubmission();
+        $this->submissionService = new StaffSubmissionService($this->model);
     }
 
     // =========================================================================
@@ -669,7 +672,7 @@ class SubmissionController extends Controller {
 
         $result = null;
         if ($linkedTicket !== null && $fromRequestId > 0) {
-            $linkedResult = $this->model->createDocumentLinkedToRequest(
+            $linkedResult = $this->submissionService->createDocumentLinkedToRequest(
                 $docPayload,
                 $steps,
                 $versionPayload,

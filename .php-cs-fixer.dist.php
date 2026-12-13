@@ -15,6 +15,8 @@ $finder = (new PhpCsFixer\Finder())
 return (new PhpCsFixer\Config())
     ->setRiskyAllowed(true)
     ->setIndent('    ')
+    // Indeks Git dan .editorconfig memakai LF kanonis, tetapi working tree Windows memakai CRLF via core.autocrlf=true.
+    // Menonaktifkan rule line_ending mencegah php-cs-fixer bentrok dengan konversi EOL Git lintas OS.
     ->setLineEnding(PHP_EOL)
     ->setRules([
         '@PSR12' => true,

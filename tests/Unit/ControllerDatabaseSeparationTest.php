@@ -9,6 +9,8 @@ use App\Models\LampiranPermintaanDosen;
 use App\Models\PermintaanDosen;
 use App\Models\StaffSubmission;
 use App\Services\BatchSubmissionService;
+use App\Services\PermintaanDosenService;
+use App\Services\StaffSubmissionService;
 use Core\Database;
 use PDO;
 use RuntimeException;
@@ -18,10 +20,10 @@ use Throwable;
 require_once dirname(__DIR__) . '/Support/TestDbCleanup.php';
 
 /**
- * Pengujian pemisahan akses database dari layer Controller ke Model dan Service (Tiket 06):
+ * Pengujian pemisahan akses database dan orkestrasi transaksi dari layer Controller/Model ke Service:
  * - BatchSubmissionService (persistensi batch atomik + rollback kegagalan tengah batch)
- * - StaffSubmission::createDocumentLinkedToRequest (pembuatan dokumen + tautan Tiket Permintaan Dosen atomik)
- * - PermintaanDosen::createRequestWithAttachments (pembuatan Tiket Permintaan Dosen + Lampiran atomik)
+ * - StaffSubmissionService::createDocumentLinkedToRequest (pembuatan dokumen + tautan Tiket Permintaan Dosen atomik)
+ * - PermintaanDosenService::createRequestWithAttachments (pembuatan Tiket Permintaan Dosen + Lampiran atomik)
  * - Penjaga statis nol akses database langsung di seluruh app/Controllers/
  */
 class ControllerDatabaseSeparationTest {
@@ -51,8 +53,8 @@ class ControllerDatabaseSeparationTest {
         $results = [];
         $methods = [
             'testBatchSubmissionServicePersistsAtomicallyAndRollsBackOnMidBatchFailure',
-            'testStaffSubmissionCreateDocumentLinkedToRequestCommitsAndRollsBackOnLockedTicket',
-            'testPermintaanDosenCreateRequestWithAttachmentsCommitsAndRollsBackWithFileCleanup',
+            'testStaffSubmissionServiceCreateDocumentLinkedToRequestCommitsAndRollsBackOnLockedTicket',
+            'testPermintaanDosenServiceCreateRequestWithAttachmentsCommitsAndRollsBackWithFileCleanup',
             'testControllersDirectoryHasZeroDirectDatabaseAccess',
         ];
 
@@ -299,9 +301,15 @@ class ControllerDatabaseSeparationTest {
         $this->createdDocIds[] = (int) $delegated[0]['id'];
     }
 
-    public function testStaffSubmissionCreateDocumentLinkedToRequestCommitsAndRollsBackOnLockedTicket(): void {
+    public function testStaffSubmissionServiceCreateDocumentLinkedToRequestCommitsAndRollsBackOnLockedTicket(): void {
+        $this->assertTrue(
+            !method_exists(StaffSubmission::class, 'createDocumentLinkedToRequest'),
+            'Orkestrasi lintas entitas createDocumentLinkedToRequest tidak boleh lagi berada di model StaffSubmission.'
+        );
+
         $fx = $this->resolveBatchFixtures();
         $staffModel = new StaffSubmission();
+        $submissionService = new StaffSubmissionService($staffModel);
         $ctx = $staffModel->staffContext($fx['staff_uid']);
         $this->assertTrue($ctx !== null, 'Konteks Staff TU harus tersedia.');
 
@@ -370,7 +378,7 @@ class ControllerDatabaseSeparationTest {
             'submitter_user_id'          => $fx['staff_uid'],
         ];
 
-        $okResult = $staffModel->createDocumentLinkedToRequest(
+        $okResult = $submissionService->createDocumentLinkedToRequest(
             $docPayload,
             $steps,
             $versionPayload,
@@ -418,7 +426,7 @@ class ControllerDatabaseSeparationTest {
         $lockedDocPayload = $docPayload;
         $lockedDocPayload['title'] = $orphanTitle;
 
-        $lockedResult = $staffModel->createDocumentLinkedToRequest(
+        $lockedResult = $submissionService->createDocumentLinkedToRequest(
             $lockedDocPayload,
             $steps,
             $versionPayload,
@@ -452,7 +460,7 @@ class ControllerDatabaseSeparationTest {
             }
         };
 
-        $errorResult = $staffModel->createDocumentLinkedToRequest(
+        $errorResult = $submissionService->createDocumentLinkedToRequest(
             $errorDocPayload,
             $steps,
             $versionPayload,
@@ -470,7 +478,12 @@ class ControllerDatabaseSeparationTest {
         $this->assertSame(0, (int) $errorOrphanStmt->fetchColumn(), 'Tidak boleh ada dokumen yatim tersisa setelah rollback error.');
     }
 
-    public function testPermintaanDosenCreateRequestWithAttachmentsCommitsAndRollsBackWithFileCleanup(): void {
+    public function testPermintaanDosenServiceCreateRequestWithAttachmentsCommitsAndRollsBackWithFileCleanup(): void {
+        $this->assertTrue(
+            !method_exists(PermintaanDosen::class, 'createRequestWithAttachments'),
+            'Orkestrasi lintas entitas dan berkas createRequestWithAttachments tidak boleh lagi berada di model PermintaanDosen.'
+        );
+
         $lecturerRow = $this->db->query(
             "SELECT l.user_id, l.academic_unit_id
                FROM lecturers l
@@ -490,6 +503,7 @@ class ControllerDatabaseSeparationTest {
 
         $requestModel = new PermintaanDosen();
         $lampiranModel = new LampiranPermintaanDosen();
+        $requestService = new PermintaanDosenService($requestModel, $lampiranModel);
 
         $basePayload = [
             'user_id'                 => $lecturerUid,
@@ -507,7 +521,7 @@ class ControllerDatabaseSeparationTest {
         ];
 
         // 1. Happy path: simpan tiket + 1 lampiran atomik
-        $created = $requestModel->createRequestWithAttachments(
+        $created = $requestService->createRequestWithAttachments(
             $basePayload,
             [['orig_name' => 'tor_kegiatan.pdf', 'extension' => 'pdf', 'tmp_name' => 'ignored', 'size' => 1024]],
             static fn (array $files): array => [
@@ -539,7 +553,7 @@ class ControllerDatabaseSeparationTest {
 
         $storageThrew = false;
         try {
-            $requestModel->createRequestWithAttachments(
+            $requestService->createRequestWithAttachments(
                 $failStoragePayload,
                 [['orig_name' => 'gagal.pdf', 'extension' => 'pdf', 'tmp_name' => 'ignored', 'size' => 1024]],
                 static fn (array $files): array => [
@@ -581,7 +595,7 @@ class ControllerDatabaseSeparationTest {
 
         $dbThrew = false;
         try {
-            $requestModel->createRequestWithAttachments(
+            $requestService->createRequestWithAttachments(
                 $failDbPayload,
                 [['orig_name' => 'lampiran_db_fail.pdf', 'extension' => 'pdf', 'tmp_name' => 'ignored', 'size' => 22]],
                 static fn (array $files): array => [
