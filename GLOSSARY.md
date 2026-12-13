@@ -25,15 +25,15 @@ Tenaga kependidikan pengelola tata usaha pada tingkat jurusan (termasuk bidang k
 _Avoid_: Admin, operator, staf administrasi
 
 **Staff TU Jurusan**:
-Tenaga kependidikan pengelola tata usaha pada tingkat jurusan yang berwenang memeriksa antrean berkas khusus dokumen tingkat jurusan, mengelola master **Jenis Dokumen** jurusan, serta mengawasi **Buku Besar Arsip** dan layanan persuratan di bawah jurusan terkait. Dalam percakapan operasional sering diistilahkan sebagai "Admin Jurusan".
+Tenaga kependidikan pengelola tata usaha pada tingkat jurusan yang berwenang memeriksa antrean berkas khusus dokumen tingkat jurusan, mengelola master **Jenis Dokumen** serta siklus hidup penuh **Template Dokumen** jurusan dan program studi di bawahnya, serta mengawasi **Buku Besar Arsip** dan layanan persuratan di bawah jurusan terkait. Dalam percakapan operasional sering diistilahkan sebagai "Admin Jurusan".
 _Avoid_: Operator jurusan, admin jurusan (sebagai peran sistem)
 
 **Staff TU Keuangan**:
-Tenaga kependidikan pengelola tata usaha bidang keuangan pada tingkat jurusan yang bernaung pada **Unit Akademik** jurusan dengan lingkup pemeriksaan antrean dokumen tingkat jurusan tanpa kewenangan pengelolaan master **Jenis Dokumen** maupun mutasi template surat. Dalam kategori layanan operasional diistilahkan sebagai `Admin Keuangan`.
+Tenaga kependidikan pengelola tata usaha bidang keuangan pada tingkat jurusan yang bernaung pada **Unit Akademik** jurusan dengan lingkup pemeriksaan antrean dokumen tingkat jurusan tanpa kewenangan pengelolaan master **Jenis Dokumen** maupun mutasi **Template Dokumen**. Dalam kategori layanan operasional diistilahkan sebagai `Admin Keuangan`.
 _Avoid_: Role keuangan (sebagai peran akun terpisah), operator keuangan
 
 **Staff TU Program Studi**:
-Tenaga kependidikan pengelola tata usaha pada tingkat program studi yang berwenang memeriksa antrean berkas khusus dokumen program studi miliknya. Dalam percakapan operasional sering diistilahkan sebagai "Admin Prodi".
+Tenaga kependidikan pengelola tata usaha pada tingkat program studi yang berwenang memeriksa antrean berkas khusus dokumen program studi miliknya, mengelola **Template Dokumen** program studi sendiri, serta turut menyunting dan memperbarui versi **Template Dokumen** bersama milik jurusan induk tanpa wewenang menghapus atau menonaktifkannya. Dalam percakapan operasional sering diistilahkan sebagai "Admin Prodi".
 _Catatan Kompatibilitas_: Label `Admin Prodi` dan `Admin Jurusan` dipertahankan pada `approval_routes.role_label` (**Rute Persetujuan Default**) untuk kompatibilitas tampilan alur dan pengujian.
 _Avoid_: Operator prodi, admin prodi (sebagai peran sistem)
 

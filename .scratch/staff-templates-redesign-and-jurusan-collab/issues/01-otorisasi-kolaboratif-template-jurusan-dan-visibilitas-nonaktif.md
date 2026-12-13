@@ -1,0 +1,17 @@
+# 01: Otorisasi Kolaboratif Template Jurusan, Visibilitas Nonaktif, & Seed Pengunggah
+
+**What to build:** Memungkinkan **Staff TU Program Studi** menyunting metadata (*Edit Info*), mengunggah versi berkas baru (*Unggah Versi Baru*), dan mengaktifkan ulang versi (*rollback* di Riwayat Versi) pada **Template Dokumen** milik **Unit Akademik** jurusan induknya secara langsung dengan pencatatan **Log Audit** dan **Notifikasi** rekan se-jurusan, sementara aksi destruktif (**Hapus** dan perubahan status **Aktif/Nonaktif**) pada template jurusan serta pembuatan template baru tingkat jurusan tetap eksklusif milik **Staff TU Jurusan**. Menjamin pilihan **Jenis Dokumen** pada penyuntingan template jurusan terkunci pada cakupan jurusan terkait atau global, mempertahankan **Staff TU Keuangan** (ADR-0018) dan **Template Dokumen** global sebagai *read-only*, menampilkan template berstatus `Nonaktif` di `/staff/templates` (namun tetap tersembunyi di katalog **Mahasiswa**), serta menyelaraskan pengunggah awal template jurusan pada data seed ke akun **Staff TU Jurusan**.
+
+**Blocked by:** None (can start immediately)
+
+**Status:** ready-for-agent
+
+- [ ] **Staff TU Program Studi** dapat menyunting metadata (*Edit Info*), mengunggah versi baru, dan mengaktifkan ulang versi pada **Template Dokumen** milik jurusan induknya (termasuk menampilkan tombol *Unggah Versi Baru* dan *Jadikan versi aktif* di halaman Riwayat Versi), dengan pencatatan **Log Audit** dan pengiriman **Notifikasi** ke **Staff TU Jurusan** serta rekan **Staff TU Program Studi** se-jurusan bila opsi pemberitahuan dicentang.
+- [ ] **Staff TU Program Studi** ditolak (`403`) saat mencoba menghapus (`delete`) atau mengubah status `is_active` pada **Template Dokumen** tingkat jurusan, tetapi tetap memiliki hak kelola penuh (termasuk hapus dan ubah `is_active`) pada **Template Dokumen** milik program studinya sendiri.
+- [ ] Penyuntingan **Template Dokumen** tingkat jurusan mempertahankan kepemilikan `academic_unit_id` jurusan dan menolak perpindahan **Jenis Dokumen** ke jenis khusus milik satu program studi (hanya menerima jenis berlingkup jurusan terkait atau global).
+- [ ] Pembuatan template baru (`+ Tambah Template`) oleh **Staff TU Program Studi** tetap otomatis tercatat pada **Unit Akademik** program studinya sendiri; isolasi terhadap prodi saudara dan jurusan lain tetap terjaga (`403`).
+- [ ] **Staff TU Keuangan** (ADR-0018) dan **Template Dokumen** global (`academic_unit_id IS NULL`) tetap *read-only* penuh bagi seluruh **Staff TU** (UI tanpa aksi mutasi dan endpoint mutasi menolak `403`).
+- [ ] Daftar `/staff/templates` dan endpoint pengelolaan (`versions`, `update`, `uploadVersion`, `activateVersion`, `delete`) menampilkan serta mendukung pengelolaan **Template Dokumen** berstatus `Nonaktif` (`is_active = 0`) agar dapat diaktifkan kembali, sementara katalog **Mahasiswa** tetap menyembunyikan template nonaktif.
+- [ ] Setiap baris data daftar template Staff TU menyediakan label cakupan unit pemilik (nama Prodi, nama Jurusan, atau `Global`) serta pemisahan flag izin pembaruan vs izin destruktif/ubah status untuk dikonsumsi lapisan antarmuka.
+- [ ] Data awal (*seed*) template bersama tingkat jurusan JTIK (id 6–10 beserta versi perdananya) mencatat `uploaded_by` atas nama **Staff TU Jurusan** JTIK.
+- [ ] Seluruh perilaku di atas terverifikasi lewat pengujian otomatis end-to-end berbasis seam `Staff\TemplateController` + `IsolatedPhpRunner` terhadap basis data PostgreSQL uji.
