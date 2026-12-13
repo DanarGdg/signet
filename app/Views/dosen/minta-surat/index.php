@@ -410,8 +410,15 @@
                                         <div style="display: flex; flex-direction: column; gap: 4px;">
                                             <span style="font-family: 'DM Sans', sans-serif; font-size: 14px; font-weight: 400; color: #94A3B8; line-height: 16px;">Ditandatangani:</span>
                                             <?php
-                                                $sentDateFormatted = format_indo_date($item['sent_at'] ?? ($item['updated_at'] ?? ($item['created_at'] ?? null)));
-                                                $signedByText = $item['signed_by_info'] ?? ((!empty($item['signer_role']) ? $item['signer_role'] : 'Pejabat') . ' · ' . $sentDateFormatted);
+                                                $sentDateFormatted = format_indo_date(
+                                                    $item['actual_signed_at'] ?? ($item['sent_at'] ?? ($item['updated_at'] ?? ($item['created_at'] ?? null))),
+                                                    false,
+                                                    true
+                                                );
+                                                $actualSignerLabel = trim((string) ($item['actual_signer_name'] ?? ''));
+                                                $signedByText = !empty($item['signed_by_info'])
+                                                    ? (string) $item['signed_by_info']
+                                                    : (($actualSignerLabel !== '' ? $actualSignerLabel : 'Pejabat') . ' · ' . $sentDateFormatted);
                                             ?>
                                             <span style="font-family: 'DM Sans', sans-serif; font-size: 16px; font-weight: 600; color: #334155;">
                                                 <?= e($signedByText) ?>
