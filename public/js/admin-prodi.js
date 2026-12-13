@@ -5,20 +5,20 @@
 (function () {
     'use strict';
 
-    var baseUrl = window.SIGNET_BASE_URL || '';
+    const baseUrl = window.SIGNET_BASE_URL || '';
 
     window.editProdi = function (data) {
-        var form = document.getElementById('formEditProdi');
+        const form = document.getElementById('formEditProdi');
         if (!form || !data) {
             return;
         }
 
         form.action = baseUrl + '/admin/prodi/' + data.id + '/update';
 
-        var parent = document.getElementById('editProdiParent');
-        var name = document.getElementById('editProdiName');
-        var code = document.getElementById('editProdiCode');
-        var degree = document.getElementById('editProdiDegree');
+        const parent = document.getElementById('editProdiParent');
+        const name = document.getElementById('editProdiName');
+        const code = document.getElementById('editProdiCode');
+        const degree = document.getElementById('editProdiDegree');
         if (parent) { parent.value = data.parent_id || ''; }
         if (name) { name.value = data.name || ''; }
         if (code) { code.value = data.code || ''; }

@@ -89,10 +89,14 @@ class StudentPdfValidationAndBatchUploadTest {
     }
 
     public function testSelfSignViewHandlesScanErrorSafely(): void {
+        $sharedCreate = file_get_contents(BASE_PATH . '/app/Views/components/self-sign-create-page.php');
         $mhsView = file_get_contents(BASE_PATH . '/app/Views/mahasiswa/self-sign/create.php');
         $dosenView = file_get_contents(BASE_PATH . '/app/Views/dosen/tanda-tangan-sendiri/create.php');
 
         foreach (['Mahasiswa' => $mhsView, 'Dosen' => $dosenView] as $role => $content) {
+            if ($content !== false && str_contains($content, 'self-sign-create-page.php') && $sharedCreate !== false) {
+                $content .= "\n" . $sharedCreate;
+            }
             if ($content === false || !str_contains($content, 'scanFailed') || !str_contains($content, 'Gagal memindai berkas')) {
                 throw new RuntimeException("Form tanda tangan mandiri {$role} harus menangani status kegagalan pemindaian dengan banner deskriptif.");
             }

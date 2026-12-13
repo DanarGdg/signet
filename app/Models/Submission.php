@@ -3,8 +3,8 @@ declare(strict_types=1);
 
 namespace App\Models;
 
-use Core\Model;
 use App\Services\DocumentWorkflow;
+use Core\Model;
 
 /**
  * Model Submission

@@ -3,9 +3,6 @@ declare(strict_types=1);
 
 namespace App\Controllers\Staff;
 
-use Core\Controller;
-use Core\Request;
-use Core\Response;
 use App\Helpers\FileUpload;
 use App\Helpers\Flash;
 use App\Helpers\Session;
@@ -13,6 +10,10 @@ use App\Helpers\SubmissionIdempotency;
 use App\Models\DocumentType;
 use App\Models\PermintaanDosen;
 use App\Models\StaffSubmission;
+use App\Services\StaffSubmissionService;
+use Core\Controller;
+use Core\Request;
+use Core\Response;
 
 /**
  * Ajukan Dokumen (Staff TU).
@@ -36,9 +37,11 @@ class SubmissionController extends Controller {
     private const MAX_FILE_BYTES       = 10 * 1024 * 1024;
 
     private StaffSubmission $model;
+    private StaffSubmissionService $submissionService;
 
     public function __construct() {
         $this->model = new StaffSubmission();
+        $this->submissionService = new StaffSubmissionService($this->model);
     }
 
     // =========================================================================
@@ -127,7 +130,7 @@ class SubmissionController extends Controller {
                 }
             }
         }
-        $activeDocTypeIds = array_map(static fn(array $t): int => (int) $t['id'], $documentTypes);
+        $activeDocTypeIds = array_map(static fn (array $t): int => (int) $t['id'], $documentTypes);
 
         $selectedTypeId = $selectedTypeId ?? (int) ($old['document_type_id'] ?? $request->query('type', 0));
         if ($selectedTypeId <= 0 && $requestTicket && !empty($requestTicket['document_type_id'])) {
@@ -365,7 +368,7 @@ class SubmissionController extends Controller {
         // ADR-0016: tolak berkas dengan penanda {{ttd_*}} / {{ttd}} yatim yang tidak terikat langkah Tanda Tangan
         $boundSignMarkers = array_values(array_filter(
             $expectedMarkers,
-            static fn(string $m): bool => $m === '{{ttd}}' || str_starts_with($m, '{{ttd_')
+            static fn (string $m): bool => $m === '{{ttd}}' || str_starts_with($m, '{{ttd_')
         ));
         $discovery = \App\Helpers\PdfSigner::discoverSignatureMarkers((string) $file['tmp_name']);
         $discoveryOk = ($discovery['status'] ?? '') === 'success';
@@ -566,10 +569,10 @@ class SubmissionController extends Controller {
                 $hasLetterNumberMarker = ($requiresLetterNumber || !empty($markerScan['has_nomor_surat'])) ? 1 : 0;
                 $boundSignMarkers = array_values(array_filter(
                     array_map(
-                        static fn(array $s): string => ($s['action'] === 'sign' && !empty($s['signature_marker'])) ? (string) $s['signature_marker'] : '',
+                        static fn (array $s): string => ($s['action'] === 'sign' && !empty($s['signature_marker'])) ? (string) $s['signature_marker'] : '',
                         $rawSteps
                     ),
-                    static fn(string $m): bool => $m !== ''
+                    static fn (string $m): bool => $m !== ''
                 ));
                 try {
                     \App\Services\DocumentWorkflow::validatePdfSignatureMarkers(
@@ -669,49 +672,21 @@ class SubmissionController extends Controller {
 
         $result = null;
         if ($linkedTicket !== null && $fromRequestId > 0) {
-            // Bungkus pembuatan dokumen + penautan Tiket Permintaan Dosen dalam satu transaksi atomik
-            // agar perubahan status tiket bersamaan (TOCTOU) tidak meninggalkan dokumen yatim.
-            $db = \Core\Database::getInstance()->getConnection();
-            $reqModel = new PermintaanDosen();
-            if ($db !== null) {
-                $startedTx = !$db->inTransaction();
-                if ($startedTx) {
-                    $db->beginTransaction();
-                    $db->exec("SELECT set_config('signet.audit_logged', '1', true)");
-                }
-                try {
-                    $result = $this->model->createDocument($docPayload, $steps, $versionPayload);
-                    if ($result === null) {
-                        throw new \RuntimeException('Gagal membuat dokumen resmi.');
-                    }
-                    $linkedOk = $reqModel->linkOfficialDocument(
-                        $fromRequestId,
-                        (int) $result['id'],
-                        $title,
-                        (string) $result['code'],
-                        $userId,
-                        (array) ($ctx['jurusan_unit_ids'] ?? []),
-                        $status
-                    );
-                    if (!$linkedOk) {
-                        if ($startedTx && $db->inTransaction()) {
-                            $db->rollBack();
-                        }
-                        FileUpload::deleteStoredFile((string) $upload['path'], true);
-                        Flash::set('danger', 'Tiket Permintaan Dosen sudah berstatus final atau tertaut ke dokumen resmi lain sehingga pengajuan dibatalkan.');
-                        $this->redirect('/staff/permintaan-dosen/' . $fromRequestId);
-                        return;
-                    }
-                    if ($startedTx) {
-                        $db->commit();
-                    }
-                } catch (\Throwable $e) {
-                    if ($startedTx && $db->inTransaction()) {
-                        $db->rollBack();
-                    }
-                    $result = null;
-                }
+            $linkedResult = $this->submissionService->createDocumentLinkedToRequest(
+                $docPayload,
+                $steps,
+                $versionPayload,
+                $fromRequestId,
+                $userId,
+                (array) ($ctx['jurusan_unit_ids'] ?? [])
+            );
+            if ($linkedResult['status'] === 'ticket_locked') {
+                FileUpload::deleteStoredFile((string) $upload['path'], true);
+                Flash::set('danger', 'Tiket Permintaan Dosen sudah berstatus final atau tertaut ke dokumen resmi lain sehingga pengajuan dibatalkan.');
+                $this->redirect('/staff/permintaan-dosen/' . $fromRequestId);
+                return;
             }
+            $result = $linkedResult['document'];
         } else {
             $result = $this->model->createDocument($docPayload, $steps, $versionPayload);
         }

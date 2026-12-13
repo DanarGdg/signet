@@ -132,7 +132,7 @@ Akses aplikasi melalui web browser di:
 
 ## 🔑 Akun Uji Coba Default (Seeder Credentials)
 
-Berdasarkan Keputusan Arsitektur [ADR 0001](docs/adr/0001-harmonisasi-peran-pengguna-dan-pemisahan-tahapan-persetujuan.md), peran akun otentikasi diselaraskan menjadi **`mahasiswa`**, **`dosen`**, **`staff_tu`**, dan **`admin`** (pada `database/seeds.sql` tercatat dengan nilai role **`master_admin`**).
+Berdasarkan Keputusan Arsitektur [ADR-0001](docs/adr/0001-pemisahan-peran-pengguna-dan-penugasan-alur.md), peran akun otentikasi diselaraskan menjadi **`mahasiswa`**, **`dosen`**, **`staff_tu`**, dan **`admin`** (pada `database/seeds.sql` tercatat dengan nilai role **`master_admin`**).
 
 - Kata sandi (*password*) default untuk seluruh akun: **`password123`**
 - PIN keamanan 6 digit tanda tangan default: **`123456`**
@@ -404,6 +404,16 @@ php bin/smoke-test.php
 
 ---
 
+## 📚 Standar Kode dan Dokumentasi
+
+Kontributor wajib membaca dokumen acuan berikut sebelum mengubah kode atau dokumentasi **SIGNET**:
+
+- [Panduan Penulisan Kode (Coding Guidelines)](docs/CODING_GUIDELINES.md) — standar format PHP profil **K&R** ([ADR-0022](docs/adr/0022-standar-coding-guidelines-dan-gaya-penulisan.md)), konvensi penamaan, arsitektur MVC/Service, standar JavaScript ES6, dan gerbang kualitas otomatis.
+- [Kamus Istilah Domain (`GLOSSARY.md`)](GLOSSARY.md) — kosakata baku domain **SIGNET**.
+- [Panduan dan Referensi Akun Pengujian (`TESTING_GUIDE.md`)](TESTING_GUIDE.md) — daftar akun uji dan skenario verifikasi lokal.
+
+---
+
 ## 📁 Struktur Direktori Utama
 
 ```
@@ -432,8 +442,9 @@ signet/
 │   ├── plpgsql.sql        # Stored procedures, functions, dan triggers PL/pgSQL
 │   └── seeds.sql          # Data seeder komprehensif (unit, user, kredensial, dokumen uji)
 ├── docs/
-│   ├── adr/               # Architecture Decision Records (ADR)
-│   └── db-redesign/       # Dokumentasi perancangan basis data & migration map
+│   ├── CODING_GUIDELINES.md           # Panduan resmi penulisan kode dan kualitas SIGNET
+│   ├── adr/                           # Architecture Decision Records (ADR)
+│   └── db-redesign/                   # Dokumentasi perancangan basis data & migration map
 ├── public/                # Document root server (index.php, css, js, assets, qrcodes)
 └── storage/               # Direktori berkas dinamis (dokumen pengajuan, template, tanda tangan)
 ```

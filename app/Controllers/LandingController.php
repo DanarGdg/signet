@@ -3,16 +3,15 @@ declare(strict_types=1);
 
 namespace App\Controllers;
 
+use App\Helpers\Session;
 use Core\Controller;
 use Core\Request;
 use Core\Response;
-use App\Helpers\Session;
 
 /**
  * Pengendali halaman publik / landing page SIGNET.
  */
 class LandingController extends Controller {
-
     /**
      * Halaman Beranda publik SIGNET.
      */

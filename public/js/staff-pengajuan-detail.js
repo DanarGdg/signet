@@ -5,21 +5,21 @@
 (function () {
     'use strict';
 
-    var wrap = document.getElementById('spdPreviewWrap');
-    var frame = document.getElementById('spdPreviewFrame');
-    var zoomOut = document.getElementById('spdZoomOut');
-    var zoomIn = document.getElementById('spdZoomIn');
-    var zoomLabel = document.getElementById('spdZoomLabel');
+    const wrap = document.getElementById('spdPreviewWrap');
+    const frame = document.getElementById('spdPreviewFrame');
+    const zoomOut = document.getElementById('spdZoomOut');
+    const zoomIn = document.getElementById('spdZoomIn');
+    const zoomLabel = document.getElementById('spdZoomLabel');
     if (!wrap || !frame || !zoomOut || !zoomIn || !zoomLabel) {
         return;
     }
 
-    var levels = [75, 100, 125, 150];
-    var idx = 1;
+    const levels = [75, 100, 125, 150];
+    let idx = 1;
 
     function applyZoom() {
-        var pct = levels[idx];
-        var scale = pct / 100;
+        const pct = levels[idx];
+        const scale = pct / 100;
         zoomLabel.textContent = pct + '%';
         zoomOut.disabled = idx <= 0;
         zoomIn.disabled = idx >= levels.length - 1;

@@ -3,21 +3,23 @@ declare(strict_types=1);
 
 namespace App\Controllers\Dosen;
 
+use App\Helpers\FileUpload;
+use App\Helpers\Flash;
+use App\Helpers\Session;
+use App\Models\AcademicUnit;
+use App\Models\DocumentType;
+use App\Models\LampiranPermintaanDosen;
+use App\Models\PermintaanDosen;
+use App\Models\User;
+use App\Services\PermintaanDosenService;
 use Core\Controller;
 use Core\Request;
 use Core\Response;
-use App\Models\PermintaanDosen;
-use App\Models\LampiranPermintaanDosen;
-use App\Models\DocumentType;
-use App\Models\AcademicUnit;
-use App\Models\User;
-use App\Helpers\FileUpload;
-use App\Helpers\Session;
-use App\Helpers\Flash;
 
 class MintaSuratController extends Controller {
     private PermintaanDosen $requestModel;
     private LampiranPermintaanDosen $lampiranModel;
+    private PermintaanDosenService $requestService;
     private DocumentType $docTypeModel;
     private AcademicUnit $unitModel;
     private User $userModel;
@@ -25,6 +27,7 @@ class MintaSuratController extends Controller {
     public function __construct() {
         $this->requestModel = new PermintaanDosen();
         $this->lampiranModel = new LampiranPermintaanDosen();
+        $this->requestService = new PermintaanDosenService($this->requestModel, $this->lampiranModel);
         $this->docTypeModel = new DocumentType();
         $this->unitModel = new AcademicUnit();
         $this->userModel = new User();
@@ -261,15 +264,8 @@ class MintaSuratController extends Controller {
         }
 
         // 2 & 3. Simpan tiket dan lampiran secara atomik agar tidak ada state parsial saat gagal simpan
-        $db = \Core\Database::getInstance()->getConnection();
-        $startedTx = $db !== null && !$db->inTransaction();
-        if ($startedTx) {
-            $db->beginTransaction();
-        }
-
-        $storedAttachments = [];
         try {
-            $created = $this->requestModel->createRequest([
+            $created = $this->requestService->createRequestWithAttachments([
                 'user_id'                 => $userId,
                 'title'                   => $title,
                 'document_type_id'        => $numericDocTypeId,
@@ -282,32 +278,11 @@ class MintaSuratController extends Controller {
                 'target_academic_unit_id' => $resolvedTargetUnitId,
                 'signer_role'             => null,
                 'requester_note'          => $requesterNote !== '' ? $requesterNote : null,
-            ]);
+            ], $validatedAttachments);
 
             $requestId = (int) ($created['id'] ?? 0);
             $requestCode = (string) ($created['request_code'] ?? '');
-
-            if ($validatedAttachments !== []) {
-                $storeResult = FileUpload::storeLecturerAttachments($validatedAttachments);
-                if (!$storeResult['success']) {
-                    throw new \RuntimeException((string) ($storeResult['error'] ?? 'Gagal menyimpan berkas lampiran.'));
-                }
-                $storedAttachments = $storeResult['stored'];
-                foreach ($storedAttachments as $storedItem) {
-                    $this->lampiranModel->addAttachment($requestId, $storedItem);
-                }
-            }
-
-            if ($startedTx && $db->inTransaction()) {
-                $db->commit();
-            }
         } catch (\Throwable $e) {
-            if ($startedTx && $db !== null && $db->inTransaction()) {
-                $db->rollBack();
-            }
-            foreach ($storedAttachments as $storedItem) {
-                FileUpload::deleteStoredFile((string) ($storedItem['file_path'] ?? ''));
-            }
             $storageErrors = [
                 'attachments' => $e->getMessage() !== ''
                     ? $e->getMessage()

@@ -3,11 +3,11 @@ declare(strict_types=1);
 
 namespace App\Controllers;
 
+use App\Helpers\Session;
+use App\Models\Notification;
 use Core\Controller;
 use Core\Request;
 use Core\Response;
-use App\Helpers\Session;
-use App\Models\Notification;
 
 class NotificationController extends Controller {
     private Notification $model;

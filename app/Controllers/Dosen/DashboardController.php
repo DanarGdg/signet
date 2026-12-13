@@ -3,12 +3,12 @@ declare(strict_types=1);
 
 namespace App\Controllers\Dosen;
 
+use App\Helpers\Session;
+use App\Models\DosenDashboard;
+use App\Models\User;
 use Core\Controller;
 use Core\Request;
 use Core\Response;
-use App\Helpers\Session;
-use App\Models\User;
-use App\Models\DosenDashboard;
 
 class DashboardController extends Controller {
     public function index(Request $request, Response $response): void {

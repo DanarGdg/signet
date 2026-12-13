@@ -60,12 +60,18 @@ class DosenBerandaTindakanRiwayatResponsiveTest
         $check('riwayat_css_min', str_contains($dosenCss, 'min(280px, 100%)'), 'dosen.css must use min(280px, 100%) for Riwayat search form');
         $check('riwayat_empty_class', str_contains($dosenCss, '.dosen-riwayat-empty {'), 'dosen.css must define base .dosen-riwayat-empty styles');
 
-        // 5. Tanda Tangan Mandiri Dosen (tanda-tangan-sendiri/create.php & index.php)
+        // 5. Tanda Tangan Mandiri Dosen (tanda-tangan-sendiri/create.php & index.php + partial bersama)
         $tandaTanganMandiriCreateView = file_get_contents($baseDir . '/app/Views/dosen/tanda-tangan-sendiri/create.php') ?: '';
+        if (str_contains($tandaTanganMandiriCreateView, 'self-sign-create-page.php')) {
+            $tandaTanganMandiriCreateView .= "\n" . (file_get_contents($baseDir . '/app/Views/components/self-sign-create-page.php') ?: '');
+        }
         $check('tanda_tangan_mandiri_file_card_actions_class', str_contains($tandaTanganMandiriCreateView, 'class="wizard-file-card-actions"'), 'Dosen Tanda Tangan Mandiri create.php must use .wizard-file-card-actions instead of inline margin-left');
         $check('tanda_tangan_mandiri_detail_row_class', str_contains($tandaTanganMandiriCreateView, 'class="wizard-detail-row"'), 'Dosen Tanda Tangan Mandiri create.php must use .wizard-detail-row for wrapping detail rows');
 
         $tandaTanganMandiriIndexView = file_get_contents($baseDir . '/app/Views/dosen/tanda-tangan-sendiri/index.php') ?: '';
+        if (str_contains($tandaTanganMandiriIndexView, 'self-sign-index-page.php')) {
+            $tandaTanganMandiriIndexView .= "\n" . (file_get_contents($baseDir . '/app/Views/components/self-sign-index-page.php') ?: '');
+        }
         $check('tanda_tangan_mandiri_empty_no_inline_padding', !str_contains($tandaTanganMandiriIndexView, 'padding: 64px 32px;'), 'Dosen Tanda Tangan Mandiri index.php empty state must not hardcode inline padding');
 
         return $results;

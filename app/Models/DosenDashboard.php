@@ -15,7 +15,6 @@ use PDO;
  * - ADR 0004 & 0005 (Workflow & Kredensial Tanda Tangan)
  */
 class DosenDashboard extends Model {
-
     /**
      * Mengambil ringkasan metrik kartu beranda, 5 dokumen prioritas teratas,
      * serta jumlah dokumen terlama (> 2 hari).

@@ -3,16 +3,16 @@ declare(strict_types=1);
 
 namespace App\Controllers\Staff;
 
+use App\Helpers\AuditLog;
+use App\Helpers\FileUpload;
+use App\Helpers\Flash;
+use App\Helpers\Session;
+use App\Models\DocumentTemplate;
+use App\Models\DocumentType;
+use App\Models\User;
 use Core\Controller;
 use Core\Request;
 use Core\Response;
-use App\Models\DocumentType;
-use App\Models\DocumentTemplate;
-use App\Models\User;
-use App\Helpers\Flash;
-use App\Helpers\FileUpload;
-use App\Helpers\AuditLog;
-use App\Helpers\Session;
 
 /**
  * Controller untuk Staff TU:
@@ -20,7 +20,6 @@ use App\Helpers\Session;
  * Sesuai Desain Figma Wrapper #277:1250, #244:2, & #255:1344, ADR 0003, dan ADR 0008.
  */
 class DocumentTypeController extends Controller {
-
     /**
      * Mengevaluasi hak akses Staff TU Jurusan untuk seluruh aksi Jenis Dokumen (HTML & AJAX).
      *
@@ -247,7 +246,7 @@ class DocumentTypeController extends Controller {
         $workflowSteps = array_values(array_filter(array_map('trim', (array) $request->input('workflow_steps', []))));
         $savedSteps = $typeModel->getApprovalRouteStepLabels($newId);
         $effectiveAfter = !empty($savedSteps) ? $savedSteps : $workflowSteps;
-        $flowAfter = array_map(static fn(string $step): array => ['name' => $step, 'status' => 'added'], $effectiveAfter);
+        $flowAfter = array_map(static fn (string $step): array => ['name' => $step, 'status' => 'added'], $effectiveAfter);
         AuditLog::log(
             'UPDATE_FLOW',
             "Menambahkan jenis dokumen & rute persetujuan default: {$name}",
@@ -441,10 +440,10 @@ class DocumentTypeController extends Controller {
         $savedAfterSteps = $typeModel->getApprovalRouteStepLabels($typeId);
         $effectiveAfter = !empty($savedAfterSteps) ? $savedAfterSteps : $workflowSteps;
         $beforeSteps = array_map(
-            static fn(string $label): array => ['name' => $label, 'status' => 'normal'],
+            static fn (string $label): array => ['name' => $label, 'status' => 'normal'],
             $beforeStepLabels
         );
-        $afterSteps = array_map(static fn(string $step): array => ['name' => $step, 'status' => 'modified'], $effectiveAfter);
+        $afterSteps = array_map(static fn (string $step): array => ['name' => $step, 'status' => 'modified'], $effectiveAfter);
         AuditLog::log(
             'UPDATE_FLOW',
             "Memperbarui jenis dokumen & rute persetujuan default: {$name}",

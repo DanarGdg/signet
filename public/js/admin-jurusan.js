@@ -5,14 +5,14 @@
 (function () {
     'use strict';
 
-    var debounceTimer = null;
+    let debounceTimer = null;
 
     window.debounceFilterJurusan = function () {
         if (debounceTimer) {
             clearTimeout(debounceTimer);
         }
         debounceTimer = setTimeout(function () {
-            var form = document.getElementById('filterJurusanForm');
+            const form = document.getElementById('filterJurusanForm');
             if (form) {
                 form.submit();
             }
@@ -20,16 +20,16 @@
     };
 
     window.editJurusan = function (data) {
-        var form = document.getElementById('formEditJurusan');
+        const form = document.getElementById('formEditJurusan');
         if (!form || !data) {
             return;
         }
 
         form.action = (window.SIGNET_BASE_URL || '') + '/admin/jurusan/' + data.id + '/update';
 
-        var nameInput = document.getElementById('editJurusanName');
-        var codeInput = document.getElementById('editJurusanCode');
-        var formatInput = document.getElementById('editJurusanFormat');
+        const nameInput = document.getElementById('editJurusanName');
+        const codeInput = document.getElementById('editJurusanCode');
+        const formatInput = document.getElementById('editJurusanFormat');
 
         if (nameInput) { nameInput.value = data.name || ''; }
         if (codeInput) { codeInput.value = data.code || ''; }

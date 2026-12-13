@@ -1,6 +1,31 @@
 {
+    "name": "signet/app",
+    "description": "SIGNET - Sistem Tanda Tangan Elektronik dan Watermark",
+    "type": "project",
     "require": {
+        "php": ">=8.2",
         "setasign/fpdf": "^1.9",
         "setasign/fpdi": "^2.6"
+    },
+    "autoload": {
+        "psr-4": {
+            "App\\": "app/",
+            "Core\\": "core/"
+        }
+    },
+    "autoload-dev": {
+        "psr-4": {
+            "Tests\\": "tests/"
+        }
+    },
+    "scripts": {
+        "lint": "php-cs-fixer fix --dry-run --diff",
+        "fix": "php-cs-fixer fix",
+        "analyse": "phpstan analyse --memory-limit=512M",
+        "test": "@php bin/run-all-unit-tests.php"
+    },
+    "require-dev": {
+        "friendsofphp/php-cs-fixer": "^3.95",
+        "phpstan/phpstan": "^2.4"
     }
 }

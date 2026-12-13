@@ -179,7 +179,7 @@ class DocumentVersion extends Model {
             return false;
         }
 
-        $normalizePath = static fn(string $path): string => ltrim(str_replace('\\', '/', trim($path)), './');
+        $normalizePath = static fn (string $path): string => ltrim(str_replace('\\', '/', trim($path)), './');
         $activePath = $normalizePath((string) ($document['file_path'] ?? ''));
         $latestVersionPath = $normalizePath((string) ($latestVer['file_path'] ?? ''));
         if ($activePath === '' || $latestVersionPath === '' || $activePath === $latestVersionPath) {

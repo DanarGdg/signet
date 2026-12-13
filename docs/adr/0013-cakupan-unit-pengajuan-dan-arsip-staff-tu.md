@@ -4,6 +4,8 @@ status: accepted
 
 # Cakupan Unit Akademik pada Pengajuan Atas Nama dan Buku Besar Arsip Staff TU
 
+> **Catatan Penomoran:** Nomor `0013` dipakai bersama dengan [ADR-0013: Penanda Sistem Wajib pada Pengajuan Langsung ke Dosen dan Pengajuan Bebas Template](./0013-penanda-wajib-pengajuan-langsung-dosen.md); nama kedua berkas tetap dipertahankan untuk menjaga tautan rujukan yang ada.
+
 Menetapkan batasan cakupan **Unit Akademik** yang sengaja berbeda antar-entitas pada layar operasional **Staff TU** (antrean, pengajuan atas nama, pengajuan massal, dan **Buku Besar Arsip**), melengkapi [ADR-0002](0002-pemisahan-pembuat-dan-subjek-pemohon-dokumen.md), [ADR-0008](0008-arsip-transaksional-audit-dan-notifikasi.md), dan [ADR-0010](0010-penyelarasan-skema-unit-akademik-dan-lingkup-review-dokumen.md).
 
 ## Context

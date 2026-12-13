@@ -1,0 +1,26 @@
+root = true
+
+[*]
+charset = utf-8
+# LF adalah akhir baris kanonis di indeks Git; pada Windows dengan core.autocrlf=true,
+# Git menangani konversi working tree secara otomatis dan php-cs-fixer tidak memaksa ulang EOL.
+end_of_line = lf
+insert_final_newline = true
+trim_trailing_whitespace = true
+indent_style = space
+indent_size = 4
+
+[*.{php,js,css}]
+indent_style = space
+indent_size = 4
+
+[*.{json,yml,yaml,neon}]
+indent_style = space
+indent_size = 2
+
+[composer.json]
+indent_style = space
+indent_size = 4
+
+[*.md]
+trim_trailing_whitespace = false

@@ -425,7 +425,7 @@ class AuditLog extends Model {
         $settingsCond = self::SETTINGS_ACTION_CONDITION;
         if ($tab === 'aktivitas') {
             $where[] = "NOT {$settingsCond}";
-            
+
             if ($subtab === 'pengajuan') {
                 $where[] = "LOWER(a.action) IN ('batch_submit_document', 'submit_document', 'batch_submission', 'create_submission_on_behalf', 'withdraw_document', 'cancel_lecturer_request', 'submit_lecturer_request')";
             } elseif ($subtab === 'nomor') {

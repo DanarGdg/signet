@@ -10,12 +10,10 @@ use App\Helpers\Session;
 use App\Models\DocumentType;
 use App\Models\StaffSubmission;
 use App\Models\User;
-use App\Services\DocumentWorkflow;
+use App\Services\BatchSubmissionService;
 use Core\Controller;
-use Core\Database;
 use Core\Request;
 use Core\Response;
-use PDO;
 
 class BatchSubmissionController extends Controller {
     private const MAX_STEPS = 8;
@@ -27,11 +25,13 @@ class BatchSubmissionController extends Controller {
     private DocumentType $documentTypeModel;
     private User $userModel;
     private StaffSubmission $staffSubmissionModel;
+    private BatchSubmissionService $batchSubmissionService;
 
     public function __construct() {
         $this->documentTypeModel = new DocumentType();
         $this->userModel = new User();
         $this->staffSubmissionModel = new StaffSubmission();
+        $this->batchSubmissionService = new BatchSubmissionService();
     }
 
     public function index(Request $request, Response $response): void {
@@ -49,7 +49,7 @@ class BatchSubmissionController extends Controller {
         $positionUnitIds = $context['jurusan_unit_ids'];
         $documentTypes   = $this->staffSubmissionModel->documentTypes($docTypeUnitIds);
         $positions       = $this->staffSubmissionModel->positionsFor($positionUnitIds);
-        $students = array_map(static fn(array $student): array => [
+        $students = array_map(static fn (array $student): array => [
             'name'      => (string) $student['name'],
             'nim_nip'   => (string) $student['nim_nip'],
             'unit_name' => (string) ($student['unit_name'] ?? ''),
@@ -195,8 +195,7 @@ class BatchSubmissionController extends Controller {
         $docType = $prepared['doc_type'];
         $positions = $prepared['positions'];
         $validatedDocuments = $prepared['validated_documents'];
-        $db = Database::getInstance()->getConnection();
-        if (!$db instanceof PDO) {
+        if (!$this->batchSubmissionService->isDatabaseAvailable()) {
             if ($request->isAjax()) {
                 $response->status(503)->json([
                     'success' => false,
@@ -217,8 +216,7 @@ class BatchSubmissionController extends Controller {
         }
 
         try {
-            $createdDocuments = $this->persistBatchDocuments(
-                $db,
+            $createdDocuments = $this->batchSubmissionService->persistBatchDocuments(
                 $userId,
                 $docType,
                 $positions,
@@ -270,8 +268,8 @@ class BatchSubmissionController extends Controller {
     }
 
     /**
-     * Menyimpan seluruh dokumen massal tervalidasi dalam satu transaksi atomik
-     * dengan flag konfigurasi sesi audit agar trigger PL/pgSQL tidak menulis duplikat DB_INSERT_DOCUMENT.
+     * Mendelegasikan persistensi seluruh dokumen massal tervalidasi ke BatchSubmissionService.
+     * Dipertahankan sebagai delegator tipis untuk kompatibilitas pemanggil pengujian yang ada.
      *
      * @param array<string, mixed> $docType
      * @param array<int, array<string, mixed>> $positions
@@ -280,110 +278,31 @@ class BatchSubmissionController extends Controller {
      * @return array<int, array<string, mixed>>
      */
     public function persistBatchDocuments(
-        PDO $db,
+        ?\PDO $db,
         int $userId,
         array $docType,
         array $positions,
         array $validatedDocuments,
         ?callable $filePersister = null
     ): array {
-        $typeId = (int) ($docType['id'] ?? 0);
-        $storeFile = $filePersister ?? static fn(array $file): array => FileUpload::handlePdfUpload($file);
-        $storedPaths = [];
-        $createdDocuments = [];
+        return $this->batchSubmissionService->persistBatchDocuments(
+            $userId,
+            $docType,
+            $positions,
+            $validatedDocuments,
+            $filePersister,
+            $db
+        );
+    }
 
-        try {
-            $db->beginTransaction();
-            $db->exec("SELECT set_config('signet.audit_logged', '1', true)");
-
-            foreach ($validatedDocuments as $document) {
-                $file = $document['file'];
-                $student = $document['student'];
-                $studentRouteSteps = $document['route_steps'];
-                $initialStatus = $studentRouteSteps[0]['action_type'] === 'sign'
-                    ? 'waiting_signature'
-                    : 'in_verification';
-                $upload = $storeFile($file);
-                if (!$upload['success'] || empty($upload['path']) || empty($upload['size'])) {
-                    throw new \RuntimeException((string) ($upload['error'] ?? 'Gagal menyimpan salah satu berkas.'));
-                }
-                if ($filePersister === null) {
-                    $storedPaths[] = (string) $upload['path'];
-                }
-
-                $title = (string) $docType['name'] . ' — ' . (string) $student['name'];
-                $documentId = DocumentWorkflow::createSubmission([
-                    'title'                      => $title,
-                    'subject'                    => 'Pengajuan Massal',
-                    'document_type_id'           => (int) $typeId,
-                    'created_by'                 => $userId,
-                    'applicant_type'             => 'mahasiswa',
-                    'applicant_user_id'          => (int) $student['user_id'],
-                    'applicant_academic_unit_id' => (int) $student['academic_unit_id'],
-                    'route_type'                 => 'pejabat',
-                    'status'                     => $initialStatus,
-                    'current_step'               => 1,
-                    'notes'                      => 'Pengajuan massal oleh Staff TU. Pemeriksaan TU dilewati.',
-                    'change_notes'               => 'Pengajuan massal berkas PDF',
-                ], $studentRouteSteps, $userId, (string) $upload['path'], (int) $upload['size']);
-
-                $firstRouteStep = $studentRouteSteps[0];
-                $expectedFirstMarker = $firstRouteStep['action_type'] === 'sign'
-                    ? ($firstRouteStep['signature_marker'] ?? null)
-                    : null;
-                $persistedFirstStep = $db->prepare("
-                    SELECT d.status, d.current_step, das.approver_user_id, das.action_type, das.signature_marker
-                    FROM documents d
-                    JOIN document_approval_steps das
-                      ON das.document_id = d.id AND das.step_order = 1
-                    WHERE d.id = :document_id
-                    LIMIT 1
-                ");
-                $persistedFirstStep->execute(['document_id' => $documentId]);
-                $persisted = $persistedFirstStep->fetch(PDO::FETCH_ASSOC);
-                $persistedMarker = isset($persisted['signature_marker']) && $persisted['signature_marker'] !== null
-                    ? (string) $persisted['signature_marker']
-                    : null;
-                if (
-                    !$persisted
-                    || (int) $persisted['current_step'] !== 1
-                    || (int) $persisted['approver_user_id'] !== (int) $firstRouteStep['approver_user_id']
-                    || (string) $persisted['action_type'] !== (string) $firstRouteStep['action_type']
-                    || (string) $persisted['status'] !== $initialStatus
-                    || $persistedMarker !== $expectedFirstMarker
-                ) {
-                    throw new \RuntimeException('Langkah pertama alur tidak tersimpan sesuai pejabat tujuan.');
-                }
-
-                $codeQuery = $db->prepare('SELECT submission_code FROM documents WHERE id = ? LIMIT 1');
-                $codeQuery->execute([$documentId]);
-                $submissionCode = (string) $codeQuery->fetchColumn();
-                $firstPosition = $positions[(int) $studentRouteSteps[0]['position_id']] ?? null;
-                $firstRole = (string) $studentRouteSteps[0]['role_label'];
-                $firstSigner = $firstPosition['holder_name'] ?? $firstRole;
-
-                $createdDocuments[] = [
-                    'id'              => $documentId,
-                    'submission_code' => $submissionCode,
-                    'title'           => (string) $docType['name'],
-                    'fileName'        => (string) $file['name'],
-                    'studentName'     => (string) $student['name'],
-                    'nim'             => (string) $student['nim'],
-                    'status'          => $initialStatus,
-                    'targetSigner'    => $firstSigner . ' (' . $firstRole . ')',
-                    'createdAt'       => date('d M Y, H:i') . ' WIB',
-                ];
-            }
-
-            $db->commit();
-            return $createdDocuments;
-        } catch (\Throwable $e) {
-            if ($db->inTransaction()) {
-                $db->rollBack();
-            }
-            $this->removeStoredFiles($storedPaths);
-            throw $e;
-        }
+    /**
+     * Mendelegasikan pembersihan berkas rollback ke BatchSubmissionService.
+     * Dipertahankan sebagai delegator tipis untuk kompatibilitas pengujian yang ada.
+     *
+     * @param string[] $relativePaths
+     */
+    protected function removeStoredFiles(array $relativePaths): void {
+        $this->batchSubmissionService->removeStoredFiles($relativePaths);
     }
 
     /**
@@ -1111,11 +1030,11 @@ class BatchSubmissionController extends Controller {
         }
 
         $normalizedBound = array_values(array_unique(array_map(
-            static fn(string $m): string => strtolower(trim($m)),
+            static fn (string $m): string => strtolower(trim($m)),
             $boundSignatureMarkers
         )));
         $visibleMarkers = array_values(array_unique(array_map(
-            static fn(mixed $m): string => strtolower(trim((string) $m)),
+            static fn (mixed $m): string => strtolower(trim((string) $m)),
             (array) ($discovery['markers'] ?? [])
         )));
         $orphanMarkers = array_values(array_diff($visibleMarkers, $normalizedBound));
@@ -1132,11 +1051,5 @@ class BatchSubmissionController extends Controller {
         $fileResult['error'] = $message;
         $errors[] = (string) ($fileResult['file_name'] ?? 'Berkas') . ': ' . $message;
         $fileResults[] = $fileResult;
-    }
-
-    private function removeStoredFiles(array $relativePaths): void {
-        foreach ($relativePaths as $relativePath) {
-            FileUpload::deleteStoredFile((string) $relativePath, true);
-        }
     }
 }
