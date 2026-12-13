@@ -1,6 +1,6 @@
-# Panduan & Referensi Akun Testing SIGNET (Sementara)
+# Panduan dan Referensi Akun Pengujian SIGNET
 
-> **Catatan:** Ini adalah dokumen sementara di `.scratch/` untuk keperluan QA/testing lokal menggunakan [database/seeds.sql](file:///d:/Mata%20Kuliah%20Semester%203/signet/database/seeds.sql) dan [database/seeds_testing.sql](file:///d:/Mata%20Kuliah%20Semester%203/signet/database/seeds_testing.sql). Hapus file ini apabila testing sudah selesai dan tidak diperlukan lagi.
+> **Catatan:** Dokumen ini berisi daftar akun uji dan skenario pengujian lokal **SIGNET** yang menggunakan [database/seeds.sql](database/seeds.sql) dan [database/seeds_testing.sql](database/seeds_testing.sql).
 
 ---
 
@@ -185,7 +185,7 @@ Seluruh 12 dokumen di bawah ini menggunakan `route_type = 'langsung_dosen'` sehi
 
 ## 4. Catatan Penting Saat Testing
 
-1. **Berkas Fisik PDF & Spesimen TTD:** Seluruh dokumen dummy mengarah ke berkas template resmi di direktori [storage/templates/](file:///d:/kuliah/semester%203/PBL%20ETTD/codes/signet/storage/templates/) (seperti `storage/templates/template_pengantar_magang_prodi_TI.pdf`) dan spesimen TTD [public/assets/images/contoh-tanda-tangan-resmi.png](file:///d:/kuliah/semester%203/PBL%20ETTD/codes/signet/public/assets/images/contoh-tanda-tangan-resmi.png) agar pratinjau PDF/TTD tidak 404.
+1. **Berkas Fisik PDF & Spesimen TTD:** Seluruh dokumen dummy mengarah ke berkas template resmi di direktori [storage/templates/](storage/templates/) (seperti `storage/templates/template_pengantar_magang_prodi_TI.pdf`) dan spesimen TTD [public/assets/images/contoh-tanda-tangan-resmi.png](public/assets/images/contoh-tanda-tangan-resmi.png) agar pratinjau PDF/TTD tidak 404.
 2. **Jangan Campur Kode `PGJ-*` dengan `TEST-*` Saat Cek:** Data bawaan `seeds.sql` menggunakan ID `1`–`17` (beberapa timestamp bertanggal Oktober 2026), sedangkan data testing menggunakan ID `5001`–`5043` dengan timestamp relatif `DATE_SUB(NOW(), ...)` agar badge umur dan filter 30 hari selalu sinkron.
 
 ---

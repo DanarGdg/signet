@@ -4,6 +4,8 @@ status: accepted
 
 # Penanda Sistem Wajib pada Pengajuan Langsung ke Dosen dan Pengajuan Bebas Template
 
+> **Catatan Penomoran:** Nomor `0013` dipakai bersama dengan [ADR-0013: Cakupan Unit Akademik pada Pengajuan Atas Nama dan Buku Besar Arsip Staff TU](./0013-cakupan-unit-pengajuan-dan-arsip-staff-tu.md); nama kedua berkas tetap dipertahankan untuk menjaga tautan rujukan yang ada.
+>
 > **Pembaruan (ADR-0016):** Token penanda tanda tangan `{{ttd_dosen}}` pada keputusan ini dibakukan menjadi `{{ttd}}` melalui [ADR-0016](./0016-penanda-tanda-tangan-bernomor-dan-peran-dosen-generik.md). Kewajiban keberadaan penanda tanda tangan, sifat opsional `{{qr_verifikasi}}`, dan penolakan *fallback* sudut tetap berlaku.
 >
 > **Pembaruan (ADR-0021):** Khusus **Pengajuan Bebas Template** (`Lainnya`), jalur dialihkan dari `SYS-LAINNYA-DOSEN` (**Pengajuan Langsung ke Dosen**) ke `SYS-LAINNYA` melalui pemeriksaan awal **Staff TU** dengan penanda bernomor `{{ttd_1}}`, `{{ttd_2}}`, dst. sesuai [ADR-0021](./0021-pengajuan-bebas-template-berbasis-usulan-alur-dan-pemeriksaan-staff-tu.md). Ketentuan jalur tunggal `{{ttd}}` tetap berlaku untuk **Jenis Dokumen** bertemplate berlingkup `dosen` (seperti `ACC-TA`).
