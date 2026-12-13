@@ -1530,9 +1530,13 @@ class DocumentType extends Model {
             $isActive = (int) ($row['is_active'] ?? 1);
             $st = strtolower((string) $status);
             if ($st === 'active' || $st === 'aktif') {
-                if ($isActive !== 1) continue;
+                if ($isActive !== 1) {
+                    continue;
+                }
             } elseif ($st === 'inactive' || $st === 'nonaktif') {
-                if ($isActive !== 0) continue;
+                if ($isActive !== 0) {
+                    continue;
+                }
             }
 
             // Alur persetujuan

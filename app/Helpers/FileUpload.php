@@ -10,25 +10,25 @@ namespace App\Helpers;
  */
 class FileUpload {
     /** Ukuran maksimum berkas PDF dokumen dalam byte (10 MB) */
-    const MAX_SIZE_BYTES = 10 * 1024 * 1024;
+    public const MAX_SIZE_BYTES = 10 * 1024 * 1024;
 
     /** Ukuran maksimum berkas template surat dalam byte (5 MB) */
-    const MAX_TEMPLATE_SIZE_BYTES = 5 * 1024 * 1024;
+    public const MAX_TEMPLATE_SIZE_BYTES = 5 * 1024 * 1024;
 
     /** Direktori penyimpanan berkas dokumen relatif dari BASE_PATH */
-    const UPLOAD_DIR = 'storage/uploads/documents';
+    public const UPLOAD_DIR = 'storage/uploads/documents';
 
     /** Direktori penyimpanan berkas template relatif dari BASE_PATH (di luar public/) */
-    const TEMPLATE_UPLOAD_DIR = 'storage/templates';
+    public const TEMPLATE_UPLOAD_DIR = 'storage/templates';
 
     /** Direktori penyimpanan berkas surat terkirim langsung pada Tiket Permintaan Dosen (di luar public/) */
-    const LECTURER_SENT_UPLOAD_DIR = 'storage/uploads/permintaan_dosen/selesai';
+    public const LECTURER_SENT_UPLOAD_DIR = 'storage/uploads/permintaan_dosen/selesai';
 
     /** Direktori penyimpanan berkas lampiran Tiket Permintaan Dosen (di luar public/) */
-    const LECTURER_ATTACHMENT_UPLOAD_DIR = 'storage/uploads/permintaan_dosen';
+    public const LECTURER_ATTACHMENT_UPLOAD_DIR = 'storage/uploads/permintaan_dosen';
 
     /** Batas maksimum jumlah berkas lampiran per Tiket Permintaan Dosen */
-    const MAX_LECTURER_ATTACHMENTS = 5;
+    public const MAX_LECTURER_ATTACHMENTS = 5;
 
     /** Ekstensi yang diizinkan untuk Lampiran Permintaan Dosen */
     private const ALLOWED_LECTURER_ATTACHMENT_EXTENSIONS = ['pdf', 'doc', 'docx', 'xls', 'xlsx'];
@@ -272,7 +272,7 @@ class FileUpload {
         }
 
         $normalizedAllowed = array_values(array_unique(array_filter(array_map(
-            static fn(string $ext): string => ltrim(strtolower(trim($ext)), '.'),
+            static fn (string $ext): string => ltrim(strtolower(trim($ext)), '.'),
             $allowedExtensions
         ))));
         if ($normalizedAllowed === []) {
@@ -282,7 +282,7 @@ class FileUpload {
         $origName = basename(str_replace('\\', '/', (string) ($file['name'] ?? '')));
         $extension = strtolower(pathinfo($origName, PATHINFO_EXTENSION));
         if ($extension === '' || !in_array($extension, $normalizedAllowed, true)) {
-            $allowedLabel = implode(' atau ', array_map(static fn(string $e): string => '.' . $e, $normalizedAllowed));
+            $allowedLabel = implode(' atau ', array_map(static fn (string $e): string => '.' . $e, $normalizedAllowed));
             return [
                 'success'   => false,
                 'extension' => null,
@@ -938,7 +938,7 @@ class FileUpload {
      */
     private static function validateZipContainsEntry(string $filePath, array $expectedAnyPaths): bool {
         $normalizedTargets = array_map(
-            static fn(string $p): string => strtolower(ltrim(str_replace('\\', '/', $p), '/')),
+            static fn (string $p): string => strtolower(ltrim(str_replace('\\', '/', $p), '/')),
             $expectedAnyPaths
         );
 
@@ -1540,4 +1540,3 @@ class FileUpload {
         }
     }
 }
-

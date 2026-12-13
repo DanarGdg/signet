@@ -3,14 +3,14 @@ declare(strict_types=1);
 
 namespace App\Controllers;
 
+use App\Helpers\Flash;
+use App\Helpers\Session;
+use App\Helpers\Validator;
+use App\Models\AcademicUnit;
+use App\Models\User;
 use Core\Controller;
 use Core\Request;
 use Core\Response;
-use App\Models\User;
-use App\Models\AcademicUnit;
-use App\Helpers\Session;
-use App\Helpers\Flash;
-use App\Helpers\Validator;
 
 class AuthController extends Controller {
     public function loginForm(Request $request, Response $response): void {

@@ -21,11 +21,11 @@ if (!function_exists('asset')) {
 
         $docRoot = realpath($_SERVER['DOCUMENT_ROOT'] ?? '');
         $publicDir = realpath(BASE_PATH . '/public');
-        
+
         if ($docRoot && $publicDir && $docRoot === $publicDir) {
             return base_url($cleanPath);
         }
-        
+
         return base_url('public/' . $cleanPath);
     }
 }
@@ -52,7 +52,9 @@ if (!function_exists('auth_user')) {
 if (!function_exists('auth_student_id')) {
     function auth_student_id(): ?int {
         $id = Session::get('student_id');
-        if ($id !== null) return (int) $id;
+        if ($id !== null) {
+            return (int) $id;
+        }
         $user = auth_user();
         return !empty($user['student_id']) ? (int) $user['student_id'] : null;
     }
@@ -61,7 +63,9 @@ if (!function_exists('auth_student_id')) {
 if (!function_exists('auth_staff_id')) {
     function auth_staff_id(): ?int {
         $id = Session::get('staff_id');
-        if ($id !== null) return (int) $id;
+        if ($id !== null) {
+            return (int) $id;
+        }
         $user = auth_user();
         return !empty($user['staff_id']) ? (int) $user['staff_id'] : null;
     }
@@ -70,7 +74,9 @@ if (!function_exists('auth_staff_id')) {
 if (!function_exists('auth_lecturer_id')) {
     function auth_lecturer_id(): ?int {
         $id = Session::get('lecturer_id');
-        if ($id !== null) return (int) $id;
+        if ($id !== null) {
+            return (int) $id;
+        }
         $user = auth_user();
         return !empty($user['lecturer_id']) ? (int) $user['lecturer_id'] : null;
     }
@@ -100,7 +106,9 @@ if (!function_exists('csrf_field')) {
 if (!function_exists('auth_admin_id')) {
     function auth_admin_id(): ?int {
         $id = Session::get('admin_id');
-        if ($id !== null) return (int) $id;
+        if ($id !== null) {
+            return (int) $id;
+        }
         $user = auth_user();
         return !empty($user['admin_id']) ? (int) $user['admin_id'] : null;
     }
@@ -313,5 +321,3 @@ if (!function_exists('format_indo_date')) {
         return "{$day} {$mon} {$year}";
     }
 }
-
-

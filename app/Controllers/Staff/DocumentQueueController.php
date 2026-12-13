@@ -3,17 +3,17 @@ declare(strict_types=1);
 
 namespace App\Controllers\Staff;
 
-use Core\Controller;
-use Core\Request;
-use Core\Response;
+use App\Helpers\Session;
+use App\Models\AcademicUnit;
 use App\Models\Document;
 use App\Models\DocumentType;
 use App\Models\DocumentVersion;
-use App\Models\AcademicUnit;
-use App\Models\User;
-use App\Models\StaffSubmission;
 use App\Models\Position;
-use App\Helpers\Session;
+use App\Models\StaffSubmission;
+use App\Models\User;
+use Core\Controller;
+use Core\Request;
+use Core\Response;
 
 class DocumentQueueController extends Controller {
     private Document $documentModel;
@@ -373,7 +373,7 @@ class DocumentQueueController extends Controller {
         $docAbsPath = resolve_stored_file_path($doc['file_path'] ?? null);
         if ($docAbsPath !== null && is_file($docAbsPath)) {
             $stepMarkers = array_values(array_filter(array_map(
-                static fn(array $s): string => trim((string) ($s['signature_marker'] ?? '')),
+                static fn (array $s): string => trim((string) ($s['signature_marker'] ?? '')),
                 $steps
             )));
             $scan = \App\Helpers\PdfSigner::discoverSignatureMarkers($docAbsPath, $stepMarkers);
@@ -446,7 +446,9 @@ class DocumentQueueController extends Controller {
         $targetFilePath = resolve_stored_file_path($rawPath);
 
         if ($targetFilePath && str_ends_with(strtolower($targetFilePath), '.pdf')) {
-            if (ob_get_level()) ob_end_clean();
+            if (ob_get_level()) {
+                ob_end_clean();
+            }
             header('Content-Type: application/pdf');
             header('Content-Disposition: inline; filename="' . basename($targetFilePath) . '"');
             header('Content-Length: ' . filesize($targetFilePath));
@@ -520,4 +522,3 @@ class DocumentQueueController extends Controller {
         exit;
     }
 }
-

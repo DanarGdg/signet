@@ -688,7 +688,7 @@ class DocumentTemplate extends Model {
 
         $rows = $this->queryStaffTemplateRows($filter['where'], $filter['params'], $perPage, $offset);
         $staffUnitType = $this->resolveUnitTypeById($unitId);
-        $items = array_map(fn($row) => $this->formatStaffTemplateRow($row, $unitId, $staffUnitType, $isStaffKeuangan), $rows);
+        $items = array_map(fn ($row) => $this->formatStaffTemplateRow($row, $unitId, $staffUnitType, $isStaffKeuangan), $rows);
 
         return [
             'items'       => $items,

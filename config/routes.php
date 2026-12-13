@@ -5,19 +5,19 @@ declare(strict_types=1);
 
 use App\Controllers\AuthController;
 use App\Controllers\DashboardController;
-use App\Controllers\LandingController;
-use App\Controllers\SettingsController;
-use App\Controllers\VerificationController;
-use App\Controllers\Mahasiswa\MyDocumentController;
-use App\Controllers\Mahasiswa\SubmissionController;
-use App\Controllers\Mahasiswa\TemplateController;
-use App\Controllers\Mahasiswa\SelfSignController;
-use App\Controllers\Dosen\DashboardController as DosenDashboardController;
 use App\Controllers\Dosen\ActionController as DosenActionController;
-use App\Controllers\Dosen\SelfSignController as DosenSelfSignController;
-use App\Controllers\Dosen\SettingsController as DosenSettingsController;
+use App\Controllers\Dosen\DashboardController as DosenDashboardController;
 use App\Controllers\Dosen\MintaSuratController;
 use App\Controllers\Dosen\RiwayatController;
+use App\Controllers\Dosen\SelfSignController as DosenSelfSignController;
+use App\Controllers\Dosen\SettingsController as DosenSettingsController;
+use App\Controllers\LandingController;
+use App\Controllers\Mahasiswa\MyDocumentController;
+use App\Controllers\Mahasiswa\SelfSignController;
+use App\Controllers\Mahasiswa\SubmissionController;
+use App\Controllers\Mahasiswa\TemplateController;
+use App\Controllers\SettingsController;
+use App\Controllers\VerificationController;
 
 // === Halaman Publik & Auth ===
 $router->get('/', [LandingController::class, 'index']);
@@ -260,4 +260,3 @@ $router->get('/admin/api/staff-prodi', [AdminController::class, 'apiStaffOptions
 
 // 6. Log Audit
 $router->get('/admin/log-audit', [AdminController::class, 'logAudit'], ['auth', 'role:master_admin']);
-

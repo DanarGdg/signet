@@ -111,7 +111,7 @@ class PermintaanDosen extends Model {
             if ($jurusanId !== null && $jurusanId > 0) {
                 $docTypeModel = new DocumentType();
                 $rows = $docTypeModel->getActivePejabatTypesForJurusan($jurusanId);
-                $result = array_map(static fn(array $r): array => [
+                $result = array_map(static fn (array $r): array => [
                     'id'   => (int) $r['id'],
                     'name' => (string) $r['name'],
                 ], $rows);
@@ -161,7 +161,7 @@ class PermintaanDosen extends Model {
         if ($docTypeUnitIds !== null) {
             $cleanDocUnits = array_values(array_unique(array_filter(
                 array_map('intval', $docTypeUnitIds),
-                static fn(int $id): bool => $id > 0
+                static fn (int $id): bool => $id > 0
             )));
             if ($cleanDocUnits !== []) {
                 $holders = [];
@@ -195,7 +195,7 @@ class PermintaanDosen extends Model {
         $stmt = $this->db->prepare($sql);
         $stmt->execute($params);
         $rows = $stmt->fetchAll(PDO::FETCH_ASSOC) ?: [];
-        return array_map(static fn(array $r): array => [
+        return array_map(static fn (array $r): array => [
             'id'   => (int) $r['id'],
             'name' => (string) $r['name'],
         ], $rows);
@@ -268,7 +268,7 @@ class PermintaanDosen extends Model {
      */
     public static function activeStatusesSql(): string {
         return implode(', ', array_map(
-            static fn(string $status): string => "'" . str_replace("'", "''", $status) . "'",
+            static fn (string $status): string => "'" . str_replace("'", "''", $status) . "'",
             self::ACTIVE_STATUSES
         ));
     }
@@ -278,7 +278,7 @@ class PermintaanDosen extends Model {
      */
     public static function finalStatusesSql(): string {
         return implode(', ', array_map(
-            static fn(string $status): string => "'" . str_replace("'", "''", $status) . "'",
+            static fn (string $status): string => "'" . str_replace("'", "''", $status) . "'",
             self::FINAL_STATUSES
         ));
     }
@@ -417,7 +417,7 @@ class PermintaanDosen extends Model {
             $stmt->execute(['u1' => $unitId, 'u2' => $unitId]);
             return array_values(array_unique(array_filter(
                 array_map('intval', $stmt->fetchAll(PDO::FETCH_COLUMN) ?: []),
-                static fn(int $id): bool => $id > 0
+                static fn (int $id): bool => $id > 0
             )));
         };
 
@@ -511,7 +511,7 @@ class PermintaanDosen extends Model {
     ): string {
         $units = array_values(array_unique(array_filter(
             array_map('intval', $unitIds),
-            static fn(int $id): bool => $id > 0
+            static fn (int $id): bool => $id > 0
         )));
 
         if ($units === []) {
@@ -1038,7 +1038,7 @@ class PermintaanDosen extends Model {
             ]);
             return array_values(array_unique(array_filter(
                 array_map('intval', $stmt->fetchAll(PDO::FETCH_COLUMN)),
-                static fn(int $id): bool => $id > 0
+                static fn (int $id): bool => $id > 0
             )));
         };
 

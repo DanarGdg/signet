@@ -13,7 +13,6 @@ namespace App\Helpers;
  * setiap kegagalan punya kode dan pesan tersendiri.
  */
 class PdfSigner {
-
     /** Versi Node.js minimum yang dibutuhkan pdf2json 4.x. */
     private const MIN_NODE_VERSION = '22.23.2';
 
@@ -383,7 +382,7 @@ class PdfSigner {
             }
         }
 
-        return array_values(array_unique(array_filter($candidates, static fn(string $c): bool => $c !== '')));
+        return array_values(array_unique(array_filter($candidates, static fn (string $c): bool => $c !== '')));
     }
 
     // -----------------------------------------------------------------------

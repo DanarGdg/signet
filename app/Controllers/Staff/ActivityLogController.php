@@ -3,11 +3,11 @@ declare(strict_types=1);
 
 namespace App\Controllers\Staff;
 
+use App\Models\AuditLog;
+use App\Models\StaffSubmission;
 use Core\Controller;
 use Core\Request;
 use Core\Response;
-use App\Models\AuditLog;
-use App\Models\StaffSubmission;
 
 /**
  * ActivityLogController
