@@ -14,13 +14,13 @@ require_once dirname(__DIR__) . '/Support/IsolatedPhpRunner.php';
 require_once dirname(__DIR__) . '/Support/TestDbCleanup.php';
 
 /**
- * Pengujian integrasi Tiket 02:
+ * Pengujian integrasi:
  * - Penyeragaman tampilan Lampiran Permintaan Dosen (Detail Dosen, Detail Staff TU, Buat Surat Staff TU)
- * - Perilaku sembunyi/tampil baris opsional lama (Tanggal kegiatan & Usulan Penandatangan/Penandatangan)
+ * - Kolom Entitas Mati (activity_date & signer_role) tidak pernah dirender pada halaman detail (ADR-0007)
  * - Stepper tahap 3 Staff TU (Surat diajukan) untuk dokumen aktif vs nonaktif
  * - Penguncian kontrol pemohon saat Buat Surat dari Tiket Permintaan Dosen
  */
-class Ticket02AttachmentUniformityAndDetailPolishTest {
+class LecturerRequestAttachmentCardAndDetailPolishTest {
     private PDO $db;
     /** @var int[] */
     private array $createdRequestIds = [];
@@ -48,7 +48,7 @@ class Ticket02AttachmentUniformityAndDetailPolishTest {
         $results = [];
         $methods = [
             'testAttachmentCardsAreUniformAcrossDosenDetailStaffDetailAndStaffCreate',
-            'testOptionalLegacyRowsHiddenWhenEmptyAndShownWhenPopulated',
+            'testDroppedLegacyColumnsAreNotRenderedEvenWhenKeysExistInPayload',
             'testStaffDetailStepperStep3ShowsActiveIndicatorAndCopyOnlyForActiveLinkedDocument',
             'testStaffCreateLocksApplicantControlsWhenOpenedFromTicketAndKeepsHiddenInputsSubmittable',
         ];
@@ -315,7 +315,7 @@ PHP;
         return (string) ob_get_clean();
     }
 
-    public function testOptionalLegacyRowsHiddenWhenEmptyAndShownWhenPopulated(): void {
+    public function testDroppedLegacyColumnsAreNotRenderedEvenWhenKeysExistInPayload(): void {
         $baseTicket = [
             'id'                     => 999,
             'request_code'           => 'PMT-2026-9999',
@@ -325,7 +325,7 @@ PHP;
             'requester_name'         => 'Dr. Dosen Uji',
             'requester_unit'         => 'Program Studi Teknik Informatika',
             'target_recipient'       => 'Mitra Legacy',
-            'purpose'                => 'Keperluan uji baris opsional lama',
+            'purpose'                => 'Keperluan uji penghapusan kolom Entitas Mati',
             'needed_by'              => '2026-12-20',
             'directed_to'            => 'Staff TU Program Studi Teknik Informatika',
             'status'                 => 'baru',
@@ -334,35 +334,21 @@ PHP;
             'attachments'            => [],
         ];
 
-        // 1. Kosong / null -> tersembunyi di Detail Dosen & Detail Staff TU
-        $emptyTicket = array_merge($baseTicket, [
-            'activity_date' => null,
-            'signer_role'   => '   ',
-        ]);
-        $dosenEmptyHtml = $this->renderDosenDetailViewDirectly($emptyTicket);
-        $this->assertFalse(str_contains($dosenEmptyHtml, 'Tanggal kegiatan'), 'Detail Dosen harus menyembunyikan Tanggal kegiatan saat kosong/null.');
-        $this->assertFalse(str_contains($dosenEmptyHtml, 'Usulan Penandatangan'), 'Detail Dosen harus menyembunyikan Usulan Penandatangan saat kosong/spasi.');
+        // Baik kosong/null maupun berisi key legacy (activity_date, signer_role), baris Entitas Mati TIDAK boleh dirender
+        foreach ([
+            ['activity_date' => null, 'signer_role' => '   '],
+            ['activity_date' => '2026-11-15', 'signer_role' => 'Ketua Jurusan'],
+        ] as $legacyPayload) {
+            $ticket = array_merge($baseTicket, $legacyPayload);
 
-        $staffEmptyHtml = $this->renderStaffDetailViewDirectly($emptyTicket);
-        $this->assertFalse(str_contains($staffEmptyHtml, 'Tanggal kegiatan'), 'Detail Staff TU harus menyembunyikan Tanggal kegiatan saat kosong/null.');
-        $this->assertFalse(str_contains($staffEmptyHtml, '>Penandatangan<'), 'Detail Staff TU harus menyembunyikan Penandatangan saat kosong/spasi.');
+            $dosenHtml = $this->renderDosenDetailViewDirectly($ticket);
+            $this->assertFalse(str_contains($dosenHtml, 'Tanggal kegiatan'), 'Detail Dosen tidak boleh merender baris Tanggal kegiatan (Entitas Mati ADR-0007).');
+            $this->assertFalse(str_contains($dosenHtml, 'Usulan Penandatangan'), 'Detail Dosen tidak boleh merender baris Usulan Penandatangan (Entitas Mati ADR-0007).');
 
-        // 2. Tiket lama dengan data terisi -> tetap tampil di Detail Dosen & Detail Staff TU
-        $legacyTicket = array_merge($baseTicket, [
-            'activity_date' => '2026-11-15',
-            'signer_role'   => 'Ketua Jurusan',
-        ]);
-        $dosenLegacyHtml = $this->renderDosenDetailViewDirectly($legacyTicket);
-        $this->assertTrue(str_contains($dosenLegacyHtml, 'Tanggal kegiatan'), 'Detail Dosen harus menampilkan baris Tanggal kegiatan untuk tiket lama yang memiliki data.');
-        $this->assertTrue(str_contains($dosenLegacyHtml, '15 Nov 2026'), 'Detail Dosen harus menampilkan nilai tanggal kegiatan terformat Indonesia.');
-        $this->assertTrue(str_contains($dosenLegacyHtml, 'Usulan Penandatangan'), 'Detail Dosen harus menampilkan baris Usulan Penandatangan untuk tiket lama yang memiliki data.');
-        $this->assertTrue(str_contains($dosenLegacyHtml, 'Ketua Jurusan'), 'Detail Dosen harus menampilkan nilai Usulan Penandatangan.');
-
-        $staffLegacyHtml = $this->renderStaffDetailViewDirectly($legacyTicket);
-        $this->assertTrue(str_contains($staffLegacyHtml, 'Tanggal kegiatan'), 'Detail Staff TU harus menampilkan baris Tanggal kegiatan untuk tiket lama yang memiliki data.');
-        $this->assertTrue(str_contains($staffLegacyHtml, '15 Nov 2026'), 'Detail Staff TU harus menampilkan nilai tanggal kegiatan terformat Indonesia.');
-        $this->assertTrue(str_contains($staffLegacyHtml, '>Penandatangan<'), 'Detail Staff TU harus menampilkan baris Penandatangan untuk tiket lama yang memiliki data.');
-        $this->assertTrue(str_contains($staffLegacyHtml, 'Ketua Jurusan'), 'Detail Staff TU harus menampilkan nilai Penandatangan.');
+            $staffHtml = $this->renderStaffDetailViewDirectly($ticket);
+            $this->assertFalse(str_contains($staffHtml, 'Tanggal kegiatan'), 'Detail Staff TU tidak boleh merender baris Tanggal kegiatan (Entitas Mati ADR-0007).');
+            $this->assertFalse(str_contains($staffHtml, '>Penandatangan<'), 'Detail Staff TU tidak boleh merender baris Penandatangan (Entitas Mati ADR-0007).');
+        }
     }
 
     private function insertTempDocument(string $status): int {

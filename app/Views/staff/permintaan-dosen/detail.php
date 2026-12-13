@@ -193,23 +193,6 @@ $attachments = $item['attachments'] ?? [];
                         </div>
                     </div>
 
-                    <?php if (!empty($item['activity_date'])): ?>
-                        <!-- Opsional (tiket lama): Tanggal kegiatan -->
-                        <div class="permintaan-detail-row">
-                            <div style="color: #64748B;">Tanggal kegiatan</div>
-                            <div style="color: #1E293B;"><?= e(format_indo_date((string) $item['activity_date'], false, true)) ?></div>
-                        </div>
-                    <?php endif; ?>
-
-                    <?php $legacySignerRole = trim((string) ($item['signer_role'] ?? '')); ?>
-                    <?php if ($legacySignerRole !== ''): ?>
-                        <!-- Opsional (tiket lama): Penandatangan -->
-                        <div class="permintaan-detail-row">
-                            <div style="color: #64748B;">Penandatangan</div>
-                            <div style="color: #1E293B;"><?= e($legacySignerRole) ?></div>
-                        </div>
-                    <?php endif; ?>
-
                     <!-- Ditujukan ke -->
                     <div class="permintaan-detail-row">
                         <div style="color: #64748B;">Ditujukan ke</div>
@@ -262,13 +245,15 @@ $attachments = $item['attachments'] ?? [];
                     <?php else: ?>
                         <?php foreach ($attachments as $att): ?>
                             <?php
-                            $attachmentName = (string) ($att['file_name'] ?? 'Lampiran');
-                            $attachmentSize = isset($att['file_size']) ? (int) $att['file_size'] : 0;
-                            $attachmentExt = $att['file_type'] ?? null;
-                            $attachmentUrl = base_url('/staff/permintaan-dosen/' . (int) ($item['id'] ?? 0) . '/lampiran/' . (int) ($att['id'] ?? 0) . '/download');
-                            $attachmentOpenInNewTab = false;
-                            $attachmentDownloadAttr = true;
-                            $attachmentTag = 'div';
+                            $attachmentRow = [
+                                'name'         => (string) ($att['file_name'] ?? 'Lampiran'),
+                                'size'         => isset($att['file_size']) ? (int) $att['file_size'] : 0,
+                                'ext'          => $att['file_type'] ?? null,
+                                'url'          => base_url('/staff/permintaan-dosen/' . (int) ($item['id'] ?? 0) . '/lampiran/' . (int) ($att['id'] ?? 0) . '/download'),
+                                'openInNewTab' => false,
+                                'downloadAttr' => true,
+                                'tag'          => 'div',
+                            ];
                             include BASE_PATH . '/app/Views/components/attachment-row.php';
                             ?>
                         <?php endforeach; ?>

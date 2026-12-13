@@ -157,27 +157,6 @@ $requesterName = $request['requester_name'] ?? ($user['name'] ?? 'Dosen');
                         </div>
                     </div>
 
-                    <?php if (!empty($request['activity_date'])): ?>
-                        <!-- Opsional (tiket lama): Tanggal kegiatan -->
-                        <div class="minta-surat-kv-row">
-                            <span class="minta-surat-kv-label">Tanggal kegiatan</span>
-                            <span class="minta-surat-kv-value minta-surat-kv-text">
-                                <?= format_indo_date((string) $request['activity_date'], false, true) ?>
-                            </span>
-                        </div>
-                    <?php endif; ?>
-
-                    <?php $legacySignerRole = trim((string) ($request['signer_role'] ?? '')); ?>
-                    <?php if ($legacySignerRole !== ''): ?>
-                        <!-- Opsional (tiket lama): Usulan Penandatangan -->
-                        <div class="minta-surat-kv-row">
-                            <span class="minta-surat-kv-label">Usulan Penandatangan</span>
-                            <span class="minta-surat-kv-value minta-surat-kv-text">
-                                <?= e($legacySignerRole) ?>
-                            </span>
-                        </div>
-                    <?php endif; ?>
-
                     <!-- Row 5: Ditujukan Ke -->
                     <div class="minta-surat-kv-row minta-surat-kv-row--last">
                         <span class="minta-surat-kv-label">Ditujukan ke</span>
@@ -221,15 +200,17 @@ $requesterName = $request['requester_name'] ?? ($user['name'] ?? 'Dosen');
                     <div style="display: flex; flex-direction: column; gap: 12px;">
                         <?php foreach ($attachments as $att): ?>
                             <?php
-                            $attachmentName = (string) ($att['file_name'] ?? 'Lampiran');
-                            $attachmentSize = isset($att['file_size']) ? (int) $att['file_size'] : 0;
-                            $attachmentExt = $att['file_type'] ?? null;
-                            $attachmentUrl = (!empty($request['id']) && !empty($att['id']))
-                                ? base_url('/dosen/minta-surat/' . (int) $request['id'] . '/lampiran/' . (int) $att['id'] . '/download')
-                                : '#';
-                            $attachmentOpenInNewTab = false;
-                            $attachmentDownloadAttr = true;
-                            $attachmentTag = 'div';
+                            $attachmentRow = [
+                                'name'         => (string) ($att['file_name'] ?? 'Lampiran'),
+                                'size'         => isset($att['file_size']) ? (int) $att['file_size'] : 0,
+                                'ext'          => $att['file_type'] ?? null,
+                                'url'          => (!empty($request['id']) && !empty($att['id']))
+                                    ? base_url('/dosen/minta-surat/' . (int) $request['id'] . '/lampiran/' . (int) $att['id'] . '/download')
+                                    : '#',
+                                'openInNewTab' => false,
+                                'downloadAttr' => true,
+                                'tag'          => 'div',
+                            ];
                             include BASE_PATH . '/app/Views/components/attachment-row.php';
                             ?>
                         <?php endforeach; ?>
@@ -526,13 +507,15 @@ $requesterName = $request['requester_name'] ?? ($user['name'] ?? 'Dosen');
                     ?>
                     <div style="margin-top: 16px;">
                         <?php
-                        $attachmentName = $sentFileName;
-                        $attachmentSize = $sentFileSizeBytes;
-                        $attachmentExt = $sentExt !== '' ? $sentExt : null;
-                        $attachmentUrl = base_url('/dosen/minta-surat/' . urlencode((string) $request['id']) . '/download');
-                        $attachmentOpenInNewTab = false;
-                        $attachmentDownloadAttr = true;
-                        $attachmentTag = 'div';
+                        $attachmentRow = [
+                            'name'         => $sentFileName,
+                            'size'         => $sentFileSizeBytes,
+                            'ext'          => $sentExt !== '' ? $sentExt : null,
+                            'url'          => base_url('/dosen/minta-surat/' . urlencode((string) $request['id']) . '/download'),
+                            'openInNewTab' => false,
+                            'downloadAttr' => true,
+                            'tag'          => 'div',
+                        ];
                         include BASE_PATH . '/app/Views/components/attachment-row.php';
                         ?>
                     </div>

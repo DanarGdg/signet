@@ -12,17 +12,20 @@
  * - Nama berkas font monospace ('IBM Plex Mono', monospace) + ukuran akurat via format_file_size()
  * - Tombol Unduh berwarna teal (#0C7D9E) dengan ikon unduh SVG
  *
- * @var string      $attachmentName
- * @var int|null    $attachmentSize
- * @var string      $attachmentUrl
- * @var string|null $attachmentExt
- * @var bool        $attachmentOpenInNewTab
- * @var bool        $attachmentDownloadAttr
- * @var string      $attachmentTag
+ * @var array{
+ *     name?: string,
+ *     size?: int|null,
+ *     ext?: string|null,
+ *     url?: string,
+ *     openInNewTab?: bool,
+ *     downloadAttr?: bool,
+ *     tag?: string
+ * } $attachmentRow
  */
 
-$rowName = (string) ($attachmentName ?? 'Lampiran');
-$rawExt = strtolower(trim((string) ($attachmentExt ?? '')));
+$row = is_array($attachmentRow ?? null) ? $attachmentRow : [];
+$rowName = (string) ($row['name'] ?? 'Lampiran');
+$rawExt = strtolower(trim((string) ($row['ext'] ?? '')));
 if ($rawExt === '') {
     $rawExt = strtolower((string) pathinfo($rowName, PATHINFO_EXTENSION));
 }
@@ -44,12 +47,12 @@ if ($badgeExt === 'pdf') {
     $badgeColor = '#475569';
 }
 
-$rowSizeBytes = isset($attachmentSize) ? (int) $attachmentSize : 0;
+$rowSizeBytes = isset($row['size']) ? (int) $row['size'] : 0;
 $rowSizeFormatted = format_file_size($rowSizeBytes);
-$rowUrl = (string) ($attachmentUrl ?? '#');
-$openInNewTab = !empty($attachmentOpenInNewTab);
-$useDownloadAttr = !empty($attachmentDownloadAttr);
-$wrapperTag = (($attachmentTag ?? 'div') === 'li') ? 'li' : 'div';
+$rowUrl = (string) ($row['url'] ?? '#');
+$openInNewTab = !empty($row['openInNewTab']);
+$useDownloadAttr = !empty($row['downloadAttr']);
+$wrapperTag = (($row['tag'] ?? 'div') === 'li') ? 'li' : 'div';
 ?>
 <<?= $wrapperTag ?> data-attachment-row="1" style="display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 12px 16px; border: 1px solid #E2E8F0; border-radius: 6px; background: #FFFFFF;">
     <div style="display: flex; align-items: center; gap: 14px; min-width: 0;">

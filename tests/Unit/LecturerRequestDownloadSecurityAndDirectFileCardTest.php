@@ -17,12 +17,11 @@ require_once dirname(__DIR__) . '/Support/IsolatedPhpRunner.php';
 require_once dirname(__DIR__) . '/Support/TestDbCleanup.php';
 
 /**
- * Pengujian Ticket 03:
- * Pengamanan unduhan surat dosen (status selesai, path containment, nosniff,
+ * Pengujian pengamanan unduhan surat dosen (status selesai, path containment, nosniff,
  * sanitasi Content-Disposition, MIME .pdf/.doc/.docx, batas INT32 404)
  * serta tampilan dinamis kartu Berkas dari Staff TU.
  */
-class DosenMintaSuratDownloadSecurityAndDirectFileCardTest {
+class LecturerRequestDownloadSecurityAndDirectFileCardTest {
     private PDO $db;
     /** @var int[] */
     private array $createdRequestIds = [];

@@ -198,13 +198,15 @@ foreach (preg_split('/\s+/', trim((string) $staff['name'])) as $part) {
                             <?php foreach ($ticketAttachments as $att): ?>
                                 <?php
                                 $attId = (int) ($att['id'] ?? 0);
-                                $attachmentName = (string) ($att['file_name'] ?? 'Lampiran');
-                                $attachmentSize = isset($att['file_size']) ? (int) $att['file_size'] : 0;
-                                $attachmentExt = $att['file_type'] ?? null;
-                                $attachmentUrl = base_url('/staff/permintaan-dosen/' . $fromRequestId . '/lampiran/' . $attId . '/download');
-                                $attachmentOpenInNewTab = true;
-                                $attachmentDownloadAttr = false;
-                                $attachmentTag = 'li';
+                                $attachmentRow = [
+                                    'name'         => (string) ($att['file_name'] ?? 'Lampiran'),
+                                    'size'         => isset($att['file_size']) ? (int) $att['file_size'] : 0,
+                                    'ext'          => $att['file_type'] ?? null,
+                                    'url'          => base_url('/staff/permintaan-dosen/' . $fromRequestId . '/lampiran/' . $attId . '/download'),
+                                    'openInNewTab' => true,
+                                    'downloadAttr' => false,
+                                    'tag'          => 'li',
+                                ];
                                 include BASE_PATH . '/app/Views/components/attachment-row.php';
                                 ?>
                             <?php endforeach; ?>

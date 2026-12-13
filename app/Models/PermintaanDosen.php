@@ -8,7 +8,7 @@ use PDO;
 
 class PermintaanDosen extends Model {
     protected string $table = 'permintaan_dosen';
-    private const MAX_INT32 = 2147483647;
+    public const MAX_INT32 = 2147483647;
     private const REQUEST_CODE_LOCK_NAMESPACE = 194501;
     public const STATUS_BARU = 'baru';
     public const STATUS_DIPROSES = 'diproses';

@@ -18,8 +18,6 @@ use Core\Request;
 use Core\Response;
 
 class MintaSuratController extends Controller {
-    private const MAX_INT32 = 2147483647;
-
     private PermintaanDosen $requestModel;
     private LampiranPermintaanDosen $lampiranModel;
     private PermintaanDosenService $requestService;
@@ -491,31 +489,19 @@ class MintaSuratController extends Controller {
         }
 
         $downloadName = trim((string) ($attachment['file_name'] ?? '')) ?: basename($targetPath);
-        $safeName = basename(str_replace(['\\', "\r", "\n", '"'], ['/', '', '', ''], $downloadName)) ?: basename($targetPath);
+        $safeName = $this->sanitizeDownloadFilename($downloadName, basename($targetPath));
         $ext = strtolower(pathinfo($targetPath, PATHINFO_EXTENSION));
-        $mime = match ($ext) {
-            'pdf'  => 'application/pdf',
-            'docx' => 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
-            'doc'  => 'application/msword',
-            'xlsx' => 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
-            'xls'  => 'application/vnd.ms-excel',
-            'png'  => 'image/png',
-            'jpg', 'jpeg' => 'image/jpeg',
-            default => 'application/octet-stream',
-        };
+        $mime = $this->resolveDownloadMimeType($ext, 'application/octet-stream');
 
         $response->setStatusCode(200);
-        if (ob_get_level()) {
-            ob_end_clean();
-        }
-        header('Content-Type: ' . $mime);
-        header('X-Content-Type-Options: nosniff');
-        header('Content-Disposition: attachment; filename="' . $safeName . '"');
-        header('Content-Length: ' . (string) filesize($targetPath));
-        header('Cache-Control: private, max-age=0, must-revalidate');
-        header('Pragma: public');
-        readfile($targetPath);
-        exit;
+        $this->emitFileResponse($targetPath, [
+            'Content-Type: ' . $mime,
+            'X-Content-Type-Options: nosniff',
+            'Content-Disposition: attachment; filename="' . $safeName . '"',
+            'Content-Length: ' . (string) filesize($targetPath),
+            'Cache-Control: private, max-age=0, must-revalidate',
+            'Pragma: public',
+        ]);
     }
 
     /**
@@ -572,19 +558,8 @@ class MintaSuratController extends Controller {
             $safeCode = preg_replace('/[^a-zA-Z0-9_\-]/', '_', (string) ($item['request_code'] ?? 'surat'));
             $downloadName = $safeCode . ($ext !== '' ? '.' . $ext : '.pdf');
         }
-        $safeName = basename(str_replace(['\\', "\r", "\n", '"', ';'], ['/', '', '', '', '_'], $downloadName));
-        $safeName = preg_replace('/[\x00-\x1F\x7F]+/', '', $safeName) ?? '';
-        $safeName = trim($safeName);
-        if ($safeName === '' || $safeName === '.' || $safeName === '..') {
-            $safeName = basename($targetPath);
-        }
-
-        $mime = match ($ext) {
-            'pdf'  => 'application/pdf',
-            'doc'  => 'application/msword',
-            'docx' => 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
-            default => 'application/octet-stream',
-        };
+        $safeName = $this->sanitizeDownloadFilename($downloadName, basename($targetPath));
+        $mime = $this->resolveDownloadMimeType($ext, 'application/octet-stream');
 
         $response->setStatusCode(200);
         $this->emitFileResponse($targetPath, [
@@ -598,7 +573,30 @@ class MintaSuratController extends Controller {
     }
 
     private function isValidPositiveInt32(string $value): bool {
-        return ctype_digit($value) && strlen($value) <= 10 && (int) $value > 0 && (int) $value <= self::MAX_INT32;
+        return ctype_digit($value) && strlen($value) <= 10 && (int) $value > 0 && (int) $value <= PermintaanDosen::MAX_INT32;
+    }
+
+    private function sanitizeDownloadFilename(string $filename, string $fallback): string {
+        $safeName = basename(str_replace(['\\', "\r", "\n", '"', ';'], ['/', '', '', '', '_'], $filename));
+        $safeName = preg_replace('/[\x00-\x1F\x7F]+/', '', $safeName) ?? '';
+        $safeName = trim($safeName);
+        if ($safeName === '' || $safeName === '.' || $safeName === '..') {
+            return $fallback;
+        }
+        return $safeName;
+    }
+
+    private function resolveDownloadMimeType(string $ext, string $fallback = 'application/octet-stream'): string {
+        return match (strtolower($ext)) {
+            'pdf'         => 'application/pdf',
+            'docx'        => 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+            'doc'         => 'application/msword',
+            'xlsx'        => 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+            'xls'         => 'application/vnd.ms-excel',
+            'png'         => 'image/png',
+            'jpg', 'jpeg' => 'image/jpeg',
+            default       => $fallback,
+        };
     }
 
     /**

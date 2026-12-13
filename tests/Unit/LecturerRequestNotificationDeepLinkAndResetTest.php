@@ -16,13 +16,13 @@ require_once dirname(__DIR__) . '/Support/IsolatedPhpRunner.php';
 require_once dirname(__DIR__) . '/Support/TestDbCleanup.php';
 
 /**
- * Ticket 04:
+ * Pengujian notifikasi dan reset tiket permintaan dosen:
  * - Resolusi deep-link Notifikasi untuk kode tiket PMT-YYYY-XXXX (serta kompatibilitas mundur REQ-/PRM-)
  * - Reset status, related_document_id, dan assigned_staff_id saat Penolakan/Penarikan Dokumen resmi tertaut
  * - Notifikasi ke Dosen pemohon beserta deep-link ke /dosen/minta-surat/{id}
  * - Penghapusan method usang PermintaanDosen::resolveTargetStaffUserIds()
  */
-class PermintaanDosenNotificationDeepLinkAndResetTest {
+class LecturerRequestNotificationDeepLinkAndResetTest {
     private PDO $db;
     /** @var int[] */
     private array $cleanupDocIds = [];

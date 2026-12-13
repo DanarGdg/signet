@@ -12,9 +12,9 @@ use Tests\Support\TestDbCleanup;
 use Throwable;
 
 /**
- * Audit Ticket 01: Perbaikan Unggah Lampiran, Ketangguhan Form, Prodi Aktif, & Alokasi Kode Tiket Dosen
+ * Pengujian unggah lampiran, ketangguhan form, prodi aktif, & alokasi kode tiket permintaan dosen.
  */
-class DosenMintaSuratUploadFormResilienceAndCodeAllocationTest {
+class LecturerRequestUploadFormResilienceAndCodeAllocationTest {
     private PDO $db;
     private array $createdUnitIds = [];
     private array $createdLecturers = [];

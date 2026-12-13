@@ -17,7 +17,7 @@ use Throwable;
 require_once dirname(__DIR__) . '/Support/IsolatedPhpRunner.php';
 require_once dirname(__DIR__) . '/Support/TestDbCleanup.php';
 
-class StaffBerandaSyncActualSignerAndPositionMappingTest {
+class StaffDashboardSyncActualSignerAndPositionMappingTest {
     private PDO $db;
     private Document $documentModel;
     private PermintaanDosen $requestModel;
