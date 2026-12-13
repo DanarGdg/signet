@@ -150,6 +150,18 @@
 .ss-radio-card.is-checked .ss-radio-circle { border: 4px solid var(--ss-primary); }
 .ss-radio-title { color: var(--ss-ink); font-size: 16px; font-weight: 700; }
 .ss-radio-desc { margin-top: 4px; color: var(--ss-muted); font-size: 12px; line-height: 1.4; }
+.ss-radio-grid.is-locked .ss-radio-card { cursor: not-allowed; opacity: 0.6; pointer-events: none; }
+.ss-radio-grid.is-locked .ss-radio-card.is-checked { opacity: 1; }
+.ss-combo.is-locked .ss-input { background: #F8FAFC; color: var(--ss-ink); cursor: not-allowed; padding-right: 16px; }
+.ss-lock-hint {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    margin: 8px 0 0;
+    color: var(--ss-muted);
+    font-size: 12px;
+    font-weight: 500;
+}
 
 /* ===== Combobox pemohon ===== */
 .ss-combo { position: relative; }
