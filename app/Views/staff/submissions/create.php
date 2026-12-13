@@ -19,6 +19,7 @@ $selectedApplicant  = $selectedApplicant ?? null;
 $staff              = $staff ?? ['name' => 'Staff TU', 'role_label' => 'Staff TU', 'prodi_name' => 'Teknik Informatika'];
 $fromRequestId      = (int) ($fromRequestId ?? 0);
 $requestTicket      = $requestTicket ?? null;
+$isSubjectLocked    = $fromRequestId > 0 && !empty($requestTicket);
 
 $isInternal           = $subjectType === 'internal';
 $applicantLabel       = $subjectType === 'dosen' ? 'Dosen' : 'Pemohon';
@@ -64,6 +65,7 @@ $jsConfig = [
     'positions'          => $positions,
     'steps'              => $initialSteps,
     'subject'            => $subjectType,
+    'isSubjectLocked'    => $isSubjectLocked,
     'applicant'          => $selectedApplicant,
     'documentTypes'      => $documentTypes,
     'selectedType'       => $selectedTypeId,
@@ -196,21 +198,15 @@ foreach (preg_split('/\s+/', trim((string) $staff['name'])) as $part) {
                             <?php foreach ($ticketAttachments as $att): ?>
                                 <?php
                                 $attId = (int) ($att['id'] ?? 0);
-                                $attName = (string) ($att['file_name'] ?? 'Lampiran');
-                                $attSizeKb = !empty($att['file_size']) ? round((int) $att['file_size'] / 1024) . ' KB' : '';
-                                $attUrl = base_url('/staff/permintaan-dosen/' . $fromRequestId . '/lampiran/' . $attId . '/download');
+                                $attachmentName = (string) ($att['file_name'] ?? 'Lampiran');
+                                $attachmentSize = isset($att['file_size']) ? (int) $att['file_size'] : 0;
+                                $attachmentExt = $att['file_type'] ?? null;
+                                $attachmentUrl = base_url('/staff/permintaan-dosen/' . $fromRequestId . '/lampiran/' . $attId . '/download');
+                                $attachmentOpenInNewTab = true;
+                                $attachmentDownloadAttr = false;
+                                $attachmentTag = 'li';
+                                include BASE_PATH . '/app/Views/components/attachment-row.php';
                                 ?>
-                                <li class="ss-ticket-att-item">
-                                    <div class="ss-ticket-att-info">
-                                        <span class="ss-ticket-att-name"><?= e($attName) ?></span>
-                                        <?php if ($attSizeKb !== ''): ?>
-                                            <span class="ss-ticket-att-size"><?= e($attSizeKb) ?></span>
-                                        <?php endif; ?>
-                                    </div>
-                                    <a class="ss-ticket-att-download" href="<?= e($attUrl) ?>" target="_blank" rel="noopener">
-                                        <?= $iconDownload ?><span>Unduh</span>
-                                    </a>
-                                </li>
                             <?php endforeach; ?>
                         </ul>
                     <?php endif; ?>
@@ -292,10 +288,10 @@ foreach (preg_split('/\s+/', trim((string) $staff['name'])) as $part) {
                         <h2 class="ss-title">Atas Nama</h2>
                     </div>
 
-                    <div class="ss-radio-grid" id="ssSubjectCards">
+                    <div class="ss-radio-grid<?= $isSubjectLocked ? ' is-locked' : '' ?>" id="ssSubjectCards"<?= $isSubjectLocked ? ' data-locked="1" aria-disabled="true"' : '' ?>>
                         <?php foreach ($subjects as $key => [$name, $desc]): $on = $subjectType === $key; ?>
-                            <label class="ss-radio-card<?= $on ? ' is-checked' : '' ?>" data-subject="<?= e($key) ?>">
-                                <input type="radio" name="subject_type_choice" value="<?= e($key) ?>"<?= $on ? ' checked' : '' ?>>
+                            <label class="ss-radio-card<?= $on ? ' is-checked' : '' ?><?= $isSubjectLocked ? ' is-locked' : '' ?>" data-subject="<?= e($key) ?>">
+                                <input type="radio" name="subject_type_choice" value="<?= e($key) ?>"<?= $on ? ' checked' : '' ?><?= $isSubjectLocked ? ' disabled' : '' ?>>
                                 <span class="ss-radio-top">
                                     <span class="ss-radio-icon"><?= $key === 'internal' ? $iconBuilding : ($key === 'mahasiswa' ? $iconCap : $iconUser) ?></span>
                                     <span class="ss-radio-circle"></span>
@@ -310,19 +306,22 @@ foreach (preg_split('/\s+/', trim((string) $staff['name'])) as $part) {
 
                     <div class="ss-field" id="ssApplicantField"<?= $isInternal ? ' hidden' : '' ?>>
                         <label class="ss-label" id="ssApplicantLabel" for="ssApplicantInput"><?= e($applicantLabel) ?> <span class="ss-required">*</span></label>
-                        <div class="ss-combo" id="ssApplicantCombo">
+                        <div class="ss-combo<?= $isSubjectLocked ? ' is-locked' : '' ?>" id="ssApplicantCombo"<?= $isSubjectLocked ? ' data-locked="1"' : '' ?>>
                             <span class="ss-combo-icon"><?= $iconSearch ?></span>
                             <input type="text" class="ss-input" id="ssApplicantInput" autocomplete="off"
                                    role="combobox" aria-expanded="false" aria-autocomplete="list" aria-controls="ssApplicantList"
                                    placeholder="<?= e($applicantPlaceholder) ?>"
-                                   value="<?= e($selectedApplicant['name'] ?? '') ?>">
-                            <button type="button" class="ss-combo-clear" id="ssApplicantClear" aria-label="Hapus pemohon"<?= $selectedApplicant ? '' : ' hidden' ?>><?= $iconClose ?></button>
-                            <button type="button" class="ss-combo-toggle" id="ssApplicantToggle" aria-label="Tampilkan daftar">
+                                   value="<?= e($selectedApplicant['name'] ?? '') ?>"<?= $isSubjectLocked ? ' readonly disabled aria-disabled="true"' : '' ?>>
+                            <button type="button" class="ss-combo-clear" id="ssApplicantClear" aria-label="Hapus pemohon"<?= ($selectedApplicant && !$isSubjectLocked) ? '' : ' hidden' ?><?= $isSubjectLocked ? ' disabled' : '' ?>><?= $iconClose ?></button>
+                            <button type="button" class="ss-combo-toggle" id="ssApplicantToggle" aria-label="Tampilkan daftar"<?= $isSubjectLocked ? ' hidden disabled' : '' ?>>
                                 <?= $iconChevron ?>
                             </button>
                             <ul class="ss-combo-list" id="ssApplicantList" role="listbox" hidden></ul>
                         </div>
                         <p class="ss-applicant-meta" id="ssApplicantMeta"<?= $selectedApplicant ? '' : ' hidden' ?>><?= e($selectedApplicant['meta'] ?? '') ?></p>
+                        <?php if ($isSubjectLocked): ?>
+                            <p class="ss-lock-hint" id="ssSubjectLockHint"><?= $iconLock ?><span>Pemohon dikunci mengikuti Tiket Permintaan Dosen asal.</span></p>
+                        <?php endif; ?>
                         <p class="ss-error" id="ssApplicantError"<?= empty($errors['applicant_id']) ? ' hidden' : '' ?>><?= e($errors['applicant_id'] ?? '') ?></p>
                     </div>
                 </div>

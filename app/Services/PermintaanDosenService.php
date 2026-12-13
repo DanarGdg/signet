@@ -3,6 +3,7 @@ declare(strict_types=1);
 
 namespace App\Services;
 
+use App\Exceptions\AttachmentStorageException;
 use App\Helpers\FileUpload;
 use App\Models\LampiranPermintaanDosen;
 use App\Models\PermintaanDosen;
@@ -64,7 +65,7 @@ class PermintaanDosenService {
             if ($validatedAttachments !== []) {
                 $storeResult = $storeAttachments($validatedAttachments);
                 if (empty($storeResult['success'])) {
-                    throw new \RuntimeException((string) ($storeResult['error'] ?? 'Gagal menyimpan berkas lampiran.'));
+                    throw new AttachmentStorageException((string) ($storeResult['error'] ?? 'Gagal menyimpan berkas lampiran.'));
                 }
                 $storedAttachments = is_array($storeResult['stored'] ?? null) ? $storeResult['stored'] : [];
                 foreach ($storedAttachments as $storedItem) {
