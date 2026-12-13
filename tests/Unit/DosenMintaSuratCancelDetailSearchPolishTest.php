@@ -187,7 +187,6 @@ class DosenMintaSuratCancelDetailSearchPolishTest {
             'sent_file_size'           => null,
             'sent_note'                => null,
             'sent_at'                  => null,
-            'activity_date'            => $overrides['activity_date'] ?? null,
             'needed_by'                => $overrides['needed_by'] ?? null,
         ];
         $data = array_merge($defaults, $overrides);
@@ -197,12 +196,12 @@ class DosenMintaSuratCancelDetailSearchPolishTest {
                 request_code, requester_id, document_type_id, document_type_category, title, purpose,
                 target_recipient, directed_to, target_academic_unit_id, status, assigned_staff_id,
                 cancel_reason, is_sent_without_official, sent_file_name, sent_file_path,
-                sent_file_size, sent_note, sent_at, activity_date, needed_by
+                sent_file_size, sent_note, sent_at, needed_by
             ) VALUES (
                 :request_code, :requester_id, :document_type_id, :document_type_category, :title, :purpose,
                 :target_recipient, :directed_to, :target_academic_unit_id, :status, :assigned_staff_id,
                 :cancel_reason, :is_sent_without_official, :sent_file_name, :sent_file_path,
-                :sent_file_size, :sent_note, :sent_at, :activity_date, :needed_by
+                :sent_file_size, :sent_note, :sent_at, :needed_by
             )
         ");
         $stmt->execute($data);
@@ -459,6 +458,8 @@ PHP, '.tmp_t04_index_');
         $docTypeId = $this->createDocTypeFixture(1);
         $futureDate = date('Y-m-d', strtotime('+5 days'));
 
+        $futureAugustDate = ((int) date('Y') + 1) . '-08-17';
+
         $activeId = $this->createTicket([
             'requester_id'           => $dosen['user_id'],
             'document_type_id'       => $docTypeId,
@@ -467,8 +468,7 @@ PHP, '.tmp_t04_index_');
             'title'                  => 'Surat Pengantar Riset',
             'purpose'                => 'Validasi keperluan unik RisetKriptografi99',
             'target_recipient'       => 'Dekan FTI Unik77',
-            'activity_date'          => '2026-08-17',
-            'needed_by'              => $futureDate,
+            'needed_by'              => $futureAugustDate,
         ]);
 
         $finalSelesaiId = $this->createTicket([
@@ -532,9 +532,13 @@ PHP, '.tmp_t04_rev_idx_');
         $this->assertTrue(str_contains($htmlRecipient, 'Surat Pengantar Riset'), 'Pencarian berdasarkan target_recipient harus menemukan tiket yang cocok.');
 
         // 2. Detail aktif: format tanggal Indonesia, label kategori manusiawi, dan countdown tampil
+        $futureAugustYear = (int) date('Y') + 1;
         $htmlActiveDetail = $this->renderDetail($uid, $activeId);
-        $this->assertTrue(str_contains($htmlActiveDetail, '17 Agu 2026') || str_contains($htmlActiveDetail, '17 Agustus 2026'), 'Tanggal kegiatan harus diformat Bahasa Indonesia (Agu/Agustus).');
-        $this->assertFalse(str_contains($htmlActiveDetail, '17 Aug 2026'), 'Tanggal detail tidak boleh menggunakan bulan bahasa Inggris (Aug).');
+        $this->assertTrue(
+            str_contains($htmlActiveDetail, "17 Agu {$futureAugustYear}") || str_contains($htmlActiveDetail, "17 Agustus {$futureAugustYear}"),
+            'Tanggal tenggat pada detail harus diformat Bahasa Indonesia (Agu/Agustus).'
+        );
+        $this->assertFalse(str_contains($htmlActiveDetail, "17 Aug {$futureAugustYear}"), 'Tanggal detail tidak boleh menggunakan bulan bahasa Inggris (Aug).');
         $this->assertTrue(str_contains($htmlActiveDetail, 'Penandatanganan Pejabat'), 'Detail harus memetakan kategori pejabat menjadi label manusiawi.');
         $this->assertFalse(str_contains($htmlActiveDetail, '>pejabat<'), 'Detail tidak boleh merender slug mentah pejabat.');
         $this->assertTrue(str_contains($htmlActiveDetail, 'hari lagi'), 'Tiket aktif harus tetap menampilkan countdown tenggat.');

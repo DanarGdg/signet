@@ -749,11 +749,9 @@ CREATE TABLE permintaan_dosen (
     assigned_staff_id INT NULL,
     target_recipient VARCHAR(255) NULL,
     purpose TEXT NOT NULL,
-    activity_date DATE NULL,
     needed_by DATE NULL,
     directed_to VARCHAR(150) NULL,
     target_academic_unit_id INT NULL,
-    signer_role VARCHAR(100) NULL,
     requester_note TEXT NULL,
     status VARCHAR(20) NOT NULL DEFAULT 'baru' CHECK (status IN ('baru', 'diproses', 'selesai', 'ditolak', 'dibatalkan')),
     sent_file_path VARCHAR(500) NULL,
@@ -793,11 +791,9 @@ COMMENT ON COLUMN permintaan_dosen.requester_id IS 'Akun dosen pemohon (users.id
 COMMENT ON COLUMN permintaan_dosen.assigned_staff_id IS 'Akun staf TU penangan (users.id)';
 COMMENT ON COLUMN permintaan_dosen.target_recipient IS 'Instansi/pihak yang dituju';
 COMMENT ON COLUMN permintaan_dosen.purpose IS 'Rincian keperluan lengkap surat';
-COMMENT ON COLUMN permintaan_dosen.activity_date IS 'Tanggal kegiatan dinas';
 COMMENT ON COLUMN permintaan_dosen.needed_by IS 'Batas waktu surat dibutuhkan';
 COMMENT ON COLUMN permintaan_dosen.directed_to IS 'Unit TU tujuan';
 COMMENT ON COLUMN permintaan_dosen.target_academic_unit_id IS 'Unit akademik tujuan penanganan Staff TU (Jurusan/Prodi, ADR 0017)';
-COMMENT ON COLUMN permintaan_dosen.signer_role IS 'Pejabat penandatangan yang diharapkan (Kajur/Kaprodi)';
 COMMENT ON COLUMN permintaan_dosen.requester_note IS 'Catatan tambahan dari dosen pemohon';
 COMMENT ON COLUMN permintaan_dosen.status IS 'Status tiket permintaan';
 COMMENT ON COLUMN permintaan_dosen.sent_file_path IS 'Path berkas surat jadi yang dikirim ke dosen';

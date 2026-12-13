@@ -512,11 +512,9 @@ class ControllerDatabaseSeparationTest {
             'document_type_category'  => 'pejabat',
             'target_recipient'        => 'Pimpinan Unit',
             'purpose'                 => 'Pengujian transaksi atomik Tiket Permintaan Dosen dan Lampiran',
-            'activity_date'           => null,
             'needed_by'               => date('Y-m-d', strtotime('+5 days')),
             'directed_to'             => 'Admin Jurusan',
             'target_academic_unit_id' => $unitId,
-            'signer_role'             => null,
             'requester_note'          => null,
         ];
 

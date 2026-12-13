@@ -98,15 +98,15 @@ class StaffPermintaanDosenDetailProtectionAndPolishTest {
             INSERT INTO permintaan_dosen (
                 request_code, title, document_type_id, document_type_category,
                 requester_id, assigned_staff_id, target_recipient, purpose,
-                activity_date, needed_by, directed_to, target_academic_unit_id,
-                signer_role, requester_note, status, is_sent_without_official,
+                needed_by, directed_to, target_academic_unit_id,
+                requester_note, status, is_sent_without_official,
                 related_document_id, sent_file_path, sent_file_name, sent_file_size,
                 sent_at, sent_note, cancel_reason, created_at, updated_at
             ) VALUES (
                 :code, :title, :doc_type_id, :doc_type_category,
                 :requester_id, :assigned_staff_id, :target_recipient, :purpose,
-                :activity_date, :needed_by, :directed_to, :target_academic_unit_id,
-                :signer_role, :requester_note, :status, :is_sent_without_official,
+                :needed_by, :directed_to, :target_academic_unit_id,
+                :requester_note, :status, :is_sent_without_official,
                 :related_document_id, :sent_file_path, :sent_file_name, :sent_file_size,
                 :sent_at, :sent_note, :cancel_reason, :created_at, :updated_at
             )
@@ -121,11 +121,9 @@ class StaffPermintaanDosenDetailProtectionAndPolishTest {
             'assigned_staff_id'        => $overrides['assigned_staff_id'] ?? null,
             'target_recipient'         => $overrides['target_recipient'] ?? 'Mitra Uji',
             'purpose'                  => $overrides['purpose'] ?? 'Keperluan uji integrasi',
-            'activity_date'            => $overrides['activity_date'] ?? null,
             'needed_by'                => $overrides['needed_by'] ?? date('Y-m-d', strtotime('+5 days')),
             'directed_to'              => $overrides['directed_to'] ?? 'Staff TU Program Studi Teknik Informatika',
             'target_academic_unit_id'  => $overrides['target_academic_unit_id'] ?? 2,
-            'signer_role'              => $overrides['signer_role'] ?? 'Kajur',
             'requester_note'           => $overrides['requester_note'] ?? null,
             'status'                   => $overrides['status'] ?? 'baru',
             'is_sent_without_official' => $overrides['is_sent_without_official'] ?? 0,

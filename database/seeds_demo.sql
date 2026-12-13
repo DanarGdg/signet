@@ -296,48 +296,48 @@ ON CONFLICT (id) DO UPDATE SET letter_number = EXCLUDED.letter_number;
 -- ----------------------------------------------------------------------------
 INSERT INTO permintaan_dosen (
     id, request_code, title, document_type_id, document_type_category, 
-    requester_id, assigned_staff_id, target_recipient, purpose, activity_date, needed_by, directed_to, signer_role, requester_note, 
+    requester_id, assigned_staff_id, target_recipient, purpose, needed_by, directed_to, requester_note, 
     status, sent_file_path, sent_file_name, sent_file_size, sent_at, sent_note, is_sent_without_official, related_document_id, cancel_reason, created_at, updated_at
 ) VALUES
 (1, 'PMT-2026-0834', 'Surat Permohonan Kunjungan Industri', 2, 'Kegiatan',
  7, 2, 'PT Nusantara Digital, Jakarta',
  'Kunjungan industri mahasiswa semester 5 ke kantor pusat PT Nusantara Digital',
- '2026-11-20', '2026-11-25', 'Admin Prodi Teknik Informatika', 'Kajur',
+ '2026-11-25', 'Admin Prodi Teknik Informatika',
  'Mohon surat dibuat atas nama jurusan. Daftar peserta menyusul setelah konfirmasi dari perusahaan.',
  'baru', NULL, NULL, NULL, NULL, NULL, 0, NULL, NULL, '2026-11-05 08:40:00', '2026-11-05 08:40:00'),
 
 (2, 'PMT-2026-0833', 'Surat Rekomendasi Hibah Lomba Inovasi', 6, 'Lainnya',
  6, NULL, 'Tim Hibah Inovasi Mahasiswa Kemendikbudristek',
  'Rekomendasi tim mahasiswa bimbingan lomba inovasi teknologi nasional dalam hibah pendanaan PKM',
- '2026-12-05', '2026-11-28', 'Admin Prodi Teknik Informatika', 'Kaprodi',
+ '2026-11-28', 'Admin Prodi Teknik Informatika',
  'Mohon surat rekomendasi ditandatangani oleh Kaprodi untuk keperluan submit berkas hibah.',
  'baru', NULL, NULL, NULL, NULL, NULL, 0, NULL, NULL, '2026-11-06 09:15:00', '2026-11-06 09:15:00'),
 
 (3, 'PMT-2026-0831', 'Surat Tugas Pengabdian Masyarakat', 2, 'Pengabdian',
  8, 2, 'Desa Cibeureum, Kabupaten Bogor',
  'Kegiatan pengabdian kepada masyarakat skema kemitraan desa binaan vokasi 2026',
- '2026-11-25', '2026-11-12', 'Admin Prodi Teknik Informatika', 'Kajur',
+ '2026-11-12', 'Admin Prodi Teknik Informatika',
  'Tolong diprioritaskan karena keberangkatan tim awal pekan depan.',
  'selesai', 'uploads/permintaan_dosen/selesai/Surat_Tugas_Pengabdian_Masyarakat_Final.pdf', 'Surat_Tugas_Pengabdian_Masyarakat_Final.pdf', 214580, (CURRENT_TIMESTAMP - INTERVAL '2 DAY'), 'Surat tugas telah selesai diproses oleh Staff TU dan diserahkan langsung ke dosen pemohon tanpa tanda tangan basah pejabat.', 1, NULL, NULL, (CURRENT_TIMESTAMP - INTERVAL '7 DAY'), (CURRENT_TIMESTAMP - INTERVAL '2 DAY')),
 
 (4, 'PMT-2026-0830', 'Surat Permohonan Narasumber Kuliah Tamu', 1, 'Kegiatan',
  9, 2, 'Bapak/Ibu Pakar AI dari PT Artifisial Intelijen Indonesia',
  'Mengundang narasumber ahli AI untuk kuliah tamu program studi Teknik Informatika',
- '2026-11-28', '2026-11-22', 'Admin Prodi Teknik Informatika', 'Kajur',
+ '2026-11-22', 'Admin Prodi Teknik Informatika',
  'Sudah berkoordinasi dengan narasumber mengenai jadwal perkuliahan tamu.',
  'diproses', NULL, NULL, NULL, NULL, NULL, 0, NULL, NULL, '2026-11-02 10:30:00', '2026-11-07 09:00:00'),
 
 (5, 'PMT-2026-0828', 'Surat Pengantar Observasi Riset', 2, 'Penelitian',
  10, 2, 'PT Telkom Indonesia Regional Jawa Barat',
  'Observasi dan pengumpulan data untuk penelitian dosen tentang implementasi AI di BUMN',
- '2026-12-01', '2026-11-20', 'Admin Prodi Teknik Informatika', 'Kajur',
+ '2026-11-20', 'Admin Prodi Teknik Informatika',
  'Membutuhkan surat resmi bermaterai untuk lampiran proposal penelitian.',
  'ditolak', NULL, NULL, NULL, NULL, NULL, 0, NULL, 'Mohon lengkapi lampiran proposal revisi dan rincian jadwal observasi lapangan sesuai format jurusan.', '2026-10-31 11:00:00', '2026-11-06 14:30:00'),
 
 (6, 'PMT-2026-0820', 'Surat Izin Studi Banding', 2, 'Kegiatan',
  7, NULL, 'Politeknik Elektronika Negeri Surabaya',
  'Studi banding kurikulum vokasi program studi D4 Teknik Informatika',
- '2026-12-10', '2026-11-30', 'Admin Prodi Teknik Informatika', 'Kajur',
+ '2026-11-30', 'Admin Prodi Teknik Informatika',
  'Rencana studi banding laboratorium bersama dosen prodi.',
  'dibatalkan', NULL, NULL, NULL, NULL, NULL, 0, NULL, 'Dibatalkan oleh dosen pemohon: Agenda studi banding ditunda ke semester depan karena bentrok dengan jadwal akreditasi program studi.', '2026-10-25 09:00:00', '2026-10-26 14:00:00'),
 
@@ -345,7 +345,7 @@ INSERT INTO permintaan_dosen (
 (7, 'PMT-2026-0901', 'Surat Tugas Kunjungan Industri Pabrik Manufaktur', 2, 'Kegiatan',
  2601, 1101, 'PT Astra Otoparts Tbk, Cikarang',
  'Pendampingan kunjungan industri mahasiswa D3 Teknik Mesin ke lini produksi manufaktur',
- '2026-12-08', '2026-12-01', 'Admin Jurusan Teknik Mesin', 'Kajur',
+ '2026-12-01', 'Admin Jurusan Teknik Mesin',
  'Mohon diterbitkan surat tugas resmi pendampingan industri atas nama Jurusan Teknik Mesin.',
  'diproses', NULL, NULL, NULL, NULL, NULL, 0, NULL, NULL, '2026-11-21 08:30:00', '2026-11-22 10:15:00'),
 
@@ -353,7 +353,7 @@ INSERT INTO permintaan_dosen (
 (8, 'PMT-2026-0902', 'Surat Pengantar Observasi Audit Lapangan', 2, 'Penelitian',
  2604, NULL, 'KAP Tanubrata Sutanto Fahmi Bambang & Rekan (BDO Indonesia)',
  'Riset dan observasi tata kelola audit kepatuhan perpajakan',
- '2026-12-15', '2026-12-05', 'Admin Jurusan Akuntansi', 'Kajur',
+ '2026-12-05', 'Admin Jurusan Akuntansi',
  'Surat pengantar riset ditujukan kepada pimpinan KAP untuk izin wawancara auditor senior.',
  'baru', NULL, NULL, NULL, NULL, NULL, 0, NULL, NULL, '2026-11-22 09:45:00', '2026-11-22 09:45:00')
 ON CONFLICT (id) DO UPDATE SET 
@@ -365,10 +365,8 @@ ON CONFLICT (id) DO UPDATE SET
     assigned_staff_id = EXCLUDED.assigned_staff_id,
     target_recipient = EXCLUDED.target_recipient,
     purpose = EXCLUDED.purpose,
-    activity_date = EXCLUDED.activity_date,
     needed_by = EXCLUDED.needed_by,
     directed_to = EXCLUDED.directed_to,
-    signer_role = EXCLUDED.signer_role,
     requester_note = EXCLUDED.requester_note,
     status = EXCLUDED.status,
     sent_file_path = EXCLUDED.sent_file_path,

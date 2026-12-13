@@ -99,7 +99,7 @@ class PermintaanDosenSeederTest {
 
     /**
      * Skenario 2 (Status 'baru' - Jenis Kustom/Lainnya): Surat Rekomendasi Hibah Lomba Inovasi oleh Ir. Hendra Wijaya
-     * dengan nama surat kustom dan usulan penandatangan Kaprodi
+     * dengan nama surat kustom tanpa kolom entitas mati (activity_date, signer_role)
      */
     public function testScenario2BaruCustomLainnyaKaprodi(): void {
         $stmt = $this->db->prepare("
@@ -124,8 +124,8 @@ class PermintaanDosenSeederTest {
             throw new RuntimeException("Skenario 2 harus berkategori 'Lainnya', ditemukan: " . ($row['document_type_category'] ?? 'null'));
         }
 
-        if (stripos($row['signer_role'] ?? '', 'Kaprodi') === false) {
-            throw new RuntimeException("Skenario 2 harus mengusulkan penandatangan 'Kaprodi', ditemukan: " . ($row['signer_role'] ?? 'null'));
+        if (array_key_exists('activity_date', $row) || array_key_exists('signer_role', $row)) {
+            throw new RuntimeException("Skenario 2 tidak boleh lagi memuat kolom entitas mati activity_date atau signer_role.");
         }
     }
 

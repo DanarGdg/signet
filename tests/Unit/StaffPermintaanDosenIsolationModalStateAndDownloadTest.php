@@ -213,13 +213,13 @@ class StaffPermintaanDosenIsolationModalStateAndDownloadTest {
             INSERT INTO permintaan_dosen (
                 request_code, title, document_type_id, document_type_category,
                 requester_id, assigned_staff_id, target_recipient, purpose,
-                needed_by, directed_to, signer_role, status,
+                needed_by, directed_to, status,
                 is_sent_without_official, related_document_id, sent_file_path, sent_file_name, sent_file_size,
                 created_at, updated_at
             ) VALUES (
                 :code, :title, :dt_id, 'Kegiatan',
                 :requester_id, :assigned_staff_id, 'Instansi Uji', 'Keperluan Uji Tiket 05',
-                (CURRENT_DATE + INTERVAL '5 days')::DATE, 'Admin Prodi', 'Kajur', :status,
+                (CURRENT_DATE + INTERVAL '5 days')::DATE, 'Admin Prodi', :status,
                 :is_sent_without_official, :related_document_id, :sent_file_path, :sent_file_name, :sent_file_size,
                 NOW(), NOW()
             )

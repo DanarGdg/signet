@@ -278,10 +278,6 @@ PHP;
             'target_recipient' => null,
         ]);
 
-        // Pastikan baris lama yang masih menyimpan nilai pada kolom mati tetap bersih saat dirender
-        $this->db->prepare("UPDATE permintaan_dosen SET activity_date = '2026-08-17', signer_role = 'Kajur' WHERE id = :id")
-            ->execute(['id' => $withRecipientId]);
-
         $htmlWith = $this->renderDosenDetail(7, $withRecipientId);
         $this->assertFalse(str_contains($htmlWith, 'Tanggal kegiatan'), 'Detail Dosen tidak boleh merender baris Tanggal kegiatan.');
         $this->assertFalse(str_contains($htmlWith, 'Usulan Penandatangan'), 'Detail Dosen tidak boleh merender baris Usulan Penandatangan.');
@@ -328,10 +324,6 @@ PHP;
             'target_academic_unit_id' => 2,
             'target_recipient'        => '   ',
         ]);
-
-        // Baris lama yang masih menyimpan kolom mati tetap tidak merender field mati
-        $this->db->prepare("UPDATE permintaan_dosen SET activity_date = '2026-08-17', signer_role = 'Kajur' WHERE id = :id")
-            ->execute(['id' => $withRecipientId]);
 
         $htmlWith = $this->renderStaffDetail(2, $withRecipientId);
         $this->assertFalse(str_contains($htmlWith, 'Tanggal kegiatan'), 'Detail Staff TU tidak boleh merender baris Tanggal kegiatan.');
@@ -475,22 +467,17 @@ PHP;
             'related_document_id'      => $docA,
             'sent_at'                  => '2026-04-18 12:00:00',
         ]);
-        $this->db->prepare("UPDATE permintaan_dosen SET signer_role = 'Kaprodi Lama' WHERE id = :id")
-            ->execute(['id' => $ticketA]);
-
         $detailA = $this->renderDosenDetail(7, $ticketA);
         $this->assertTrue(
             str_contains($detailA, 'Dr. Penandatangan Akhir · 15 Apr 2026'),
             'Detail Dosen untuk tiket selesai jalur resmi harus menampilkan Penandatangan aktual terakhir beserta tanggal tanda tangan.'
         );
-        $this->assertFalse(str_contains($detailA, 'Kaprodi Lama'), 'Detail Dosen tidak boleh menggunakan nilai kolom mati signer_role.');
 
         $indexA = $this->renderDosenIndex(7, 'selesai', $codeA);
         $this->assertTrue(
             str_contains($indexA, 'Dr. Penandatangan Akhir · 15 Apr 2026'),
             'Daftar Dosen untuk tiket selesai jalur resmi harus menampilkan Penandatangan aktual terakhir beserta tanggal tanda tangan.'
         );
-        $this->assertFalse(str_contains($indexA, 'Kaprodi Lama'), 'Daftar Dosen tidak boleh menggunakan nilai kolom mati signer_role.');
 
         // Skenario B: Cadangan dari document_approval_steps (sign + approved) bila belum ada baris signatures
         $stepApproverId = $this->createTempLecturer('Dr. Approver Step');
@@ -535,22 +522,17 @@ PHP;
             'related_document_id'      => null,
             'sent_at'                  => '2026-04-17 09:00:00',
         ]);
-        $this->db->prepare("UPDATE permintaan_dosen SET signer_role = 'Kajur Lama' WHERE id = :id")
-            ->execute(['id' => $ticketC]);
-
         $detailC = $this->renderDosenDetail(7, $ticketC);
         $this->assertTrue(
             str_contains($detailC, 'Pejabat · 17 Apr 2026'),
             'Detail Dosen harus jatuh aman ke Pejabat saat tidak ada penandatangan tertaut.'
         );
-        $this->assertFalse(str_contains($detailC, 'Kajur Lama'), 'Detail Dosen fallback tidak boleh memakai signer_role lama.');
 
         $indexC = $this->renderDosenIndex(7, 'selesai', $codeC);
         $this->assertTrue(
             str_contains($indexC, 'Pejabat · 17 Apr 2026'),
             'Daftar Dosen harus jatuh aman ke Pejabat saat tidak ada penandatangan tertaut.'
         );
-        $this->assertFalse(str_contains($indexC, 'Kajur Lama'), 'Daftar Dosen fallback tidak boleh memakai signer_role lama.');
 
         // Skenario D: Jalur kirim langsung (is_sent_without_official = 1) tetap mempertahankan tampilan kirim langsung
         $codeD = 'PMT-T01-DIRD-' . strtoupper(bin2hex(random_bytes(2)));
