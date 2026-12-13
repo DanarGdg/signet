@@ -1651,7 +1651,9 @@ class Document extends Model {
     /**
      * Ringkasan Dashboard Staff TU (Layar 7, Query 7.1).
      * Mengecualikan dokumen buatan sendiri ($excludeCreatedBy) agar sinkron dengan Antrean Dokumen,
-     * menghitung Tiket Permintaan Dosen baru hanya untuk Jurusan induk, dan fail-closed bila unit <= 0.
+     * menghitung Tiket Permintaan Dosen baru untuk Unit Akademik milik Staff TU yang sedang login
+     * (`scope=mine`, dengan fallback homebase dosen bila target_academic_unit_id NULL) agar cocok 1:1
+     * dengan daftar default halaman Permintaan Dosen, dan fail-closed bila unit <= 0.
      */
     public function getStaffDashboardStats(
         int $academicUnitId,
@@ -1696,12 +1698,14 @@ class Document extends Model {
 
         if ($effectiveJurusanId > 0) {
             $reqPredicate = PermintaanDosen::buildTargetUnitScopePredicate([$effectiveJurusanId], $params, 'pd', 'req_l', 'req_jurusan');
+            $params['req_staff_unit_id'] = $academicUnitId;
             $lecturerRequestsSql = "(
                 SELECT COUNT(*)
                 FROM permintaan_dosen pd
                 JOIN lecturers req_l ON req_l.user_id = pd.requester_id
                 WHERE pd.status = 'baru'
                   AND {$reqPredicate}
+                  AND COALESCE(pd.target_academic_unit_id, req_l.academic_unit_id) = :req_staff_unit_id
             )";
         } else {
             $lecturerRequestsSql = '0';

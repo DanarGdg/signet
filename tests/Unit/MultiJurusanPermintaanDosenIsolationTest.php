@@ -215,6 +215,7 @@ class MultiJurusanPermintaanDosenIsolationTest {
 
             $jtikMetricsBefore = $this->documentModel->getStaffDashboardStats(1, 'jurusan');
             $jtmMetricsBefore = $this->documentModel->getStaffDashboardStats(101, 'jurusan');
+            $jtmProdiMetricsBefore = $this->documentModel->getStaffDashboardStats($jtmProdiId, 'prodi', null, 101);
 
             $ticketA = $this->requestModel->createRequest([
                 'user_id'                 => $fixture['user_id'],
@@ -242,16 +243,22 @@ class MultiJurusanPermintaanDosenIsolationTest {
 
             $jtikMetricsAfter = $this->documentModel->getStaffDashboardStats(1, 'jurusan');
             $jtmMetricsAfter = $this->documentModel->getStaffDashboardStats(101, 'jurusan');
+            $jtmProdiMetricsAfter = $this->documentModel->getStaffDashboardStats($jtmProdiId, 'prodi', null, 101);
 
             $this->assertEquals(
                 (int) $jtikMetricsBefore['count_new_lecturer_requests'] + 1,
                 (int) $jtikMetricsAfter['count_new_lecturer_requests'],
-                'Metrik dashboard JTIK hanya boleh menghitung Ticket B (NULL fallback), bukan Ticket A (JTM).'
+                'Metrik dashboard Jurusan JTIK (scope=mine) hanya boleh menghitung Ticket B (NULL fallback ke homebase JTIK), bukan Ticket A (Prodi JTM).'
             );
             $this->assertEquals(
-                (int) $jtmMetricsBefore['count_new_lecturer_requests'] + 1,
+                (int) $jtmProdiMetricsBefore['count_new_lecturer_requests'] + 1,
+                (int) $jtmProdiMetricsAfter['count_new_lecturer_requests'],
+                'Metrik dashboard Prodi JTM (scope=mine) hanya boleh menghitung Ticket A yang ditujukan ke Prodi JTM, bukan Ticket B.'
+            );
+            $this->assertEquals(
+                (int) $jtmMetricsBefore['count_new_lecturer_requests'],
                 (int) $jtmMetricsAfter['count_new_lecturer_requests'],
-                'Metrik dashboard JTM hanya boleh menghitung Ticket A, bukan Ticket B.'
+                'Metrik dashboard Jurusan JTM (scope=mine) tidak boleh menghitung Ticket A yang ditujukan ke Prodi JTM maupun Ticket B (JTIK).'
             );
 
             // isAuthorizedLecturerRequest

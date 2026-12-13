@@ -2292,6 +2292,7 @@ class DocumentWorkflow {
             UPDATE permintaan_dosen
             SET status = 'selesai',
                 is_sent_without_official = 0,
+                sent_at = COALESCE(sent_at, NOW()),
                 updated_at = NOW()
             WHERE id = :ticket_id
               AND status NOT IN ({$finalStatusesSql})
