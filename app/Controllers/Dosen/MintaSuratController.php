@@ -11,6 +11,7 @@ use App\Models\DocumentType;
 use App\Models\LampiranPermintaanDosen;
 use App\Models\PermintaanDosen;
 use App\Models\User;
+use App\Services\PermintaanDosenService;
 use Core\Controller;
 use Core\Request;
 use Core\Response;
@@ -18,6 +19,7 @@ use Core\Response;
 class MintaSuratController extends Controller {
     private PermintaanDosen $requestModel;
     private LampiranPermintaanDosen $lampiranModel;
+    private PermintaanDosenService $requestService;
     private DocumentType $docTypeModel;
     private AcademicUnit $unitModel;
     private User $userModel;
@@ -25,6 +27,7 @@ class MintaSuratController extends Controller {
     public function __construct() {
         $this->requestModel = new PermintaanDosen();
         $this->lampiranModel = new LampiranPermintaanDosen();
+        $this->requestService = new PermintaanDosenService($this->requestModel, $this->lampiranModel);
         $this->docTypeModel = new DocumentType();
         $this->unitModel = new AcademicUnit();
         $this->userModel = new User();
@@ -262,7 +265,7 @@ class MintaSuratController extends Controller {
 
         // 2 & 3. Simpan tiket dan lampiran secara atomik agar tidak ada state parsial saat gagal simpan
         try {
-            $created = $this->requestModel->createRequestWithAttachments([
+            $created = $this->requestService->createRequestWithAttachments([
                 'user_id'                 => $userId,
                 'title'                   => $title,
                 'document_type_id'        => $numericDocTypeId,
@@ -275,7 +278,7 @@ class MintaSuratController extends Controller {
                 'target_academic_unit_id' => $resolvedTargetUnitId,
                 'signer_role'             => null,
                 'requester_note'          => $requesterNote !== '' ? $requesterNote : null,
-            ], $validatedAttachments, null, $this->lampiranModel);
+            ], $validatedAttachments);
 
             $requestId = (int) ($created['id'] ?? 0);
             $requestCode = (string) ($created['request_code'] ?? '');

@@ -35,22 +35,6 @@ $paginationBasePath = (string) ($selfSignIndexConfig['pagination_base_url'] ?? '
 $downloadUrlTemplate = (string) ($selfSignIndexConfig['download_url_template'] ?? '/my-documents/{id}/download');
 $downloadUsesAttribute = !empty($selfSignIndexConfig['download_uses_attribute']);
 
-$indoMonths = [
-    1 => 'Jan', 2 => 'Feb', 3 => 'Mar', 4 => 'Apr',
-    5 => 'Mei', 6 => 'Jun', 7 => 'Jul', 8 => 'Agu',
-    9 => 'Sep', 10 => 'Okt', 11 => 'Nov', 12 => 'Des',
-];
-$formatIndoDate = static function (?string $rawDate, string $fallback = '-') use ($indoMonths): string {
-    if (empty($rawDate)) {
-        return $fallback;
-    }
-    $ts = strtotime($rawDate);
-    if ($ts === false) {
-        return $rawDate;
-    }
-    return date('j', $ts) . ' ' . ($indoMonths[(int) date('n', $ts)] ?? date('M', $ts)) . ' ' . date('Y', $ts);
-};
-
 $signatureSettingsUrl = base_url($signatureSettingsPath);
 $pinSettingsUrl = base_url($pinSettingsPath);
 include __DIR__ . '/self-sign-credential-setup.php';
@@ -170,7 +154,8 @@ include __DIR__ . '/self-sign-credential-setup.php';
                             <tbody id="recentDocsTableBody">
                                 <?php foreach ($recentSelfSigned as $idx => $item):
                                     $rawDate = $item['signed_at'] ?? ($item['updated_at'] ?? ($item['created_at'] ?? null));
-                                    $dateLabel = $item['signed_at_label'] ?? $formatIndoDate($rawDate);
+                                    $formattedDate = !empty($rawDate) ? format_indo_date((string) $rawDate, false, true) : '-';
+                                    $dateLabel = $item['signed_at_label'] ?? ($formattedDate !== '-' ? $formattedDate : (string) ($rawDate ?: '-'));
                                     $docId = (int) ($item['id'] ?? 0);
                                     $docTitle = (string) ($item['title'] ?? 'Dokumen.pdf');
                                     $docCode = (string) ($item['tracking_number'] ?? ($item['submission_code'] ?? '-'));
