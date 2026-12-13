@@ -1,0 +1,15 @@
+includes:
+    - phpstan-baseline.neon
+
+parameters:
+    level: 3
+    paths:
+        - app
+        - core
+        - config
+    excludePaths:
+        - app/Views
+    bootstrapFiles:
+        - phpstan-bootstrap.php
+    scanFiles:
+        - app/Helpers/functions.php

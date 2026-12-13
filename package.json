@@ -1,7 +1,15 @@
 {
+  "scripts": {
+    "lint:js": "eslint public/js"
+  },
   "dependencies": {
     "pdf-lib": "^1.17.1",
     "pdf2json": "^4.1.1",
     "qrcode": "^1.5.4"
+  },
+  "devDependencies": {
+    "@eslint/js": "^10.0.1",
+    "eslint": "^10.17.0",
+    "globals": "^17.15.0"
   }
 }
