@@ -184,9 +184,11 @@ class BatchSubmissionService {
     }
 
     /**
+     * Menghapus berkas yang sudah disimpan beserta folder kosongnya saat rollback.
+     *
      * @param string[] $relativePaths
      */
-    private function removeStoredFiles(array $relativePaths): void {
+    public function removeStoredFiles(array $relativePaths): void {
         foreach ($relativePaths as $relativePath) {
             FileUpload::deleteStoredFile((string) $relativePath, true);
         }
