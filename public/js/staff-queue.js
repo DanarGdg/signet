@@ -401,7 +401,7 @@
                 `;
             }
 
-            let aksiCol = '';
+            let aksiCol;
             if (currentTab === 'completed') {
                 aksiCol = `
                     <div class="staff-icon-action-group">

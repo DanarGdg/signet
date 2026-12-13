@@ -2,7 +2,7 @@
 /**
  * Perlu Tindakan > ACC (Dosen).
  * Berkas: app/Views/dosen/perlu-tindakan/acc.php
- * Data : ActionController::acc() (dummy, lihat TODO di controller)
+ * Data : ActionController::acc() (antrean persetujuan ACC Dosen dari basis data)
  * Daftar dokumen: partials/daftar-dokumen.php (sama dengan halaman Tanda Tangan)
  */
 $groups      = $groups ?? [];
