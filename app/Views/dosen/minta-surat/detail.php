@@ -523,21 +523,74 @@ $requesterName = $request['requester_name'] ?? ($user['name'] ?? 'Dosen');
                         </div>
                     <?php endif; ?>
 
+                    <?php
+                        $sentFileName = trim((string) ($request['sent_file_name'] ?? ''));
+                        if ($sentFileName === '' && !empty($request['sent_file_path'])) {
+                            $sentFileName = basename((string) $request['sent_file_path']);
+                        }
+                        if ($sentFileName === '') {
+                            $sentFileName = 'Berkas_Hasil_Staff_TU.pdf';
+                        }
+                        $sentExt = strtolower(pathinfo($sentFileName, PATHINFO_EXTENSION));
+                        if ($sentExt === '' && !empty($request['sent_file_path'])) {
+                            $sentExt = strtolower(pathinfo((string) $request['sent_file_path'], PATHINFO_EXTENSION));
+                        }
+                        if ($sentExt === 'pdf') {
+                            $sentBadgeBg = '#FFF1F0';
+                            $sentBadgeColor = '#BA1A1A';
+                            $sentExtLabel = 'PDF';
+                        } elseif (in_array($sentExt, ['doc', 'docx'], true)) {
+                            $sentBadgeBg = '#EFF6FF';
+                            $sentBadgeColor = '#1D4ED8';
+                            $sentExtLabel = strtoupper($sentExt);
+                        } elseif (in_array($sentExt, ['xls', 'xlsx'], true)) {
+                            $sentBadgeBg = '#ECF5EF';
+                            $sentBadgeColor = '#347554';
+                            $sentExtLabel = strtoupper($sentExt);
+                        } else {
+                            $sentBadgeBg = '#F1F5F9';
+                            $sentBadgeColor = '#475569';
+                            $sentExtLabel = $sentExt !== '' ? strtoupper($sentExt) : 'FILE';
+                        }
+
+                        $sentFileSizeBytes = (isset($request['sent_file_size']) && is_numeric($request['sent_file_size']))
+                            ? (int) $request['sent_file_size']
+                            : 0;
+                        if ($sentFileSizeBytes <= 0 && !empty($request['sent_file_path']) && defined('BASE_PATH')) {
+                            $sentBase = rtrim(BASE_PATH, '/\\');
+                            $resolvedSentPath = \App\Helpers\FileUpload::resolveContainedFilePath(
+                                (string) $request['sent_file_path'],
+                                [
+                                    $sentBase . '/storage/uploads/permintaan_dosen/selesai',
+                                    $sentBase . '/public/uploads/permintaan_dosen/selesai',
+                                    $sentBase . '/storage/uploads/permintaan_dosen',
+                                    $sentBase . '/public/uploads/permintaan_dosen',
+                                ]
+                            );
+                            if ($resolvedSentPath !== null) {
+                                $diskSize = @filesize($resolvedSentPath);
+                                if ($diskSize !== false && $diskSize > 0) {
+                                    $sentFileSizeBytes = (int) $diskSize;
+                                }
+                            }
+                        }
+                        $sentFileSizeLabel = format_file_size($sentFileSizeBytes);
+                    ?>
                     <div style="margin-top: 16px; padding: 12px 16px; border: 1px solid #E2E8F0; border-radius: 6px; display: flex; justify-content: space-between; align-items: center; background: #FFFFFF;">
                         <div style="display: flex; align-items: center; gap: 12px; min-width: 0;">
-                            <div style="width: 36px; height: 40px; border-radius: 4px; background: #FFF1F0; color: #BA1A1A; display: flex; flex-direction: column; align-items: center; justify-content: center; flex-shrink: 0;">
-                                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                            <div style="width: 38px; height: 44px; border-radius: 4px; background: <?= $sentBadgeBg ?>; color: <?= $sentBadgeColor ?>; display: flex; flex-direction: column; align-items: center; justify-content: center; flex-shrink: 0;">
+                                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
                                     <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path>
                                     <polyline points="14 2 14 8 20 8"></polyline>
                                 </svg>
-                                <span style="font-size: 7px; font-weight: 700; margin-top: 2px;">PDF</span>
+                                <span style="font-size: 8px; font-weight: 700; margin-top: 2px;"><?= e($sentExtLabel) ?></span>
                             </div>
                             <div style="display: flex; flex-direction: column; gap: 2px; min-width: 0;">
                                 <span style="font-family: 'IBM Plex Mono', monospace; font-size: 14px; font-weight: 500; color: #0B1F3A; text-overflow: ellipsis; overflow: hidden; white-space: nowrap;">
-                                    <?= e($request['sent_file_name'] ?? 'Berkas_Hasil_Staff_TU.pdf') ?>
+                                    <?= e($sentFileName) ?>
                                 </span>
                                 <span style="font-size: 12px; color: #5B6B82;">
-                                    <?= round(($request['sent_file_size'] ?? 198000) / 1024) ?> KB
+                                    <?= e($sentFileSizeLabel) ?>
                                 </span>
                             </div>
                         </div>
