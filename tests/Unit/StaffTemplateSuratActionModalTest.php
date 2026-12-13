@@ -51,9 +51,15 @@ class StaffTemplateSuratActionModalTest {
             'file_name'            => 'template-surat-pengantar-magang-v2.1.docx',
             'version'              => 'v2.1',
             'category_badge'       => 'Magang',
+            'unit_scope_type'      => 'prodi',
+            'unit_scope_label'     => 'Prodi D4 Teknik Informatika',
             'placeholders_count'   => 4,
             'updated_at_formatted' => '12 Okt 2026',
             'uploader_name'        => 'Dewi Lestari',
+            'can_preview_inline'   => true,
+            'can_edit'             => true,
+            'can_delete'           => true,
+            'can_toggle_active'    => true,
         ], $overrides);
     }
 
@@ -81,12 +87,15 @@ class StaffTemplateSuratActionModalTest {
             throw new RuntimeException("Kelas CSS '.btn-unggah-outline' belum didefinisikan pada public/css/staff.css.");
         }
 
-        // 3. .btn-icon-square
+        // 3. .btn-icon-square dan .template-kebab-menu
         if (!str_contains($css, '.btn-icon-square')) {
             throw new RuntimeException("Kelas CSS '.btn-icon-square' belum didefinisikan pada public/css/staff.css.");
         }
         if (!preg_match('/\.btn-icon-square[^{]*\{[^}]*36px/s', $css)) {
             throw new RuntimeException("Kelas '.btn-icon-square' harus memiliki ukuran dimensi 36px.");
+        }
+        if (!preg_match('/\.template-kebab-menu[^{]*\{[^}]*position:\s*fixed/s', $css)) {
+            throw new RuntimeException("Kelas '.template-kebab-menu' harus menggunakan 'position: fixed' agar tidak terpotong overflow tabel.");
         }
 
         // 4. .staff-actions-group
@@ -120,12 +129,20 @@ class StaffTemplateSuratActionModalTest {
             throw new RuntimeException("Tombol unduh dengan kelas 'btn-unduh-teal' tidak ditemukan pada tabel.");
         }
 
-        if (!str_contains($html, 'class="btn-unggah-outline')) {
-            throw new RuntimeException("Tombol unggah dengan kelas 'btn-unggah-outline' tidak ditemukan pada tabel.");
+        if (!str_contains($html, 'btn-template-preview') || !str_contains($html, 'btn-icon-square')) {
+            throw new RuntimeException("Tombol ikon pratinjau ('btn-icon-square btn-template-preview') tidak ditemukan pada tabel.");
         }
 
-        if (!str_contains($html, 'class="btn-icon-square"')) {
-            throw new RuntimeException("Tombol riwayat dengan kelas 'btn-icon-square' tidak ditemukan pada tabel.");
+        if (!str_contains($html, 'btn-template-kebab') || !str_contains($html, 'class="template-kebab-menu"')) {
+            throw new RuntimeException("Tombol dan panel menu kebab ('btn-template-kebab' / 'template-kebab-menu') tidak ditemukan pada tabel.");
+        }
+
+        if (!str_contains($html, 'btn-open-upload-modal') || !str_contains($html, 'btn-open-edit-modal')) {
+            throw new RuntimeException("Item 'Unggah Versi Baru' dan 'Edit Info' di dalam menu kebab tidak ditemukan.");
+        }
+
+        if (str_contains($html, 'staff-template-filename') || str_contains($html, '>Preview PDF<')) {
+            throw new RuntimeException("Kolom TEMPLATE tidak boleh lagi merender nama berkas mentah (.staff-template-filename) atau badge Preview PDF.");
         }
 
         if (!str_contains($html, 'class="staff-header-actions"')) {
@@ -197,7 +214,9 @@ class StaffTemplateSuratActionModalTest {
             'Unduh',
             'Unggah Versi Baru',
             '/staff/templates/7/versions',
-            'Riwayat Versi Update',
+            'Riwayat Versi',
+            'Edit Info',
+            'Prodi D4 Teknik Informatika',
         ];
 
         foreach ($requiredFragments as $fragment) {

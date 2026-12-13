@@ -718,6 +718,9 @@ class TemplateController extends Controller {
             $dt['category_badge'] = !empty($dt['functional_category'])
                 ? (string) $dt['functional_category']
                 : DocumentTemplate::resolveCategoryBadge((string) ($dt['name'] ?? ''), (string) ($dt['category'] ?? ''));
+            $dt['academic_unit_type'] = !empty($dt['academic_unit_id'])
+                ? strtolower(trim((string) ($dt['academic_unit_type'] ?? '')))
+                : 'global';
             $eligible[] = $dt;
         }
         return $eligible;

@@ -89,6 +89,9 @@ class StaffDocumentTypeAndTemplateResponsiveTest
         if (!str_contains($templateIndex, '.staff-templates-table tbody tr') || !str_contains($templateIndex, 'align-items: flex-end !important')) {
             throw new \RuntimeException('templates/index.php harus mempertahankan tampilan kartu bertumpuk dan modal bottom-sheet');
         }
+        if (!str_contains($templateIndex, '.btn-template-preview') || !str_contains($templateIndex, '.btn-template-kebab')) {
+            throw new \RuntimeException('templates/index.php harus menata tombol ikon Preview dan kebab pada tampilan kartu responsif mobile');
+        }
 
         $changeRouteModal = file_get_contents($baseDir . '/app/Views/staff/document-queue/modals/change-route-modal.php');
         if ($changeRouteModal === false) {
