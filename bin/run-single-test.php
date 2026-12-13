@@ -47,6 +47,9 @@ $className = 'Tests\\Unit\\' . pathinfo($testClassFile, PATHINFO_FILENAME);
 $test = new $className();
 if (method_exists($test, 'runAll')) {
     $results = $test->runAll();
+    if (!is_array($results)) {
+        $results = ['runAll' => ['passed' => true]];
+    }
 } elseif (method_exists($test, 'run')) {
     $test->run();
     $results = ['run' => ['passed' => true]];

@@ -9,7 +9,7 @@ namespace Tests\Support;
  */
 final class SeededTemplateFixtures {
     /**
-     * Berkas PDF fisik bawaan untuk Magang TI (ID 1), REC-LOMBA (ID 7), dan SBM-01 (ID 10).
+     * Berkas PDF pratinjau fisik bawaan untuk Magang TI (ID 1), REC-LOMBA (ID 7), dan SBM-01 (ID 10).
      *
      * @var array<int, string>
      */
@@ -17,6 +17,17 @@ final class SeededTemplateFixtures {
         1  => 'template_pengantar_magang_prodi_TI.pdf',
         7  => 'template_rekomendasi_lomba_jtik.pdf',
         10 => 'template_bebas_pustaka_mandiri.pdf',
+    ];
+
+    /**
+     * Berkas DOCX utama fisik bawaan untuk Magang TI (ID 1), REC-LOMBA (ID 7), dan SBM-01 (ID 10).
+     *
+     * @var array<int, string>
+     */
+    public const SEEDED_DOCX_TEMPLATES = [
+        1  => 'template_pengantar_magang_prodi_TI.docx',
+        7  => 'template_rekomendasi_lomba_jtik.docx',
+        10 => 'template_bebas_pustaka_mandiri.docx',
     ];
 
     public const STANDARD_FORMAT_RULES = [

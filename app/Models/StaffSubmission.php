@@ -1015,12 +1015,15 @@ class StaffSubmission extends Model {
                 $reqPredicate = PermintaanDosen::buildTargetUnitScopePredicate($units, $params, 'pd', 'req_l', null);
                 $whereClause = "d.id = ? AND (
                     d.created_by = ?
-                    OR EXISTS (
-                        SELECT 1
-                          FROM permintaan_dosen pd
-                          JOIN lecturers req_l ON req_l.user_id = pd.requester_id
-                         WHERE pd.related_document_id = d.id
-                           AND {$reqPredicate}
+                    OR (
+                        d.status != 'draft'
+                        AND EXISTS (
+                            SELECT 1
+                              FROM permintaan_dosen pd
+                              JOIN lecturers req_l ON req_l.user_id = pd.requester_id
+                             WHERE pd.related_document_id = d.id
+                               AND {$reqPredicate}
+                        )
                     )
                 )";
             }

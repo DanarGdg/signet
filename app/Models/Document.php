@@ -161,11 +161,13 @@ class Document extends Model {
             {$signerInfoSql}
             LEFT JOIN letter_numbers ln ON d.id = ln.document_id
             WHERE d.applicant_user_id = :user_id
+              AND (d.status != 'draft' OR d.created_by = :user_id_draft)
             ORDER BY d.created_at DESC
             LIMIT :limit
         ";
         $stmt = $this->db->prepare($sql);
         $stmt->bindValue(':user_id', $userId, \PDO::PARAM_INT);
+        $stmt->bindValue(':user_id_draft', $userId, \PDO::PARAM_INT);
         $stmt->bindValue(':limit', $limit, \PDO::PARAM_INT);
         $stmt->execute();
         return $stmt->fetchAll();
@@ -951,7 +953,7 @@ class Document extends Model {
                     GROUP BY document_id
                 ) dv2 ON dv1.document_id = dv2.document_id AND dv1.version_number = dv2.max_v
             ) latest_ver ON d.id = latest_ver.document_id
-            WHERE d.id = :id AND (d.applicant_user_id = :uid OR d.created_by = :uid2)
+            WHERE d.id = :id AND ((d.applicant_user_id = :uid AND d.status != 'draft') OR d.created_by = :uid2)
             LIMIT 1
         ";
         $stmt = $this->db->prepare($sql);
@@ -963,7 +965,7 @@ class Document extends Model {
 
         // Mapping status v2 untuk konsumsi view detail (signetStatusBadge & alur)
         $statusMap = [
-            'draft'             => 'submitted',
+            'draft'             => 'draft',
             'checking_staff'    => 'under_review',
             'in_verification'   => 'awaiting_approval',
             'waiting_signature' => 'awaiting_signature',
@@ -1214,7 +1216,7 @@ class Document extends Model {
 
         $params = ['doc_id' => $documentId];
         $archiveStatusesSql = "d.status IN ('signed', 'rejected', 'withdrawn', 'waiting_signature')";
-        $queueStatusesSql   = "d.status IN ('submitted', 'draft', 'checking_staff')";
+        $queueStatusesSql   = "d.status IN ('submitted', 'checking_staff')";
 
         if ($unitType === 'jurusan') {
             if ($jurusanId <= 0) {
@@ -1296,6 +1298,7 @@ class Document extends Model {
             LEFT JOIN academic_units au_scope ON au_scope.id = COALESCE(d.applicant_academic_unit_id, s.academic_unit_id, l.academic_unit_id)
             WHERE d.id = :doc_id
               AND d.route_type NOT IN ('tanda_tangan_mandiri', 'langsung_dosen')
+              AND d.status != 'draft'
               AND ({$accessPredicate})
             LIMIT 1
         ";

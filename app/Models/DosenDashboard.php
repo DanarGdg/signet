@@ -400,6 +400,7 @@ class DosenDashboard extends Model {
             LEFT JOIN lecturers l ON d.applicant_user_id = l.user_id
             LEFT JOIN academic_units au ON d.applicant_academic_unit_id = au.id
             WHERE d.id = :id
+              AND d.status != 'draft'
               AND das.approver_user_id = :uid
             ORDER BY CASE WHEN das.status = 'pending' THEN 0 ELSE 1 END, das.step_order ASC
             LIMIT 1
@@ -565,6 +566,7 @@ class DosenDashboard extends Model {
             FROM documents d
             JOIN document_approval_steps das ON das.document_id = d.id
             WHERE d.id = :id
+              AND d.status != 'draft'
               AND das.approver_user_id = :uid
               AND das.status = 'pending'
               AND das.step_order = d.current_step
@@ -589,6 +591,7 @@ class DosenDashboard extends Model {
                 d.status
             FROM documents d
             WHERE d.id = :id
+              AND d.status != 'draft'
               AND EXISTS (
                   SELECT 1 FROM document_approval_steps das 
                   WHERE das.document_id = d.id AND das.approver_user_id = :uid

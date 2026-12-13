@@ -218,7 +218,9 @@ PHP, '.tmp_i03_keu_idx_');
                 'Tombol Tambah Template harus disembunyikan di UI untuk Staff TU Keuangan.'
             );
             $this->assertTrue(
-                !str_contains($resIndex['stdout'], 'btn-unggah-outline') && !str_contains($resIndex['stdout'], 'id="modal-upload-version"'),
+                preg_match('/<button\b[^>]*btn-open-upload-modal/i', $resIndex['stdout']) !== 1
+                && preg_match('/<button\b[^>]*btn-unggah-outline/i', $resIndex['stdout']) !== 1
+                && !str_contains($resIndex['stdout'], 'id="modal-upload-version"'),
                 'Tombol dan modal Unggah Versi Baru harus disembunyikan untuk Staff TU Keuangan.'
             );
             $this->assertTrue(

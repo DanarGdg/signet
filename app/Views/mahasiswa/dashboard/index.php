@@ -160,6 +160,7 @@ if (!function_exists('formatTanggalIndo')) {
                                     default            => 'background: #F1F5F9; color: #475569;',
                                 };
                                 $statusLabel = match($status) {
+                                    'draft'            => 'Draf',
                                     'checking_staff'   => 'Diperiksa TU',
                                     'in_verification'  => 'Menunggu Verifikasi',
                                     'waiting_signature'=> 'Menunggu TTD',

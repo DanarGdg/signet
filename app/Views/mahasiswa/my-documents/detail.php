@@ -47,6 +47,7 @@ if (!function_exists('formatTanggalDetail')) {
 if (!function_exists('signetStatusBadge')) {
     function signetStatusBadge(string $status): array {
         return match ($status) {
+            'draft'              => ['label' => 'Draf',                 'bg' => '#F1F5F9', 'color' => '#475569', 'dot' => '#64748B'],
             'submitted'          => ['label' => 'Diajukan',             'bg' => '#DCEFF5', 'color' => '#064559', 'dot' => '#0C7D9E'],
             'under_review'       => ['label' => 'Diperiksa TU',         'bg' => '#DCEFF5', 'color' => '#064559', 'dot' => '#0C7D9E'],
             'awaiting_approval'  => ['label' => 'Menunggu Verifikasi',  'bg' => '#FEF3C7', 'color' => '#B45309', 'dot' => '#F59E0B'],

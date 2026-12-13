@@ -258,51 +258,73 @@ class JtikTemplateVisibilityAndWorkflowE2ETest {
                 throw new RuntimeException("Template ID {$templateId} gagal diambil via getDetailsById untuk unit {$academicUnitId}.");
             }
 
-            // 1. Verifikasi properti file_path
-            $filePath = $details['file_path'] ?? '';
-            if (empty($filePath)) {
-                throw new RuntimeException("Template ID {$templateId} tidak memiliki file_path.");
+            // 1. Verifikasi properti file_path (DOCX utama) dan preview_pdf_path (PDF pratinjau/unduh PDF)
+            $docxRelPath = $details['file_path'] ?? '';
+            $pdfRelPath = $details['preview_pdf_path'] ?? '';
+            if (empty($docxRelPath) || empty($pdfRelPath)) {
+                throw new RuntimeException("Template ID {$templateId} harus memiliki file_path (DOCX) dan preview_pdf_path (PDF).");
             }
 
-            // 2. Verifikasi berkas fisik pada filesystem
-            $fullPath = $this->basePath . '/' . ltrim($filePath, '/\\');
-            if (!file_exists($fullPath) || !is_readable($fullPath)) {
-                throw new RuntimeException("Berkas fisik template ID {$templateId} tidak dapat dibaca di: {$fullPath}");
+            // 2. Verifikasi berkas fisik DOCX & PDF pada filesystem
+            $fullDocxPath = $this->basePath . '/' . ltrim($docxRelPath, '/\\');
+            $fullPdfPath = $this->basePath . '/' . ltrim($pdfRelPath, '/\\');
+            if (!file_exists($fullDocxPath) || !is_readable($fullDocxPath)) {
+                throw new RuntimeException("Berkas fisik DOCX template ID {$templateId} tidak dapat dibaca di: {$fullDocxPath}");
+            }
+            if (!file_exists($fullPdfPath) || !is_readable($fullPdfPath)) {
+                throw new RuntimeException("Berkas fisik PDF pratinjau template ID {$templateId} tidak dapat dibaca di: {$fullPdfPath}");
             }
 
-            $content = file_get_contents($fullPath);
-            if ($content === false || strlen($content) < 500) {
-                throw new RuntimeException("Berkas fisik template ID {$templateId} korup atau terlalu kecil (< 500 bytes).");
+            $docxContent = file_get_contents($fullDocxPath);
+            $pdfContent = file_get_contents($fullPdfPath);
+            if ($docxContent === false || strlen($docxContent) < 500) {
+                throw new RuntimeException("Berkas fisik DOCX template ID {$templateId} korup atau terlalu kecil (< 500 bytes).");
+            }
+            if ($pdfContent === false || strlen($pdfContent) < 500) {
+                throw new RuntimeException("Berkas fisik PDF template ID {$templateId} korup atau terlalu kecil (< 500 bytes).");
             }
 
-            // 3. Verifikasi signature header & footer PDF
-            if (!str_starts_with($content, '%PDF-')) {
-                throw new RuntimeException("Berkas template ID {$templateId} bukan PDF resmi (missing header %PDF-).");
+            // 3. Verifikasi signature header DOCX (PK ZIP) & PDF (%PDF- / %%EOF)
+            if (!str_starts_with($docxContent, 'PK')) {
+                throw new RuntimeException("Berkas utama template ID {$templateId} bukan DOCX resmi (missing ZIP/PK header).");
             }
-            if (!str_contains($content, '%%EOF')) {
-                throw new RuntimeException("Berkas template ID {$templateId} tidak memuat penanda EOF PDF yang sah.");
+            if (!str_starts_with($pdfContent, '%PDF-')) {
+                throw new RuntimeException("Berkas pratinjau template ID {$templateId} bukan PDF resmi (missing header %PDF-).");
+            }
+            if (!str_contains($pdfContent, '%%EOF')) {
+                throw new RuntimeException("Berkas pratinjau template ID {$templateId} tidak memuat penanda EOF PDF yang sah.");
             }
 
             // 4. Verifikasi bahwa berkas BUKAN teks fallback generik
-            if (str_contains($content, 'POLITEKNIK NEGERI BATAM - TEMPLATE RESMI ELEKTRONIK')) {
-                throw new RuntimeException("Template ID {$templateId} menghasilkan teks fallback Politeknik Batam, bukan berkas PDF asli!");
-            }
-            if (str_contains($content, 'INSTRUKSI PENGGUNAAN:')) {
-                throw new RuntimeException("Template ID {$templateId} terdeteksi sebagai teks instruksi fallback (.txt)!");
-            }
-
-            // 5. Uji simulasi eksekusi endpoint download via PHP subprocess
-            $subResult = $this->executeDownloadSubprocess($templateId, $academicUnitId);
-            if ($subResult['exitCode'] !== 0) {
-                throw new RuntimeException("Proses download template ID {$templateId} gagal (code {$subResult['exitCode']}): {$subResult['stderr']}");
+            foreach ([$docxContent, $pdfContent] as $content) {
+                if (str_contains($content, 'POLITEKNIK NEGERI BATAM - TEMPLATE RESMI ELEKTRONIK')) {
+                    throw new RuntimeException("Template ID {$templateId} menghasilkan teks fallback Politeknik Batam, bukan berkas asli!");
+                }
+                if (str_contains($content, 'INSTRUKSI PENGGUNAAN:')) {
+                    throw new RuntimeException("Template ID {$templateId} terdeteksi sebagai teks instruksi fallback (.txt)!");
+                }
             }
 
-            $streamOutput = $subResult['stdout'];
+            // 5a. Uji eksekusi endpoint download default (DOCX) via PHP subprocess
+            $subDocx = $this->executeDownloadSubprocess($templateId, $academicUnitId);
+            if ($subDocx['exitCode'] !== 0) {
+                throw new RuntimeException("Proses download DOCX template ID {$templateId} gagal (code {$subDocx['exitCode']}): {$subDocx['stderr']}");
+            }
+            if (!str_starts_with($subDocx['stdout'], 'PK') || strlen($subDocx['stdout']) !== filesize($fullDocxPath)) {
+                throw new RuntimeException("Output stream download default template ID {$templateId} harus DOCX fisik yang utuh.");
+            }
+
+            // 5b. Uji eksekusi endpoint download?format=pdf (PDF) via PHP subprocess
+            $subPdf = $this->executeDownloadSubprocess($templateId, $academicUnitId, ['format' => 'pdf']);
+            if ($subPdf['exitCode'] !== 0) {
+                throw new RuntimeException("Proses download PDF template ID {$templateId} gagal (code {$subPdf['exitCode']}): {$subPdf['stderr']}");
+            }
+            $streamOutput = $subPdf['stdout'];
             if (!str_starts_with($streamOutput, '%PDF-')) {
-                throw new RuntimeException("Output stream endpoint download untuk template ID {$templateId} bukan PDF valid.");
+                throw new RuntimeException("Output stream endpoint download?format=pdf untuk template ID {$templateId} bukan PDF valid.");
             }
-            if (strlen($streamOutput) !== filesize($fullPath)) {
-                throw new RuntimeException("Ukuran stream download template ID {$templateId} (" . strlen($streamOutput) . ") tidak sesuai dengan ukuran berkas fisik (" . filesize($fullPath) . ").");
+            if (strlen($streamOutput) !== filesize($fullPdfPath)) {
+                throw new RuntimeException("Ukuran stream download PDF template ID {$templateId} (" . strlen($streamOutput) . ") tidak sesuai dengan ukuran berkas fisik (" . filesize($fullPdfPath) . ").");
             }
         }
     }
@@ -334,8 +356,9 @@ class JtikTemplateVisibilityAndWorkflowE2ETest {
     /**
      * Helper eksekusi subprocess download via stdin piping tanpa batasan shell escaping.
      */
-    private function executeDownloadSubprocess(int $templateId, int $academicUnitId): array {
+    private function executeDownloadSubprocess(int $templateId, int $academicUnitId, array $query = []): array {
         $normalizedBasePath = str_replace('\\', '/', $this->basePath);
+        $queryExport = var_export($query, true);
         $phpCode = <<<PHP
 <?php
 define('BASE_PATH', '{$normalizedBasePath}');
@@ -355,6 +378,7 @@ require_once BASE_PATH . '/core/App.php';
 require_once BASE_PATH . '/core/Database.php';
 require_once BASE_PATH . '/app/Helpers/functions.php';
 
+\$_GET = {$queryExport};
 \\App\\Helpers\\Session::set('user', ['academic_unit_id' => {$academicUnitId}]);
 \$c = new \\App\\Controllers\\Mahasiswa\\TemplateController();
 \$c->download(new \\Core\\Request(), new \\Core\\Response(), '{$templateId}');

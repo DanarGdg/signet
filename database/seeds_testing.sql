@@ -45,7 +45,6 @@
 --      - tanda_tangan_mandiri signed (TEST-MND-5035)
 --      - rejected oleh Staff TU (TEST-PGJ-5036)
 --      - rejected (TEST-PGJ-5037)
---      - draft (TEST-PGJ-5038 -> uji kirim draf mahasiswa)
 --   7. Minta Surat Dosen (permintaan_dosen IDs 5001..5005):
 --      - Status baru, diproses, selesai (berkas siap unduh), dibatalkan, ditolak.
 --   8. Notifikasi & Audit Logs (Riwayat Dosen 30 hari & Log Aktivitas Staff).
@@ -328,16 +327,10 @@ INSERT INTO documents (
 (5037, 'TEST-PGJ-5037', 'Surat Rekomendasi Lomba', 'Delegasi Lomba Esports Nasional Tanpa Surat Undangan', 6,
  101, 'mahasiswa', 101, 2, 'pejabat', 'rejected', 2, 0,
  'storage/templates/template_rekomendasi_lomba_jtik.pdf', NULL, 'Surat undangan resmi dari penyelenggara kompetisi tidak dilampirkan.', 'Delegasi lomba eksternal',
- (NOW() - INTERVAL '7 DAY'), (NOW() - INTERVAL '5 DAY')),
-
--- 5038: Draf Mahasiswa (uji lanjutkan & kirim pengajuan di akun demo3@politeknik.ac.id)
-(5038, 'TEST-PGJ-5038', 'Surat Pengantar Magang', 'Draf Pengantar Magang PT Shopee International Indonesia', 2,
- 103, 'mahasiswa', 103, 2, 'pejabat', 'draft', 0, 0,
- 'storage/templates/template_pengantar_magang_prodi_TI.pdf', NULL, NULL, 'Draf belum dikirim ke Staff TU',
- (NOW() - INTERVAL '12 HOUR'), (NOW() - INTERVAL '12 HOUR'));
+ (NOW() - INTERVAL '7 DAY'), (NOW() - INTERVAL '5 DAY'));
 
 -- ----------------------------------------------------------------------------
--- 3. Versi Berkas Dokumen (ID 5001 .. 5038)
+-- 3. Versi Berkas Dokumen (ID 5001 .. 5043)
 -- ----------------------------------------------------------------------------
 INSERT INTO document_versions (
     id, document_id, version_number, file_path, file_size, uploaded_by, change_notes, is_final, created_at
@@ -379,7 +372,6 @@ INSERT INTO document_versions (
 (5035, 5035, 1, 'storage/templates/template_bebas_pustaka_mandiri.pdf', 124500, 102, 'Pakta integritas ditandatangani mandiri', 1, (NOW() - INTERVAL '4 DAY')),
 (5036, 5036, 1, 'storage/templates/template_surat_aktif_jtik.pdf', 124500, 103, 'Draf awal perlu revisi KRS', 0, (NOW() - INTERVAL '5 DAY')),
 (5037, 5037, 1, 'storage/templates/template_rekomendasi_lomba_jtik.pdf', 124500, 101, 'Draf delegasi lomba ditolak', 0, (NOW() - INTERVAL '7 DAY')),
-(5038, 5038, 1, 'storage/templates/template_pengantar_magang_prodi_TI.pdf', 124500, 103, 'Draf pengajuan magang Shopee', 0, (NOW() - INTERVAL '12 HOUR')),
 (5039, 5039, 1, 'storage/templates/template_persetujuan_ta_jtik.pdf', 124500, 103, 'Logbook bimbingan Bab I-III', 0, (NOW() - INTERVAL '1 DAY')),
 (5040, 5040, 1, 'storage/templates/template_persetujuan_ta_jtik.pdf', 124500, 1,   'Formulir judul skripsi baru', 0, (NOW() - INTERVAL '5 DAY')),
 (5041, 5041, 1, 'storage/templates/template_persetujuan_ta_jtik.pdf', 124500, 101, 'Lembar konsultasi topik riset', 0, (NOW() - INTERVAL '1 DAY')),
@@ -466,8 +458,8 @@ INSERT INTO document_approval_steps (
 (5068, 5043, 1, 5, 'penandatangan', 'Dosen',   'sign', '{{ttd}}', 'pending', NULL, NULL, NULL, (NOW() - INTERVAL '2 DAY')),
 
 -- Dokumen 5032..5033: Antrean Staff TU (checking_staff -> siap masuk step 1 saat diteruskan)
-(5054, 5032, 1, 3, 'verifikator',   'Kaprodi', 'verify', NULL,        'pending', NULL, NULL, NULL, (NOW() - INTERVAL '1 DAY')),
-(5055, 5032, 2, 4, 'penandatangan', 'Kajur',   'sign',   '{{ttd_1}}', 'pending', NULL, NULL, NULL, (NOW() - INTERVAL '1 DAY')),
+(5054, 5032, 1, 3, 'penandatangan', 'Kaprodi', 'sign',   '{{ttd_1}}', 'pending', NULL, NULL, NULL, (NOW() - INTERVAL '1 DAY')),
+(5055, 5032, 2, 4, 'penandatangan', 'Kajur',   'sign',   '{{ttd_2}}', 'pending', NULL, NULL, NULL, (NOW() - INTERVAL '1 DAY')),
 (5056, 5033, 1, 3, 'verifikator',   'Kaprodi', 'verify', NULL,        'pending', NULL, NULL, NULL, (NOW() - INTERVAL '2 DAY')),
 (5057, 5033, 2, 4, 'penandatangan', 'Kajur',   'sign',   '{{ttd_1}}', 'pending', NULL, NULL, NULL, (NOW() - INTERVAL '2 DAY')),
 

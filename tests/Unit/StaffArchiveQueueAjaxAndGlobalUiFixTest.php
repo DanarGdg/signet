@@ -888,9 +888,12 @@ JS;
                 'name' => 'Staff Elektro',
                 'email' => 'tu.te@politeknik.ac.id',
                 'role' => 'staff_tu',
+                'academic_unit_id' => 212,
                 'academic_unit_type' => 'prodi',
                 'academic_unit_name' => 'Teknik Elektro',
                 'unit_name' => 'Teknik Elektro',
+                'prodi_name' => 'Teknik Elektro',
+                'jurusan_name' => 'Jurusan Teknik Elektro',
                 'nim_nip' => '199101012018011001',
             ]);
             $htmlProdi = $this->renderView('app/Views/components/topbar.php');
@@ -905,9 +908,12 @@ JS;
                 'name' => 'Staff Jurusan Mesin',
                 'email' => 'tu.jtm@politeknik.ac.id',
                 'role' => 'staff_tu',
+                'academic_unit_id' => 101,
                 'academic_unit_type' => 'jurusan',
                 'academic_unit_name' => 'Jurusan Teknik Mesin',
                 'unit_name' => 'Jurusan Teknik Mesin',
+                'prodi_name' => null,
+                'jurusan_name' => 'Jurusan Teknik Mesin',
                 'nim_nip' => '198802022014011002',
             ]);
             $htmlJurusan = $this->renderView('app/Views/components/topbar.php');

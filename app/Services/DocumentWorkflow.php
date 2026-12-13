@@ -831,7 +831,7 @@ class DocumentWorkflow {
             if (!$doc) {
                 throw new \InvalidArgumentException("Dokumen ID {$documentId} tidak ditemukan.");
             }
-            if (!in_array($doc['status'], ['checking_staff', 'draft'], true)) {
+            if ($doc['status'] !== 'checking_staff') {
                 throw new \RuntimeException("Dokumen tidak dalam status checking_staff (status saat ini: {$doc['status']}).");
             }
 

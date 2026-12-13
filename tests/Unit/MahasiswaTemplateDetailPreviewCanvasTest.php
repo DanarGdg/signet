@@ -129,21 +129,25 @@ class MahasiswaTemplateDetailPreviewCanvasTest {
     }
 
     /**
-     * Template PDF nyata (Magang TI ID 1, REC-LOMBA ID 7, SBM-01 ID 10) merender native <iframe>
-     * polos yang mengarah ke URL pratinjau inline beserta bilah info berkas aktual (nama, format PDF, ukuran nyata).
+     * Template dual-file DOCX + PDF pratinjau (Magang TI ID 1, REC-LOMBA ID 7, SBM-01 ID 10)
+     * merender native <iframe> menuju URL pratinjau PDF, bilah info berkas DOCX aktual,
+     * serta opsi unduh Word (DOCX) dan PDF (ADR-0023).
      */
     public function testPdfTemplatesRenderPlainNativeIframeAndRealFileInfoForMagangLombaAndSbm(): void {
-        foreach (SeededTemplateFixtures::SEEDED_PDF_TEMPLATES as $templateId => $expectedFileName) {
+        foreach (SeededTemplateFixtures::SEEDED_DOCX_TEMPLATES as $templateId => $expectedDocxFileName) {
             $detail = $this->templateModel->getDetailsById($templateId, 2);
             if (!$detail) {
                 throw new RuntimeException("Template ID {$templateId} harus ditemukan untuk Mahasiswa TI (unit 2).");
             }
 
-            $physicalPath = BASE_PATH . '/storage/templates/' . $expectedFileName;
-            $expectedSize = format_file_size((int) filesize($physicalPath));
+            $physicalDocxPath = BASE_PATH . '/storage/templates/' . $expectedDocxFileName;
+            $expectedSize = format_file_size((int) filesize($physicalDocxPath));
 
-            if (($detail['file_format_label'] ?? '') !== 'PDF') {
-                throw new RuntimeException("DocumentTemplate::getDetailsById({$templateId}) harus menetapkan file_format_label = 'PDF'.");
+            if (($detail['file_format_label'] ?? '') !== 'DOCX') {
+                throw new RuntimeException("DocumentTemplate::getDetailsById({$templateId}) harus menetapkan file_format_label = 'DOCX' (ADR-0023).");
+            }
+            if (empty($detail['can_preview_inline']) || empty($detail['has_separate_preview_pdf'])) {
+                throw new RuntimeException("DocumentTemplate::getDetailsById({$templateId}) harus menandai can_preview_inline dan has_separate_preview_pdf = true.");
             }
 
             $html = $this->renderDetailView(['template' => $detail]);
@@ -151,18 +155,21 @@ class MahasiswaTemplateDetailPreviewCanvasTest {
             // Native <iframe> mengarah ke URL pratinjau inline (/templates/{id}/preview)
             $previewPattern = '/<iframe\b[^>]*\bsrc=["\'][^"\']*\/templates\/' . $templateId . '\/preview["\'][^>]*>/i';
             if (!preg_match($previewPattern, $html)) {
-                throw new RuntimeException("Template PDF ID {$templateId} harus merender elemen native <iframe> menuju /templates/{$templateId}/preview.");
+                throw new RuntimeException("Template dual-file ID {$templateId} harus merender elemen native <iframe> menuju /templates/{$templateId}/preview.");
             }
 
-            // Bilah info berkas ringkas menampilkan nama asli, format PDF (bukan hardcoded .docx), dan ukuran aktual
-            if (!str_contains($html, $expectedFileName)) {
-                throw new RuntimeException("Bilah info berkas ID {$templateId} harus menampilkan nama berkas asli {$expectedFileName}.");
+            // Bilah info berkas ringkas menampilkan nama asli DOCX, format DOCX, ukuran aktual, serta opsi unduh PDF
+            if (!str_contains($html, $expectedDocxFileName)) {
+                throw new RuntimeException("Bilah info berkas ID {$templateId} harus menampilkan nama berkas asli {$expectedDocxFileName}.");
             }
-            if (!str_contains($html, 'PDF')) {
-                throw new RuntimeException("Bilah info berkas ID {$templateId} harus menampilkan format aktual PDF.");
+            if (!str_contains($html, 'DOCX')) {
+                throw new RuntimeException("Bilah info berkas ID {$templateId} harus menampilkan format aktual DOCX.");
             }
             if (!str_contains($html, $expectedSize)) {
                 throw new RuntimeException("Bilah info berkas ID {$templateId} harus menampilkan ukuran berkas aktual ({$expectedSize}).");
+            }
+            if (!str_contains($html, "/templates/{$templateId}/download?format=pdf")) {
+                throw new RuntimeException("Halaman detail ID {$templateId} harus menyediakan opsi unduh PDF (/templates/{$templateId}/download?format=pdf).");
             }
             if (str_contains($html, 'Format Microsoft Word (.docx)') || str_contains($html, '38 KB')) {
                 throw new RuntimeException("Bilah info berkas ID {$templateId} tidak boleh menampilkan nilai hardcoded Format Microsoft Word (.docx) atau 38 KB.");

@@ -529,27 +529,7 @@ class SubmissionController extends Controller {
             && (int) ($docFile['error'] ?? UPLOAD_ERR_NO_FILE) !== UPLOAD_ERR_NO_FILE;
 
         if ($hasDocumentUploadAttempt) {
-            // Jika pengguna mencoba mengunggah berkas baru (termasuk bila melebihi batas PHP seperti UPLOAD_ERR_INI_SIZE),
-            // jangan pernah diam-diam mundur ke lampiran praisi lama.
             $upload = FileUpload::handlePdfUpload($docFile);
-        } elseif (!empty($body['prefilled_file_path'])) {
-            $verifiedAttachmentPath = ($linkedTicket !== null)
-                ? $this->model->findAuthorizedRequestAttachmentPath(
-                    $fromRequestId,
-                    (string) $body['prefilled_file_path'],
-                    (array) ($ctx['jurusan_unit_ids'] ?? [])
-                )
-                : null;
-            if ($verifiedAttachmentPath === null) {
-                $upload = [
-                    'success' => false,
-                    'path'    => null,
-                    'size'    => null,
-                    'error'   => 'Berkas lampiran praisi tidak valid atau bukan milik tiket permintaan dosen yang sah.',
-                ];
-            } else {
-                $upload = FileUpload::copyExistingFileToDocumentStorage($verifiedAttachmentPath);
-            }
         }
         if (!$upload['success']) {
             $errors['document'] = $upload['error'] ?? 'Berkas tidak valid.';

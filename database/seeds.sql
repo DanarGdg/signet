@@ -1147,8 +1147,8 @@ INSERT INTO documents (
 -- ----------------------------------------------------------------------------
 -- Dokumen Transaksi Sampel Lintas Jurusan (Non-TIK)
 -- ----------------------------------------------------------------------------
--- 18. Sedang Diperiksa TU Mesin (checking_staff)
-(101, 'PGJ-2026-0301', 'Surat Pengantar Magang', 'Permohonan magang di PT Astra Honda Motor', 2,
+-- 18. Sedang Diperiksa TU Prodi D3 Teknik Mesin (checking_staff, memakai SYS-LAINNYA lintas unit)
+(101, 'PGJ-2026-0301', 'Surat Pengantar Magang', 'Permohonan magang di PT Astra Honda Motor', 11,
  4201, 'mahasiswa', 4201, 201, 'pejabat', 'checking_staff', 1, 0,
  'storage/templates/template_pengantar_magang.pdf', NULL, NULL, 'Dibutuhkan segera untuk kelengkapan administrasi industri permesinan', '2026-11-20 08:30:00', '2026-11-20 08:30:00'),
 
@@ -1167,7 +1167,8 @@ INSERT INTO documents (
  4218, 'mahasiswa', 4218, 218, 'pejabat', 'signed', 3, 0,
  'storage/templates/template_pengantar_magang.pdf', '015/PL27.14/PK/2026', NULL, 'Pengajuan magang audit KAP semester 5', '2026-11-15 09:00:00', '2026-11-18 16:30:00')
 ON CONFLICT (id) DO UPDATE SET 
-    submission_code = EXCLUDED.submission_code, 
+    submission_code = EXCLUDED.submission_code,
+    document_type_id = EXCLUDED.document_type_id,
     status = EXCLUDED.status, 
     letter_number = EXCLUDED.letter_number;
 
@@ -1207,8 +1208,8 @@ ON CONFLICT (id) DO UPDATE SET file_path = EXCLUDED.file_path;
 INSERT INTO document_approval_steps (id, document_id, step_order, approver_user_id, role_type, role_label, action_type, signature_marker, status, rejection_reason, decision_note, action_at) VALUES
 -- Dokumen 1 (PGJ-2026-0142: Sedang Diperiksa TU)
 (13, 1, 0, 2, 'staff_tu', 'Staff TU (Pemeriksaan Awal)', 'verify', NULL, 'pending', NULL, NULL, NULL),
-(1, 1, 1, 3, 'verifikator', 'Kaprodi', 'verify', NULL, 'pending', NULL, NULL, NULL),
-(2, 1, 2, 4, 'penandatangan', 'Kajur', 'sign', '{{ttd_1}}', 'pending', NULL, NULL, NULL),
+(1, 1, 1, 3, 'penandatangan', 'Kaprodi', 'sign', '{{ttd_1}}', 'pending', NULL, NULL, NULL),
+(2, 1, 2, 4, 'penandatangan', 'Kajur', 'sign', '{{ttd_2}}', 'pending', NULL, NULL, NULL),
 
 -- Dokumen 2 (PGJ-2026-0153: Menunggu TTD Kajur)
 (14, 2, 0, 2, 'staff_tu', 'Staff TU (Pemeriksaan Awal)', 'verify', NULL, 'approved', NULL, 'Berkas lengkap, diteruskan ke Kaprodi', '2026-10-22 15:00:00'),
@@ -1267,10 +1268,10 @@ INSERT INTO document_approval_steps (id, document_id, step_order, approver_user_
 (11, 17, 1, 3, 'verifikator', 'Kaprodi', 'verify', NULL, 'approved', NULL, 'Disetujui', '2026-10-15 11:00:00'),
 (12, 17, 2, 4, 'penandatangan', 'Kajur', 'sign', '{{ttd_1}}', 'approved', NULL, 'Ditandatangani secara digital', '2026-10-16 09:15:00'),
 
--- Dokumen 101 (PGJ-2026-0301: Sedang Diperiksa TU Mesin)
+-- Dokumen 101 (PGJ-2026-0301: Sedang Diperiksa TU Prodi D3 Teknik Mesin)
 (109, 101, 0, NULL, 'staff_tu', 'Staff TU (Pemeriksaan Awal)', 'verify', NULL, 'pending', NULL, NULL, NULL),
-(101, 101, 1, 2201, 'verifikator', 'Kaprodi', 'verify', NULL, 'pending', NULL, NULL, NULL),
-(102, 101, 2, 2101, 'penandatangan', 'Kajur', 'sign', '{{ttd_1}}', 'pending', NULL, NULL, NULL),
+(101, 101, 1, 2201, 'penandatangan', 'Kaprodi', 'sign', '{{ttd_1}}', 'pending', NULL, NULL, NULL),
+(102, 101, 2, 2101, 'penandatangan', 'Kajur', 'sign', '{{ttd_2}}', 'pending', NULL, NULL, NULL),
 
 -- Dokumen 102 (PGJ-2026-0302: Sedang di Meja Kaprodi Mesin)
 (110, 102, 0, 1201, 'staff_tu', 'Staff TU (Pemeriksaan Awal)', 'verify', NULL, 'approved', NULL, 'Diteruskan ke Kaprodi Mesin', '2026-11-19 11:00:00'),

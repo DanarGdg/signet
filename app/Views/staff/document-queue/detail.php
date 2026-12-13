@@ -20,6 +20,7 @@ $status = $document['status'] ?? 'checking_staff';
 
 // Status labels & badges
 $statusLabels = [
+    'draft'              => 'Draf',
     'submitted'          => 'Perlu Diperiksa',
     'checking_staff'     => 'Diperiksa TU',
     'in_verification'    => 'Menunggu Verifikator',
@@ -833,6 +834,7 @@ $hasNomorSuratMarker = !empty($document['has_letter_number_marker']);
     const pdfSignatureMarkersData = <?= json_encode($pdfSignatureMarkers ?? [], JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_HEX_AMP) ?>;
     const hiddenPdfSignatureMarkersData = <?= json_encode($hiddenPdfSignatureMarkers ?? [], JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_HEX_AMP) ?>;
     const hasScannedPdfFileData = <?= !empty($hasScannedPdfFile) ? 'true' : 'false' ?>;
+    const isSysLainnyaData = <?= $isSysLainnya ? 'true' : 'false' ?>;
     const canStaffHandleDocument = <?= $canStaffHandle ? 'true' : 'false' ?>;
     const documentAcademicUnitId = <?= (int) ($document['applicant_academic_unit_id'] ?? ($submitter['academic_unit_id'] ?? 0)) ?>;
     const staffUnitFallbackName = <?= json_encode(
@@ -848,7 +850,7 @@ $hasNomorSuratMarker = !empty($document['has_letter_number_marker']);
     class FlowBuilder {
         constructor() {
             this.steps = [];
-            this.isSysLainnya = <?= $isSysLainnya ? 'true' : 'false' ?>;
+            this.isSysLainnya = Boolean(typeof isSysLainnyaData !== 'undefined' && isSysLainnyaData);
             this.positions = positionsData || [];
             this.defaultSteps = defaultStepsData && defaultStepsData.length > 0 ? JSON.parse(JSON.stringify(defaultStepsData)) : [];
             this.lecturers = lecturersData || [];

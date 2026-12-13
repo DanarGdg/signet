@@ -161,7 +161,7 @@ class DocumentTemplatesAndApprovalRoutesSeederTest {
      */
     public function testDocumentTemplatesTableHasTenActiveTemplatesWithPreciseUnits(): void {
         $stmt = $this->db->query("
-            SELECT id, document_type_id, academic_unit_id, name, description, file_path, version, uploaded_by, is_active
+            SELECT id, document_type_id, academic_unit_id, name, description, file_path, preview_pdf_path, version, uploaded_by, is_active
             FROM document_templates
             WHERE is_active = 1
             ORDER BY id ASC
@@ -176,52 +176,62 @@ class DocumentTemplatesAndApprovalRoutesSeederTest {
             1 => [
                 'document_type_id' => 2,
                 'academic_unit_id' => 2, // Prodi TI
-                'file_name'        => 'template_pengantar_magang_prodi_TI.pdf',
+                'docx_file_name'   => 'template_pengantar_magang_prodi_TI.docx',
+                'pdf_file_name'    => 'template_pengantar_magang_prodi_TI.pdf',
             ],
             2 => [
                 'document_type_id' => 7,
                 'academic_unit_id' => 3, // Prodi TMD
-                'file_name'        => 'template_pengantar_magang_prodi_TMD.pdf',
+                'docx_file_name'   => 'template_pengantar_magang_prodi_TMD.docx',
+                'pdf_file_name'    => 'template_pengantar_magang_prodi_TMD.pdf',
             ],
             3 => [
                 'document_type_id' => 8,
                 'academic_unit_id' => 4, // Prodi TMJ
-                'file_name'        => 'template_pengantar_magang_prodi_TMJ.pdf',
+                'docx_file_name'   => 'template_pengantar_magang_prodi_TMJ.docx',
+                'pdf_file_name'    => 'template_pengantar_magang_prodi_TMJ.pdf',
             ],
             4 => [
                 'document_type_id' => 9,
                 'academic_unit_id' => 5, // Prodi RKS
-                'file_name'        => 'template_pengantar_magang_prodi_RKS.pdf',
+                'docx_file_name'   => 'template_pengantar_magang_prodi_RKS.docx',
+                'pdf_file_name'    => 'template_pengantar_magang_prodi_RKS.pdf',
             ],
             5 => [
                 'document_type_id' => 10,
                 'academic_unit_id' => 6, // Prodi TKJ
-                'file_name'        => 'template_pengantar_magang_prodi_TKJ.pdf',
+                'docx_file_name'   => 'template_pengantar_magang_prodi_TKJ.docx',
+                'pdf_file_name'    => 'template_pengantar_magang_prodi_TKJ.pdf',
             ],
             6 => [
                 'document_type_id' => 1,
                 'academic_unit_id' => 1, // JTIK Bersama
-                'file_name'        => 'template_surat_aktif_jtik.pdf',
+                'docx_file_name'   => 'template_surat_aktif_jtik.docx',
+                'pdf_file_name'    => 'template_surat_aktif_jtik.pdf',
             ],
             7 => [
                 'document_type_id' => 6,
                 'academic_unit_id' => 1, // JTIK Bersama
-                'file_name'        => 'template_rekomendasi_lomba_jtik.pdf',
+                'docx_file_name'   => 'template_rekomendasi_lomba_jtik.docx',
+                'pdf_file_name'    => 'template_rekomendasi_lomba_jtik.pdf',
             ],
             8 => [
                 'document_type_id' => 3,
                 'academic_unit_id' => 1, // JTIK Bersama
-                'file_name'        => 'template_persetujuan_mbkm_jtik.pdf',
+                'docx_file_name'   => 'template_persetujuan_mbkm_jtik.docx',
+                'pdf_file_name'    => 'template_persetujuan_mbkm_jtik.pdf',
             ],
             9 => [
                 'document_type_id' => 4,
                 'academic_unit_id' => 1, // JTIK Bersama
-                'file_name'        => 'template_persetujuan_ta_jtik.pdf',
+                'docx_file_name'   => 'template_persetujuan_ta_jtik.docx',
+                'pdf_file_name'    => 'template_persetujuan_ta_jtik.pdf',
             ],
             10 => [
                 'document_type_id' => 5,
                 'academic_unit_id' => 1, // JTIK Bersama
-                'file_name'        => 'template_bebas_pustaka_mandiri.pdf',
+                'docx_file_name'   => 'template_bebas_pustaka_mandiri.docx',
+                'pdf_file_name'    => 'template_bebas_pustaka_mandiri.pdf',
             ],
         ];
 
@@ -245,14 +255,24 @@ class DocumentTemplatesAndApprovalRoutesSeederTest {
                 throw new RuntimeException("Template ID {$id} memiliki academic_unit_id {$tmpl['academic_unit_id']}, diharapkan {$exp['academic_unit_id']}.");
             }
 
-            $expectedPath = 'storage/templates/' . $exp['file_name'];
-            if ($tmpl['file_path'] !== $expectedPath) {
-                throw new RuntimeException("Template ID {$id} memiliki file_path '{$tmpl['file_path']}', diharapkan '{$expectedPath}'.");
+            $expectedDocxPath = 'storage/templates/' . $exp['docx_file_name'];
+            if ($tmpl['file_path'] !== $expectedDocxPath) {
+                throw new RuntimeException("Template ID {$id} memiliki file_path '{$tmpl['file_path']}', diharapkan '{$expectedDocxPath}'.");
             }
 
-            $physicalPath = $this->basePath . '/' . $tmpl['file_path'];
-            if (!file_exists($physicalPath)) {
-                throw new RuntimeException("Berkas fisik template untuk ID {$id} tidak ditemukan di {$physicalPath}");
+            $expectedPdfPath = 'storage/templates/' . $exp['pdf_file_name'];
+            if (($tmpl['preview_pdf_path'] ?? '') !== $expectedPdfPath) {
+                throw new RuntimeException("Template ID {$id} memiliki preview_pdf_path '" . ($tmpl['preview_pdf_path'] ?? '') . "', diharapkan '{$expectedPdfPath}'.");
+            }
+
+            $physicalDocxPath = $this->basePath . '/' . $tmpl['file_path'];
+            if (!file_exists($physicalDocxPath)) {
+                throw new RuntimeException("Berkas fisik DOCX template untuk ID {$id} tidak ditemukan di {$physicalDocxPath}");
+            }
+
+            $physicalPdfPath = $this->basePath . '/' . $tmpl['preview_pdf_path'];
+            if (!file_exists($physicalPdfPath)) {
+                throw new RuntimeException("Berkas fisik PDF pratinjau template untuk ID {$id} tidak ditemukan di {$physicalPdfPath}");
             }
         }
     }
@@ -414,7 +434,7 @@ class DocumentTemplatesAndApprovalRoutesSeederTest {
      */
     public function testSeededTemplatesMatchPhysicalPdfMarkersViaRealPdfEngine(): void {
         $stmt = $this->db->query("
-            SELECT tv.template_id, tv.file_path, tv.system_placeholders, dt.system_placeholders AS dt_placeholders
+            SELECT tv.template_id, tv.file_path, tv.preview_pdf_path, tv.system_placeholders, dt.system_placeholders AS dt_placeholders
             FROM document_template_versions tv
             JOIN document_templates t ON t.id = tv.template_id
             JOIN document_types dt ON dt.id = t.document_type_id
@@ -440,12 +460,22 @@ class DocumentTemplatesAndApprovalRoutesSeederTest {
                 );
             }
 
-            $absPath = $this->basePath . '/' . ltrim((string) $row['file_path'], '/');
-            $scan = \App\Helpers\PdfSigner::scanMarkers($absPath, $expected);
+            $absPdfPath = $this->basePath . '/' . ltrim((string) ($row['preview_pdf_path'] ?? ''), '/');
+            $scan = \App\Helpers\PdfSigner::scanMarkers($absPdfPath, $expected);
             if (($scan['status'] ?? '') !== 'success' || empty($scan['has_markers'])) {
                 throw new RuntimeException(
-                    "PDF fisik template ID {$row['template_id']} tidak memuat seluruh metadata system_placeholders: " .
+                    "PDF pratinjau fisik template ID {$row['template_id']} tidak memuat seluruh metadata system_placeholders: " .
                     json_encode($scan['missing'] ?? $scan)
+                );
+            }
+
+            $absDocxPath = $this->basePath . '/' . ltrim((string) $row['file_path'], '/');
+            $docxMarkers = \App\Helpers\FileUpload::extractDocxMarkers($absDocxPath);
+            $missingDocx = array_values(array_diff($expected, $docxMarkers));
+            if ($missingDocx !== []) {
+                throw new RuntimeException(
+                    "DOCX fisik template ID {$row['template_id']} tidak memuat seluruh metadata system_placeholders: " .
+                    json_encode($missingDocx)
                 );
             }
         }

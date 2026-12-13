@@ -700,17 +700,33 @@ PHP, '.tmp_t06_dt_destroy_');
             }
         };
 
-        // 1. Seeded PDF template (ID 1) harus dikirim sebagai application/pdf dengan ekstensi .pdf
+        // 1a. Seeded template (ID 1) unduhan default (DOCX utama, ADR-0023)
+        $_GET = [];
         $controller->capturedHeaders = [];
         $controller->download(new Request(), new Response(), '1');
+        $headersDocx = implode("\n", $controller->capturedHeaders);
+        $this->assertTrue(
+            str_contains($headersDocx, 'Content-Type: application/vnd.openxmlformats-officedocument.wordprocessingml.document'),
+            'download(1) default harus mengirim Content-Type DOCX. Header: ' . $headersDocx
+        );
+        $this->assertTrue(
+            preg_match('/Content-Disposition:\s*attachment;\s*filename="[^"]+\.docx"/i', $headersDocx) === 1,
+            'download(1) default harus mengirim ekstensi .docx pada Content-Disposition. Header: ' . $headersDocx
+        );
+
+        // 1b. Seeded template (ID 1) dengan ?format=pdf harus dikirim sebagai application/pdf dengan ekstensi .pdf
+        $_GET = ['format' => 'pdf'];
+        $controller->capturedHeaders = [];
+        $controller->download(new Request(), new Response(), '1');
+        $_GET = [];
         $headersPdf = implode("\n", $controller->capturedHeaders);
         $this->assertTrue(
             str_contains($headersPdf, 'Content-Type: application/pdf'),
-            'download(1) untuk berkas PDF harus mengirim Content-Type: application/pdf. Header: ' . $headersPdf
+            'download(1)?format=pdf harus mengirim Content-Type: application/pdf. Header: ' . $headersPdf
         );
         $this->assertTrue(
             preg_match('/Content-Disposition:\s*attachment;\s*filename="[^"]+\.pdf"/i', $headersPdf) === 1,
-            'download(1) untuk berkas PDF harus mengirim ekstensi .pdf pada Content-Disposition. Header: ' . $headersPdf
+            'download(1)?format=pdf harus mengirim ekstensi .pdf pada Content-Disposition. Header: ' . $headersPdf
         );
 
         // 2. Versi PDF dengan file_name kosong & versi DOCX dengan karakter berbahaya pada file_name

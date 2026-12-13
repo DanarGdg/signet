@@ -39,7 +39,21 @@ class DosenPerluTindakanTimelineTest {
         }
     }
 
-    public function runAll(): void {
+    public function runAll(): array {
+        try {
+            $this->testTimelineStepNumberingAndModelContract();
+            return ['testTimelineStepNumberingAndModelContract' => ['passed' => true, 'error' => null]];
+        } catch (\Throwable $e) {
+            return [
+                'testTimelineStepNumberingAndModelContract' => [
+                    'passed' => false,
+                    'error'  => $e->getMessage() . ' (' . basename($e->getFile()) . ':' . $e->getLine() . ')',
+                ],
+            ];
+        }
+    }
+
+    public function testTimelineStepNumberingAndModelContract(): void {
         $doc = [
             'id'               => 101,
             'title'            => 'Surat Keterangan Aktif',

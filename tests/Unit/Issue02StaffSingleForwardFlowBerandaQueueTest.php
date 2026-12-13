@@ -430,14 +430,14 @@ PHP, '.tmp_i02_other_cr_');
     }
 
     public function testPengalihanKeStaffTuWithFunctionalLecturerAndSingleTtdLoadsAndSavesCleanly(): void {
-        // Dokumen Pengajuan Bebas Template (document_type_id NULL / langsung_dosen dialihkan ke Staff TU) dengan {{ttd}} tunggal
+        // Dokumen Pengajuan Langsung ke Dosen (ACC-TA) yang dialihkan ke Staff TU (ADR-0014 & ADR-0021) dengan {{ttd}} tunggal
         $relPdf = $this->createStoredPdf([
             ['text' => '{{ttd}}', 'x' => 100, 'y' => 520],
         ]);
-        $sysLainnyaId = (int) $this->db->query("SELECT id FROM document_types WHERE code = 'SYS-LAINNYA-DOSEN' LIMIT 1")->fetchColumn();
-        $this->assertTrue($sysLainnyaId > 0, 'Jenis dokumen SYS-LAINNYA-DOSEN harus tersedia di database.');
+        $accTaId = (int) $this->db->query("SELECT id FROM document_types WHERE code = 'ACC-TA' LIMIT 1")->fetchColumn();
+        $this->assertTrue($accTaId > 0, 'Jenis dokumen ACC-TA harus tersedia di database.');
         $docId = $this->insertTempDocument([
-            'document_type_id'           => $sysLainnyaId,
+            'document_type_id'           => $accTaId,
             'applicant_academic_unit_id' => 2,
             'route_type'                 => 'pejabat',
             'status'                     => 'checking_staff',
@@ -550,6 +550,7 @@ const lecturersData = [{ user_id: 5, name: 'Dr. Budi' }];
 const pdfSignatureMarkersData = ['{{ttd_1}}'];
 const hiddenPdfSignatureMarkersData = [];
 const hasScannedPdfFileData = true;
+const isSysLainnyaData = false;
 const document = { getElementById: () => null };
 
 {$classCode}
@@ -673,12 +674,74 @@ PHP, '.tmp_i02_sub_jur_');
             'Kegagalan simpan DB pada store() harus menjaga old_input agar isian pengguna tidak hilang.'
         );
 
-        // 3. Prefilled file path hidden input tidak dirender saat ada errors['document']
+        // 3. Uji runtime pemulihan formulir saat validasi berkas gagal (mengabaikan legacy prefilled_file_path & menjaga old_input)
+        $tmpTxt = sys_get_temp_dir() . '/issue02_invalid_upload_' . bin2hex(random_bytes(4)) . '.txt';
+        file_put_contents($tmpTxt, 'bukan berkas pdf');
+        $this->cleanupFiles[] = $tmpTxt;
+        $tmpTxtExport = var_export($tmpTxt, true);
+
+        $recoveryRes = IsolatedPhpRunner::run(<<<PHP
+\$_SERVER['REQUEST_METHOD'] = 'POST';
+\\App\\Helpers\\Session::set('user_id', 1002);
+\\App\\Helpers\\Session::set('role', 'staff_tu');
+\\App\\Helpers\\Session::set('user', ['id' => 1002, 'name' => 'Staff TI', 'role' => 'staff_tu', 'academic_unit_id' => 2]);
+\$token = \\App\\Helpers\\SubmissionIdempotency::issue('staff');
+\$_POST = [
+    'submission_token'    => \$token,
+    'title'               => 'Judul Pemulihan Form Uji',
+    'notes'               => 'Catatan tetap tersimpan',
+    'subject_type'        => 'internal',
+    'document_type_id'    => 2,
+    'declaration'         => '1',
+    'prefilled_file_path' => 'storage/templates/template_pengantar_magang_prodi_TI.pdf',
+    'route_steps'         => json_encode([['position_id' => 2, 'action' => 'sign']]),
+];
+\$_FILES = [
+    'document' => [
+        'name'     => 'bukan_pdf.txt',
+        'type'     => 'text/plain',
+        'tmp_name' => {$tmpTxtExport},
+        'error'    => UPLOAD_ERR_OK,
+        'size'     => filesize({$tmpTxtExport}),
+    ],
+];
+\$controller = new class extends \\App\\Controllers\\Staff\\SubmissionController {
+    public string \$redirectedTo = '';
+    public function redirect(string \$url): void {
+        \$this->redirectedTo = \$url;
+    }
+};
+\$controller->store(new \\Core\\Request(), new \\Core\\Response());
+\$errors = \\App\\Helpers\\Session::get('form_errors') ?? [];
+\$oldInput = \\App\\Helpers\\Session::get('old_input') ?? [];
+ob_start();
+\$_SERVER['REQUEST_METHOD'] = 'GET';
+\$controller->create(new \\Core\\Request(), new \\Core\\Response());
+\$createHtml = (string) ob_get_clean();
+echo json_encode([
+    'redirect'          => \$controller->redirectedTo,
+    'doc_error'         => \$errors['document'] ?? null,
+    'old_title'         => \$oldInput['title'] ?? null,
+    'has_prefilled_old' => array_key_exists('prefilled_file_path', \$oldInput),
+    'html_has_title'    => str_contains(\$createHtml, 'Judul Pemulihan Form Uji'),
+    'html_has_prefill'  => str_contains(\$createHtml, 'name="prefilled_file_path"'),
+]);
+PHP, '.tmp_i02_form_recovery_');
+
+        $recoveryJson = json_decode(trim($recoveryRes['stdout']), true);
+        $this->assertTrue(is_array($recoveryJson), 'Uji runtime pemulihan formulir harus menghasilkan JSON valid. Out: ' . $recoveryRes['stdout'] . ' Err: ' . $recoveryRes['stderr']);
         $this->assertTrue(
-            str_contains($createSrc, "!empty(\$prefilledFile) && empty(\$errors['document'])")
-            && substr_count($createSrc, "!empty(\$prefilledFile) && empty(\$errors['document'])") >= 3,
-            'create.php harus membersihkan input hidden prefilled_file_path saat terjadi galat validasi berkas.'
+            str_contains((string) ($recoveryJson['redirect'] ?? ''), '/staff/submissions/create'),
+            'store() harus mengarahkan kembali ke /staff/submissions/create saat validasi berkas gagal.'
         );
+        $this->assertTrue(
+            !empty($recoveryJson['doc_error']),
+            'store() harus menetapkan errors[document] dan tidak mundur ke legacy prefilled_file_path.'
+        );
+        $this->assertSame('Judul Pemulihan Form Uji', $recoveryJson['old_title'] ?? null, 'old_input harus mempertahankan isian pengguna saat gagal validasi.');
+        $this->assertSame(false, $recoveryJson['has_prefilled_old'] ?? null, 'old_input tidak boleh menyimpan prefilled_file_path.');
+        $this->assertSame(true, $recoveryJson['html_has_title'] ?? null, 'Render ulang create() harus memulihkan nilai judul dari old_input.');
+        $this->assertSame(false, $recoveryJson['html_has_prefill'] ?? null, 'create() tidak boleh merender input hidden prefilled_file_path.');
 
         // 4. Validasi klien memblokir submit saat pemindaian penanda belum lolos atau masih berjalan
         $validatePos = strpos($jsSrc, 'function validate()');

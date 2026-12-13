@@ -67,6 +67,10 @@ _Avoid_: Departemen, fakultas, divisi, prodi (sebagai istilah generik unit)
 Klasifikasi master surat resmi yang menentukan cakupan jalur pengajuan, template berkas, dan blueprint alur persetujuan standar.
 _Avoid_: Tipe surat, kategori dokumen
 
+**Template Dokumen**:
+Berkas contoh surat baku milik suatu **Jenis Dokumen** yang disediakan dalam format **DOCX** dan **PDF** agar pemohon dapat memilih format paling nyaman untuk disunting (serta pratinjau langsung di peramban), sebelum hasil akhirnya diunggah sebagai PDF pada saat pengajuan.
+_Avoid_: File master surat, contoh PDF tunggal, blangko mentah
+
 **Rute Persetujuan Default**:
 Rantai tahapan verifikasi dan penandatanganan standar yang diwariskan dari master Jenis Dokumen saat pengajuan baru dibuat.
 _Avoid_: Template alur, workflow master

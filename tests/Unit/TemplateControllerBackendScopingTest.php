@@ -260,9 +260,11 @@ class TemplateControllerBackendScopingTest {
     private function invokeTemplateEndpointIsolated(
         string $method,
         string $templateId,
-        bool $captureStatus = false
+        bool $captureStatus = false,
+        array $query = []
     ): array {
         $idExport = var_export($templateId, true);
+        $queryExport = var_export($query, true);
 
         if ($captureStatus) {
             $callBlock = <<<PHP
@@ -277,6 +279,7 @@ PHP;
 
         return IsolatedPhpRunner::run(<<<PHP
 \$_SERVER['REQUEST_METHOD'] = 'GET';
+\$_GET = {$queryExport};
 \App\Helpers\Session::set('user_id', 1);
 \App\Helpers\Session::set('user', ['id' => 1, 'role' => 'mahasiswa', 'academic_unit_id' => 2]);
 \$controller = new \App\Controllers\Mahasiswa\TemplateController();
@@ -308,13 +311,15 @@ PHP, '.tmp_tpl_stream_');
         string $templateId,
         string $expectedMime,
         string $expectedDisposition,
-        string $expectedBytes
+        string $expectedBytes,
+        array $query = []
     ): void {
-        $_GET = [];
+        $_GET = $query;
         $_SERVER['REQUEST_METHOD'] = 'GET';
         $controller->capturedHeaders = [];
         $controller->capturedBytes = '';
         $controller->$method(new Request(), new Response(), $templateId);
+        $_GET = [];
 
         $headers = implode("\n", $controller->capturedHeaders);
         if (!str_contains($headers, 'Content-Type: ' . $expectedMime)) {
@@ -339,9 +344,9 @@ PHP, '.tmp_tpl_stream_');
     }
 
     /**
-     * Memastikan pratinjau inline (/templates/{id}/preview) mengirim Content-Type: application/pdf,
-     * Content-Disposition: inline, dan byte berkas yang identik dengan berkas unduhan (/download)
-     * untuk Magang (ID 1), REC-LOMBA (ID 7), dan SBM-01 (ID 10).
+     * Memastikan pratinjau inline (/templates/{id}/preview) mengirim Content-Type: application/pdf
+     * yang identik dengan /download?format=pdf, sedangkan /download default mengirim berkas DOCX
+     * untuk Magang (ID 1), REC-LOMBA (ID 7), dan SBM-01 (ID 10) (ADR-0023).
      */
     public function testInlinePreviewStreamsPdfIdenticalToDownloadForMagangLombaAndSbm(): void {
         $_SESSION['user'] = [
@@ -351,23 +356,38 @@ PHP, '.tmp_tpl_stream_');
         ];
 
         $controller = $this->createCapturingController();
+        $docxMime = 'application/vnd.openxmlformats-officedocument.wordprocessingml.document';
 
-        foreach (SeededTemplateFixtures::SEEDED_PDF_TEMPLATES as $templateId => $expectedFileName) {
-            $diskPath = BASE_PATH . '/storage/templates/' . $expectedFileName;
-            $expectedBytes = file_get_contents($diskPath) ?: '';
-            if (!str_starts_with($expectedBytes, '%PDF-')) {
-                throw new RuntimeException("Berkas referensi {$expectedFileName} tidak valid.");
+        foreach (SeededTemplateFixtures::SEEDED_PDF_TEMPLATES as $templateId => $expectedPdfName) {
+            $pdfDiskPath = BASE_PATH . '/storage/templates/' . $expectedPdfName;
+            $expectedPdfBytes = file_get_contents($pdfDiskPath) ?: '';
+            if (!str_starts_with($expectedPdfBytes, '%PDF-')) {
+                throw new RuntimeException("Berkas referensi PDF {$expectedPdfName} tidak valid.");
             }
 
-            $this->assertStreamResponse($controller, 'preview', (string) $templateId, 'application/pdf', 'inline', $expectedBytes);
-            $this->assertStreamResponse($controller, 'download', (string) $templateId, 'application/pdf', 'attachment', $expectedBytes);
+            $expectedDocxName = SeededTemplateFixtures::SEEDED_DOCX_TEMPLATES[$templateId];
+            $docxDiskPath = BASE_PATH . '/storage/templates/' . $expectedDocxName;
+            $expectedDocxBytes = file_get_contents($docxDiskPath) ?: '';
+            if (!str_starts_with($expectedDocxBytes, 'PK')) {
+                throw new RuntimeException("Berkas referensi DOCX {$expectedDocxName} tidak valid.");
+            }
+
+            $this->assertStreamResponse($controller, 'preview', (string) $templateId, 'application/pdf', 'inline', $expectedPdfBytes);
+            $this->assertStreamResponse($controller, 'download', (string) $templateId, 'application/pdf', 'attachment', $expectedPdfBytes, ['format' => 'pdf']);
+            $this->assertStreamResponse($controller, 'download', (string) $templateId, $docxMime, 'attachment', $expectedDocxBytes);
         }
 
         // Verifikasi streaming stdout nyata end-to-end melalui proses PHP terisolasi untuk ID 7 (REC-LOMBA)
         $resPreview = $this->invokeTemplateEndpointIsolated('preview', '7');
-        $resDownload = $this->invokeTemplateEndpointIsolated('download', '7');
-        if (!str_starts_with($resPreview['stdout'], '%PDF-') || $resPreview['stdout'] !== $resDownload['stdout']) {
-            throw new RuntimeException("Output byte streaming preview(7) harus valid PDF dan identik dengan download(7).");
+        $resDownloadPdf = $this->invokeTemplateEndpointIsolated('download', '7', false, ['format' => 'pdf']);
+        $resDownloadDocx = $this->invokeTemplateEndpointIsolated('download', '7');
+        $docx7Disk = file_get_contents(BASE_PATH . '/storage/templates/' . SeededTemplateFixtures::SEEDED_DOCX_TEMPLATES[7]) ?: '';
+
+        if (!str_starts_with($resPreview['stdout'], '%PDF-') || $resPreview['stdout'] !== $resDownloadPdf['stdout']) {
+            throw new RuntimeException("Output byte streaming preview(7) harus valid PDF dan identik dengan download(7)?format=pdf.");
+        }
+        if (!str_starts_with($resDownloadDocx['stdout'], 'PK') || $resDownloadDocx['stdout'] !== $docx7Disk) {
+            throw new RuntimeException("Output byte streaming download(7) default harus valid DOCX dan identik dengan berkas fisik.");
         }
     }
 

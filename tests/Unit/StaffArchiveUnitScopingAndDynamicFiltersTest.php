@@ -711,35 +711,36 @@ PHP, '.tmp_archive_drw_');
                 throw new RuntimeException('Dropdown doc_type tidak ditemukan untuk Staff TU Prodi TI.');
             }
             foreach ([
-                '1' => 'Surat Keterangan Mahasiswa Aktif',
-                '2' => 'Surat Pengantar Magang — TI',
-                '3' => 'Surat Persetujuan MBKM',
-                '6' => 'Surat Rekomendasi Lomba',
+                '1'  => 'Surat Keterangan Mahasiswa Aktif',
+                '2'  => 'Surat Pengantar Magang — TI',
+                '3'  => 'Surat Persetujuan MBKM',
+                '6'  => 'Surat Rekomendasi Lomba',
+                '11' => 'Pengajuan Bebas Template (Lainnya)',
             ] as $dtId => $dtName) {
                 if (($tiDocTypes[$dtId] ?? null) !== $dtName) {
                     throw new RuntimeException("Dropdown doc_type Staff TU Prodi TI harus memuat [{$dtId} => '{$dtName}'], didapat: " . json_encode($tiDocTypes));
                 }
             }
-            foreach (['7', '8', '9', '10', '4', '5', '11'] as $forbiddenId) {
+            foreach (['7', '8', '9', '10', '4', '5'] as $forbiddenId) {
                 if (array_key_exists($forbiddenId, $tiDocTypes)) {
                     throw new RuntimeException("Dropdown doc_type Staff TU Prodi TI tidak boleh memuat jenis ID {$forbiddenId} ({$tiDocTypes[$forbiddenId]}).");
                 }
             }
 
-            // 2. Staff TU Jurusan JTIK (1001): dropdown Jenis Dokumen mencakup JTIK + 5 prodi anaknya, tanpa non-pejabat/SYS-LAINNYA
+            // 2. Staff TU Jurusan JTIK (1001): dropdown Jenis Dokumen mencakup JTIK + 5 prodi anaknya + SYS-LAINNYA (ADR-0021), tanpa non-pejabat
             $jtikHtml = $this->renderArchiveIndexHtml(1001, ['year' => '2025', 'search' => $tag]);
             $jtikDocTypes = $this->extractSelectOptions($jtikHtml, 'doc_type');
             if ($jtikDocTypes === null) {
                 throw new RuntimeException('Dropdown doc_type tidak ditemukan untuk Staff TU Jurusan JTIK.');
             }
-            foreach (['1', '2', '3', '6', '7', '8', '9', '10'] as $expectedId) {
+            foreach (['1', '2', '3', '6', '7', '8', '9', '10', '11'] as $expectedId) {
                 if (!array_key_exists($expectedId, $jtikDocTypes)) {
                     throw new RuntimeException("Dropdown doc_type Staff TU Jurusan JTIK seharusnya memuat jenis ID {$expectedId}.");
                 }
             }
-            foreach (['4', '5', '11'] as $forbiddenId) {
+            foreach (['4', '5'] as $forbiddenId) {
                 if (array_key_exists($forbiddenId, $jtikDocTypes)) {
-                    throw new RuntimeException("Dropdown doc_type Staff TU Jurusan JTIK tidak boleh memuat jenis non-pejabat/sistem ID {$forbiddenId}.");
+                    throw new RuntimeException("Dropdown doc_type Staff TU Jurusan JTIK tidak boleh memuat jenis non-pejabat ID {$forbiddenId}.");
                 }
             }
 

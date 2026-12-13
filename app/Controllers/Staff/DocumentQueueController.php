@@ -96,10 +96,11 @@ class DocumentQueueController extends Controller {
     /**
      * Memvalidasi hak akses pratinjau/unduhan dokumen untuk seluruh peran:
      * - tanda_tangan_mandiri (ADR-0015): eksklusif pemilik (created_by), menolak Staff TU & Master Admin (403)
+     * - draft: eksklusif Pembuat Dokumen (created_by), menolak seluruh peran lain termasuk Staff TU non-pembuat & Master Admin (403)
      * - staff_tu: menolak langsung_dosen yang belum dialihkan; sesuai lingkup unit akademik atau pembuat dokumen
      * - mahasiswa: hanya dokumen miliknya (created_by / applicant_user_id)
      * - dosen: dokumen miliknya, ditugaskan pada tahapan persetujuan, atau pernah dialihkan ke Staff TU (ADR-0014)
-     * - master_admin: diizinkan selain tanda_tangan_mandiri
+     * - master_admin: diizinkan selain tanda_tangan_mandiri dan draft non-pembuat
      */
     private function documentAccessDenied(int $documentId, array $doc, array $user): bool {
         $userId = (int) ($user['id'] ?? Session::get('user_id') ?? 0);
@@ -112,6 +113,11 @@ class DocumentQueueController extends Controller {
 
         // ADR-0015: Dokumen Tanda Tangan Mandiri bersifat privat eksklusif pemilik (menolak Staff TU & Master Admin)
         if ($routeType === 'tanda_tangan_mandiri') {
+            return (int) ($doc['created_by'] ?? 0) !== $userId;
+        }
+
+        // Dokumen berstatus draft bersifat privat eksklusif bagi Pembuat Dokumen sebelum dikirim
+        if ((string) ($doc['status'] ?? '') === 'draft') {
             return (int) ($doc['created_by'] ?? 0) !== $userId;
         }
 
@@ -275,7 +281,10 @@ class DocumentQueueController extends Controller {
             return;
         }
 
-        if ($this->staffScopeDenied($docId, $user, enforceQueueScope: true)) {
+        $actorId = (int) ($user['id'] ?? Session::get('user_id') ?? 0);
+        $isDraftNonCreator = ((string) ($doc['status'] ?? '') === 'draft')
+            && ((int) ($doc['created_by'] ?? 0) !== $actorId);
+        if ($isDraftNonCreator || $this->staffScopeDenied($docId, $user, enforceQueueScope: true)) {
             $response->status(403)->json([
                 'success' => false,
                 'message' => 'Akses ditolak. Dokumen berada di luar lingkup antrean unit Anda.',
@@ -320,7 +329,10 @@ class DocumentQueueController extends Controller {
             return;
         }
 
-        if ($this->staffScopeDenied($docId, $user, enforceQueueScope: true)) {
+        $actorId = (int) ($user['id'] ?? Session::get('user_id') ?? 0);
+        $isDraftNonCreator = ((string) ($doc['status'] ?? '') === 'draft')
+            && ((int) ($doc['created_by'] ?? 0) !== $actorId);
+        if ($isDraftNonCreator || $this->staffScopeDenied($docId, $user, enforceQueueScope: true)) {
             $response->setStatusCode(403);
             $this->render('errors.403', [], 'none');
             return;
