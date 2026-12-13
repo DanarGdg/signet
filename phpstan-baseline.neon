@@ -1,0 +1,43 @@
+parameters:
+	ignoreErrors:
+		-
+			message: '#^Variable \$docIds in empty\(\) always exists and is not falsy\.$#'
+			identifier: empty.variable
+			count: 2
+			path: app/Models/Document.php
+
+		-
+			message: '#^Offset ''file_ext'' does not exist on array\{file_name\: string, file_format_label\: string, can_preview_inline\: bool, file_size_kb\: int, file_size_formatted\: string\}\.$#'
+			identifier: offsetAccess.notFound
+			count: 1
+			path: app/Models/DocumentTemplate.php
+
+		-
+			message: '#^Offset ''has_preview_pdf'' does not exist on array\{file_name\: string, file_format_label\: string, can_preview_inline\: bool, file_size_kb\: int, file_size_formatted\: string\}\.$#'
+			identifier: offsetAccess.notFound
+			count: 1
+			path: app/Models/DocumentTemplate.php
+
+		-
+			message: '#^PHPDoc tag @param references unknown parameter\: \$docTypeUnitIds$#'
+			identifier: parameter.notFound
+			count: 1
+			path: app/Models/PermintaanDosen.php
+
+		-
+			message: '#^PHPDoc tag @param references unknown parameter\: \$jurusanUnitIds$#'
+			identifier: parameter.notFound
+			count: 2
+			path: app/Models/PermintaanDosen.php
+
+		-
+			message: '#^Parameter &\$params by\-ref type of method App\\Models\\PermintaanDosen\:\:buildJurusanScopeSql\(\) expects array\<string, mixed\>, array\<int\|string, mixed\> given\.$#'
+			identifier: parameterByRef.type
+			count: 1
+			path: app/Models/PermintaanDosen.php
+
+		-
+			message: '#^Variable \$affiliationUnitIds might not be defined\.$#'
+			identifier: variable.undefined
+			count: 1
+			path: app/Models/User.php
