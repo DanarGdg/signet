@@ -44,12 +44,13 @@ class StaffSubmissionSysLainnyaFromRequestTest {
     public function runAll(): array {
         $results = [];
         $methods = [
-            'testCreateShowsAndAutoSelectsLainnyaOnlyForActiveLainnyaTicket',
-            'testStoreRejectsSysLainnyaOutsideLainnyaTicketContext',
+            'testCreateAlwaysShowsLainnyaAtEndAndAutoSelectsOnlyForLainnyaTicket',
+            'testRegularSysLainnyaValidatePdfAndStoreForAllSubjectTypesAndBatchExclusion',
             'testStoreAndValidatePdfAcceptSysLainnyaWithOptionalQrAndNomorSuratMarkers',
             'testHistoricalCategoryLainnyaTicketWithNonSysDocTypeIdSupportsCreateValidateAndStore',
             'testFinalizationSignedUpdatesTicketToSelesaiWithAndWithoutNomorSurat',
             'testRejectAndWithdrawResetLainnyaTicketToBaruWithNullDocument',
+            'testTemplateFieldHiddenAndResetWhenSysLainnyaSelected',
         ];
 
         foreach ($methods as $method) {
@@ -190,14 +191,26 @@ class StaffSubmissionSysLainnyaFromRequestTest {
         return ['id' => $id, 'request_code' => $code];
     }
 
-    private function renderCreate(int $staffUid, ?int $fromRequestId = null): string {
+    /**
+     * @param array<string, mixed> $oldInput
+     * @param array<string, string> $formErrors
+     */
+    private function renderCreate(int $staffUid, ?int $fromRequestId = null, array $oldInput = [], array $formErrors = []): string {
         $getAssign = $fromRequestId !== null ? "\$_GET = ['from_request' => '{$fromRequestId}'];" : "\$_GET = [];";
+        $oldExport = var_export($oldInput, true);
+        $errExport = var_export($formErrors, true);
         $res = IsolatedPhpRunner::run(<<<PHP
 \$_SERVER['REQUEST_METHOD'] = 'GET';
 {$getAssign}
 \\App\\Helpers\\Session::set('user_id', {$staffUid});
 \\App\\Helpers\\Session::set('role', 'staff_tu');
 \\App\\Helpers\\Session::set('user', ['id' => {$staffUid}, 'role' => 'staff_tu', 'name' => 'Staff TU']);
+if ({$oldExport} !== []) {
+    \\App\\Helpers\\Session::set('old_input', {$oldExport});
+}
+if ({$errExport} !== []) {
+    \\App\\Helpers\\Session::set('form_errors', {$errExport});
+}
 ob_start();
 (new \\App\\Controllers\\Staff\\SubmissionController())->create(new \\Core\\Request(), new \\Core\\Response());
 echo ob_get_clean();
@@ -208,8 +221,26 @@ PHP);
         return $res['stdout'];
     }
 
-    public function testCreateShowsAndAutoSelectsLainnyaOnlyForActiveLainnyaTicket(): void {
+    public function testCreateAlwaysShowsLainnyaAtEndAndAutoSelectsOnlyForLainnyaTicket(): void {
         $fx = $this->resolveFixtures();
+
+        $staffProdiUid = (int) $this->db->query(
+            "SELECT s.user_id
+               FROM staff s
+               JOIN academic_units au ON s.academic_unit_id = au.id
+              WHERE au.type = 'prodi' AND au.parent_id = 1
+              ORDER BY s.user_id ASC
+              LIMIT 1"
+        )->fetchColumn();
+        $staffJurusanUid = (int) $this->db->query(
+            "SELECT s.user_id
+               FROM staff s
+               JOIN academic_units au ON s.academic_unit_id = au.id
+              WHERE au.type = 'jurusan' AND au.id = 1
+              ORDER BY s.user_id ASC
+              LIMIT 1"
+        )->fetchColumn();
+        $this->assertTrue($staffProdiUid > 0 && $staffJurusanUid > 0, 'Fixture Staff TU Prodi dan Staff TU Jurusan JTIK harus tersedia.');
 
         $lainnyaTicket = $this->insertTempTicket(
             $fx['sys_lainnya_id'],
@@ -222,29 +253,62 @@ PHP);
             'Permohonan Surat Tugas Reguler'
         );
 
-        // (a) from_request ke tiket Lainnya -> opsi Lainnya (Bebas Template) muncul & terpilih otomatis
+        $extractOptions = function (string $html): array {
+            if (!preg_match('/<select[^>]*id="ssDocumentType"[^>]*>(.*?)<\/select>/si', $html, $m)) {
+                throw new RuntimeException('Dropdown #ssDocumentType tidak ditemukan.');
+            }
+            $opts = [];
+            if (preg_match_all('/<option\s+value="([^"]*)"([^>]*)>(.*?)<\/option>/si', $m[1], $matches, PREG_SET_ORDER)) {
+                foreach ($matches as $row) {
+                    if (trim($row[1]) === '') {
+                        continue;
+                    }
+                    $opts[] = [
+                        'id'       => (int) $row[1],
+                        'selected' => (bool) preg_match('/\bselected\b/i', $row[2]),
+                        'label'    => trim(html_entity_decode(strip_tags($row[3]), ENT_QUOTES | ENT_HTML5, 'UTF-8')),
+                    ];
+                }
+            }
+            return $opts;
+        };
+
+        // (a) Regular load untuk Staff TU Program Studi & Staff TU Jurusan:
+        // SYS-LAINNYA selalu di akhir daftar, bukan terpilih awal (jenis resmi pertama tetap terpilih).
+        foreach (['Staff TU Prodi' => $staffProdiUid, 'Staff TU Jurusan' => $staffJurusanUid] as $label => $uid) {
+            $htmlRegular = $this->renderCreate($uid, null);
+            $opts = $extractOptions($htmlRegular);
+            $this->assertTrue(count($opts) >= 2, "{$label} harus memiliki minimal 1 jenis resmi dan Lainnya (Bebas Template).");
+            $lastOpt = $opts[count($opts) - 1];
+            $firstOpt = $opts[0];
+            $this->assertSame($fx['sys_lainnya_id'], $lastOpt['id'], "{$label}: SYS-LAINNYA harus berada di akhir dropdown.");
+            $this->assertSame('Lainnya (Bebas Template)', $lastOpt['label'], "{$label}: label opsi SYS-LAINNYA harus 'Lainnya (Bebas Template)'.");
+            $this->assertTrue(!$lastOpt['selected'], "{$label}: SYS-LAINNYA tidak boleh terpilih otomatis pada pengajuan reguler.");
+            $this->assertTrue($firstOpt['selected'], "{$label}: jenis dokumen resmi pertama harus tetap terpilih otomatis pada pengajuan reguler.");
+
+            // defaultStepsByType untuk SYS-LAINNYA harus kosong []
+            if (!preg_match('/<script[^>]*id="ssConfig"[^>]*>(.*?)<\/script>/si', $htmlRegular, $cfgMatch)) {
+                throw new RuntimeException("{$label}: #ssConfig tidak ditemukan.");
+            }
+            $cfg = json_decode(trim($cfgMatch[1]), true);
+            $this->assertTrue(is_array($cfg), "{$label}: #ssConfig harus JSON valid.");
+            $this->assertSame([], $cfg['defaultStepsByType'][(string) $fx['sys_lainnya_id']] ?? null, "{$label}: defaultStepsByType untuk SYS-LAINNYA harus kosong.");
+        }
+
+        // (b) from_request ke tiket Lainnya -> opsi Lainnya (Bebas Template) tetap di akhir & terpilih otomatis
         $htmlLainnya = $this->renderCreate($fx['jtik_staff_uid'], $lainnyaTicket['id']);
-        $expectedOption = '<option value="' . $fx['sys_lainnya_id'] . '" data-category="pejabat" selected>Lainnya (Bebas Template)</option>';
-        $this->assertTrue(
-            str_contains($htmlLainnya, $expectedOption),
-            'Dropdown Jenis Dokumen harus menyertakan dan memilih otomatis opsi Lainnya (Bebas Template) untuk tiket Lainnya.'
-        );
+        $optsLainnya = $extractOptions($htmlLainnya);
+        $lastLainnya = $optsLainnya[count($optsLainnya) - 1];
+        $this->assertSame($fx['sys_lainnya_id'], $lastLainnya['id'], 'Tiket Lainnya: SYS-LAINNYA harus berada di akhir dropdown.');
+        $this->assertSame('Lainnya (Bebas Template)', $lastLainnya['label'], 'Tiket Lainnya: label opsi harus Lainnya (Bebas Template).');
+        $this->assertTrue($lastLainnya['selected'], 'Tiket Lainnya: SYS-LAINNYA harus terpilih otomatis.');
 
-        // (b1) Buat Surat reguler (tanpa from_request) -> opsi Lainnya (Bebas Template) tidak boleh muncul
-        $htmlRegular = $this->renderCreate($fx['jtik_staff_uid'], null);
-        $this->assertTrue(
-            !str_contains($htmlRegular, 'Lainnya (Bebas Template)')
-            && !str_contains($htmlRegular, 'value="' . $fx['sys_lainnya_id'] . '"'),
-            'Buat Surat reguler tanpa from_request tidak boleh menampilkan opsi Lainnya (Bebas Template) / SYS-LAINNYA.'
-        );
-
-        // (b2) from_request ke tiket non-Lainnya -> opsi Lainnya (Bebas Template) tidak boleh muncul
+        // (c) from_request ke tiket non-Lainnya -> SYS-LAINNYA tetap ada di akhir, tetapi tidak terpilih otomatis
         $htmlNonLainnyaTicket = $this->renderCreate($fx['jtik_staff_uid'], $regularTicket['id']);
-        $this->assertTrue(
-            !str_contains($htmlNonLainnyaTicket, 'Lainnya (Bebas Template)')
-            && !str_contains($htmlNonLainnyaTicket, 'value="' . $fx['sys_lainnya_id'] . '"'),
-            'Buat Surat dari tiket non-Lainnya tidak boleh menampilkan opsi Lainnya (Bebas Template) / SYS-LAINNYA.'
-        );
+        $optsNonLainnya = $extractOptions($htmlNonLainnyaTicket);
+        $lastNonLainnya = $optsNonLainnya[count($optsNonLainnya) - 1];
+        $this->assertSame($fx['sys_lainnya_id'], $lastNonLainnya['id'], 'Tiket non-Lainnya: SYS-LAINNYA tetap berada di akhir dropdown.');
+        $this->assertTrue(!$lastNonLainnya['selected'], 'Tiket non-Lainnya: SYS-LAINNYA tidak boleh terpilih otomatis.');
     }
 
     /**
@@ -427,50 +491,166 @@ PHP);
         return $decoded;
     }
 
-    public function testStoreRejectsSysLainnyaOutsideLainnyaTicketContext(): void {
+    public function testRegularSysLainnyaValidatePdfAndStoreForAllSubjectTypesAndBatchExclusion(): void {
         $fx = $this->resolveFixtures();
-        $pdf = sys_get_temp_dir() . '/signet_sys_lainnya_rej_' . bin2hex(random_bytes(4)) . '.pdf';
-        $this->cleanupFiles[] = $pdf;
-        $this->createTestPdfWithMarkers($pdf, [
+
+        $studentUid = (int) $this->db->query(
+            "SELECT st.user_id
+               FROM students st
+               JOIN users u ON u.id = st.user_id
+               JOIN academic_units au ON st.academic_unit_id = au.id
+              WHERE u.is_active = 1
+                AND (au.id = 2 OR au.parent_id = 1)
+              ORDER BY st.user_id ASC
+              LIMIT 1"
+        )->fetchColumn();
+        $this->assertTrue($studentUid > 0, 'Fixture mahasiswa JTIK harus tersedia.');
+
+        $pdfNoNomor = sys_get_temp_dir() . '/signet_sys_lainnya_reg_no_num_' . bin2hex(random_bytes(4)) . '.pdf';
+        $pdfWithNomor = sys_get_temp_dir() . '/signet_sys_lainnya_reg_with_num_' . bin2hex(random_bytes(4)) . '.pdf';
+        $pdfExtraTtd = sys_get_temp_dir() . '/signet_sys_lainnya_reg_extra_ttd_' . bin2hex(random_bytes(4)) . '.pdf';
+        $this->cleanupFiles[] = $pdfNoNomor;
+        $this->cleanupFiles[] = $pdfWithNomor;
+        $this->cleanupFiles[] = $pdfExtraTtd;
+
+        $this->createTestPdfWithMarkers($pdfNoNomor, [
             ['text' => '{{ttd_1}}', 'x' => 100, 'y' => 600],
+        ]);
+        $this->createTestPdfWithMarkers($pdfWithNomor, [
+            ['text' => '{{nomor_surat}}', 'x' => 100, 'y' => 700],
+            ['text' => '{{ttd_1}}', 'x' => 100, 'y' => 600],
+        ]);
+        $this->createTestPdfWithMarkers($pdfExtraTtd, [
+            ['text' => '{{ttd_1}}', 'x' => 100, 'y' => 600],
+            ['text' => '{{ttd_2}}', 'x' => 300, 'y' => 600],
         ]);
 
         $stepsJson = json_encode([
             ['position_id' => $fx['signer_position_id'], 'action' => 'sign', 'signature_marker' => '{{ttd_1}}'],
         ]);
 
-        // 1. Pengajuan reguler (tanpa from_request_id) mencoba kirim SYS-LAINNYA -> ditolak
-        $resRegular = $this->callStore($fx['jtik_staff_uid'], [
-            'title'            => 'Percobaan SYS-LAINNYA Reguler',
-            'subject_type'     => 'dosen',
-            'applicant_id'     => (string) $fx['jtik_lecturer_uid'],
-            'document_type_id' => (string) $fx['sys_lainnya_id'],
-            'route_steps'      => $stepsJson,
-            'declaration'      => '1',
-        ], $pdf);
+        // 1. validatePdf reguler tanpa from_request_id: tanpa {{nomor_surat}} -> valid, hanya mewajibkan {{ttd_1}}
+        $valNoNomor = $this->callValidatePdf($fx['jtik_staff_uid'], $fx['sys_lainnya_id'], $stepsJson, $pdfNoNomor, null);
         $this->assertTrue(
-            !empty($resRegular['errors']['document_type_id']),
-            'store() reguler dengan SYS-LAINNYA harus ditolak pada document_type_id. Output: ' . $resRegular['stdout']
+            !empty($valNoNomor['success']) && !empty($valNoNomor['verified']) && ($valNoNomor['required'] ?? []) === ['{{ttd_1}}'],
+            'validatePdf reguler SYS-LAINNYA tanpa {{nomor_surat}} harus valid. Response: ' . json_encode($valNoNomor)
         );
 
-        // 2. Pengajuan dari tiket non-Lainnya mencoba kirim SYS-LAINNYA -> ditolak
-        $regularTicket = $this->insertTempTicket(
-            $fx['regular_doc_type_id'],
-            $fx['jtik_lecturer_uid'],
-            'Permohonan Surat Tugas Reguler'
+        // 2. validatePdf reguler dengan {{nomor_surat}} -> valid
+        $valWithNomor = $this->callValidatePdf($fx['jtik_staff_uid'], $fx['sys_lainnya_id'], $stepsJson, $pdfWithNomor, null);
+        $this->assertTrue(
+            !empty($valWithNomor['success']) && !empty($valWithNomor['verified']),
+            'validatePdf reguler SYS-LAINNYA dengan {{nomor_surat}} harus valid. Response: ' . json_encode($valWithNomor)
         );
-        $resNonLainnya = $this->callStore($fx['jtik_staff_uid'], [
-            'from_request_id'  => (string) $regularTicket['id'],
-            'title'            => 'Percobaan SYS-LAINNYA dari Tiket Reguler',
-            'subject_type'     => 'dosen',
-            'applicant_id'     => (string) $fx['jtik_lecturer_uid'],
+
+        // 2b. validatePdf reguler dengan ekstra {{ttd_2}} (melanggar 1-ke-1) -> ditolak dengan orphan_markers
+        $valExtraTtd = $this->callValidatePdf($fx['jtik_staff_uid'], $fx['sys_lainnya_id'], $stepsJson, $pdfExtraTtd, null);
+        $this->assertTrue(
+            empty($valExtraTtd['verified']) && in_array('{{ttd_2}}', (array) ($valExtraTtd['orphan_markers'] ?? []), true),
+            'validatePdf reguler SYS-LAINNYA dengan ekstra {{ttd_2}} harus ditolak sebagai orphan marker. Response: ' . json_encode($valExtraTtd)
+        );
+
+        // 3. store reguler tanpa langkah Penandatangan (alur kosong) -> ditolak
+        $resEmptyRoute = $this->callStore($fx['jtik_staff_uid'], [
+            'title'            => 'SYS-LAINNYA Tanpa Penandatangan',
+            'subject_type'     => 'internal',
+            'document_type_id' => (string) $fx['sys_lainnya_id'],
+            'route_steps'      => '[]',
+            'declaration'      => '1',
+        ], $pdfNoNomor);
+        $this->assertTrue(
+            !empty($resEmptyRoute['errors']['route_steps']),
+            'store() reguler SYS-LAINNYA tanpa langkah penandatangan harus ditolak pada route_steps. Output: ' . $resEmptyRoute['stdout']
+        );
+
+        // 4. store reguler dengan ekstra {{ttd_2}} (melanggar 1-ke-1) -> ditolak
+        $resExtraTtd = $this->callStore($fx['jtik_staff_uid'], [
+            'title'            => 'SYS-LAINNYA Ekstra TTD',
+            'subject_type'     => 'internal',
             'document_type_id' => (string) $fx['sys_lainnya_id'],
             'route_steps'      => $stepsJson,
             'declaration'      => '1',
-        ], $pdf);
+        ], $pdfExtraTtd);
         $this->assertTrue(
-            !empty($resNonLainnya['errors']['document_type_id']),
-            'store() dari tiket non-Lainnya dengan SYS-LAINNYA harus ditolak pada document_type_id. Output: ' . $resNonLainnya['stdout']
+            !empty($resExtraTtd['errors']['document']),
+            'store() reguler SYS-LAINNYA dengan ekstra {{ttd_2}} tidak terikat harus ditolak. Output: ' . $resExtraTtd['stdout']
+        );
+
+        // 5. store reguler untuk ketiga tipe Subjek Pemohon: internal, mahasiswa, dosen
+        $cases = [
+            [
+                'label'                  => 'internal (tanpa nomor surat)',
+                'subject_type'           => 'internal',
+                'applicant_id'           => '',
+                'pdf'                    => $pdfNoNomor,
+                'expected_applicant_type'=> 'unit_internal',
+                'expected_has_nomor'     => 0,
+            ],
+            [
+                'label'                  => 'mahasiswa (dengan nomor surat)',
+                'subject_type'           => 'mahasiswa',
+                'applicant_id'           => (string) $studentUid,
+                'pdf'                    => $pdfWithNomor,
+                'expected_applicant_type'=> 'mahasiswa',
+                'expected_has_nomor'     => 1,
+            ],
+            [
+                'label'                  => 'dosen (tanpa nomor surat)',
+                'subject_type'           => 'dosen',
+                'applicant_id'           => (string) $fx['jtik_lecturer_uid'],
+                'pdf'                    => $pdfNoNomor,
+                'expected_applicant_type'=> 'dosen',
+                'expected_has_nomor'     => 0,
+            ],
+        ];
+
+        foreach ($cases as $case) {
+            $title = 'SYS-LAINNYA Reguler ' . $case['subject_type'] . ' ' . bin2hex(random_bytes(3));
+            $post = [
+                'title'            => $title,
+                'subject_type'     => $case['subject_type'],
+                'document_type_id' => (string) $fx['sys_lainnya_id'],
+                'route_steps'      => $stepsJson,
+                'declaration'      => '1',
+            ];
+            if ($case['applicant_id'] !== '') {
+                $post['applicant_id'] = $case['applicant_id'];
+            }
+
+            $res = $this->callStore($fx['jtik_staff_uid'], $post, $case['pdf']);
+            $this->assertSame([], $res['errors'], "store() reguler SYS-LAINNYA ({$case['label']}) seharusnya sukses tanpa error.");
+
+            $stmt = $this->db->prepare(
+                'SELECT id, document_type_id, applicant_type, has_letter_number_marker, file_path
+                   FROM documents
+                  WHERE title = ?
+                  ORDER BY id DESC
+                  LIMIT 1'
+            );
+            $stmt->execute([$title]);
+            $doc = $stmt->fetch(PDO::FETCH_ASSOC);
+            $this->assertTrue(is_array($doc), "Dokumen reguler SYS-LAINNYA ({$case['label']}) harus tersimpan di tabel documents.");
+            $this->createdDocIds[] = (int) $doc['id'];
+            $this->assertSame($fx['sys_lainnya_id'], (int) $doc['document_type_id'], "document_type_id ({$case['label']}) harus SYS-LAINNYA.");
+            $this->assertSame($case['expected_applicant_type'], (string) $doc['applicant_type'], "applicant_type ({$case['label']}) tidak sesuai.");
+            $this->assertSame($case['expected_has_nomor'], (int) $doc['has_letter_number_marker'], "has_letter_number_marker ({$case['label']}) tidak sesuai.");
+        }
+
+        // 6. Pengajuan Massal (/staff/batch) tetap mengecualikan SYS-LAINNYA dari dropdown
+        $batchRes = IsolatedPhpRunner::run(<<<PHP
+\$_SERVER['REQUEST_METHOD'] = 'GET';
+\\App\\Helpers\\Session::set('user_id', {$fx['jtik_staff_uid']});
+\\App\\Helpers\\Session::set('role', 'staff_tu');
+\\App\\Helpers\\Session::set('user', ['id' => {$fx['jtik_staff_uid']}, 'role' => 'staff_tu', 'name' => 'Staff TU']);
+ob_start();
+(new \\App\\Controllers\\Staff\\BatchSubmissionController())->index(new \\Core\\Request(), new \\Core\\Response());
+echo ob_get_clean();
+PHP);
+        $this->assertSame(0, $batchRes['code'], 'BatchSubmissionController::index() gagal: ' . $batchRes['stderr']);
+        $this->assertTrue(
+            !str_contains($batchRes['stdout'], 'Lainnya (Bebas Template)')
+            && !str_contains($batchRes['stdout'], 'SYS-LAINNYA'),
+            'Pengajuan Massal (/staff/batch) tidak boleh menampilkan opsi SYS-LAINNYA / Lainnya (Bebas Template).'
         );
     }
 
@@ -740,5 +920,69 @@ PHP);
         $ticketWdAfter = $this->db->query("SELECT status, related_document_id FROM permintaan_dosen WHERE id = " . (int) $ticketWd['id'])->fetch(PDO::FETCH_ASSOC);
         $this->assertSame('baru', (string) ($ticketWdAfter['status'] ?? ''), 'Penarikan dokumen resmi harus mengembalikan status tiket ke baru.');
         $this->assertSame(null, $ticketWdAfter['related_document_id'], 'Penarikan dokumen resmi harus mengosongkan related_document_id.');
+    }
+
+    public function testTemplateFieldHiddenAndResetWhenSysLainnyaSelected(): void {
+        $fx = $this->resolveFixtures();
+
+        // 1. Pengajuan reguler (jenis dokumen resmi pertama terpilih) -> #ssTemplateField tampil (tidak hidden)
+        $htmlRegular = $this->renderCreate($fx['jtik_staff_uid'], null);
+        $this->assertTrue(
+            (bool) preg_match('/<div\b[^>]*id="ssTemplateField"[^>]*>/', $htmlRegular, $mReg),
+            'Blok field Template (opsional) harus memiliki kontainer #ssTemplateField.'
+        );
+        $this->assertTrue(
+            !preg_match('/\bhidden\b/i', $mReg[0]),
+            'Blok #ssTemplateField harus tampil (tanpa atribut hidden) ketika jenis dokumen resmi terpilih.'
+        );
+
+        // 2. Muatan awal dari tiket Lainnya -> #ssTemplateField tersembunyi (hidden)
+        $lainnyaTicket = $this->insertTempTicket(
+            $fx['sys_lainnya_id'],
+            $fx['jtik_lecturer_uid'],
+            'Surat Bebas Template Uji Sembunyi Template'
+        );
+        $htmlLainnya = $this->renderCreate($fx['jtik_staff_uid'], $lainnyaTicket['id']);
+        $this->assertTrue(
+            (bool) preg_match('/<div\b[^>]*id="ssTemplateField"[^>]*>/', $htmlLainnya, $mLainnya),
+            'Blok #ssTemplateField harus ada di markup saat tiket Lainnya dibuka.'
+        );
+        $this->assertTrue(
+            (bool) preg_match('/\bhidden\b/i', $mLainnya[0]),
+            'Blok #ssTemplateField harus tersembunyi (memiliki atribut hidden) ketika SYS-LAINNYA terpilih.'
+        );
+
+        // 3. Reload akibat error validasi dengan old_input[document_type_id]=SYS-LAINNYA dan template_id lama ->
+        // #ssTemplateField tetap tersembunyi dan nilai template tereset bersih.
+        $htmlReload = $this->renderCreate(
+            $fx['jtik_staff_uid'],
+            null,
+            [
+                'document_type_id' => (string) $fx['sys_lainnya_id'],
+                'template_id'      => '999',
+                'title'            => '',
+            ],
+            [
+                'title'       => 'Perihal wajib diisi.',
+                'template_id' => 'Template tidak valid.',
+            ]
+        );
+        $this->assertTrue(
+            (bool) preg_match('/<div\b[^>]*id="ssTemplateField"[^>]*>/', $htmlReload, $mReload)
+            && (bool) preg_match('/\bhidden\b/i', $mReload[0]),
+            'Blok #ssTemplateField harus tetap tersembunyi saat reload error validasi dengan SYS-LAINNYA.'
+        );
+        $this->assertTrue(
+            str_contains($htmlReload, '<span class="ss-select-name is-placeholder" id="ssTemplateName">Pilih template (opsional)</span>'),
+            'Tampilan pilihan template harus tereset ke placeholder saat SYS-LAINNYA terpilih pada reload validasi.'
+        );
+
+        // 4. Skrip client-side (public/js/staff-submission.js) menyinkronkan visibilitas & reset nilai #ssTemplateField
+        $jsSource = (string) file_get_contents(BASE_PATH . '/public/js/staff-submission.js');
+        $this->assertTrue(
+            str_contains($jsSource, 'syncTemplateFieldVisibility')
+            && str_contains($jsSource, 'ssTemplateField'),
+            'public/js/staff-submission.js harus memiliki syncTemplateFieldVisibility untuk menyembunyikan dan mereset #ssTemplateField saat SYS-LAINNYA dipilih.'
+        );
     }
 }

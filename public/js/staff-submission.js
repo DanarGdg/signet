@@ -622,10 +622,28 @@
         name.classList.toggle('is-placeholder', !select.value);
     }
 
+    function syncTemplateFieldVisibility(typeId) {
+        const field = $('ssTemplateField');
+        if (!field) return;
+        const isLainnya = typeCode(typeId) === 'SYS-LAINNYA';
+        field.hidden = isLainnya;
+        if (isLainnya) {
+            const select = $('ssTemplate');
+            if (select) select.value = '';
+            const err = $('ssTemplateError');
+            if (err) {
+                err.textContent = '';
+                err.hidden = true;
+            }
+            syncTemplateDisplay();
+        }
+    }
+
     function applyDocumentType(typeId) {
         selectedType = String(typeId || '');
         syncDocumentTypeDisplay();
         rebuildTemplates(selectedType);
+        syncTemplateFieldVisibility(selectedType);
         state.steps = stepsFromList(defaultStepsByType[selectedType] || []);
         $('ssDocumentTypeError').hidden = true;
         $('ssDocumentType').classList.remove('is-invalid');
@@ -1016,5 +1034,6 @@
     setPreviewApplicant();
     syncDocumentTypeDisplay();
     rebuildTemplates(selectedType, true);
+    syncTemplateFieldVisibility(selectedType);
     refresh();
 })();
