@@ -20,35 +20,6 @@
     gap: 16px;
 }
 
-.staff-breadcrumb {
-    font-size: 13px;
-    color: var(--text-muted);
-    margin-bottom: 6px;
-    display: flex;
-    align-items: center;
-    gap: 6px;
-}
-
-.staff-breadcrumb a {
-    color: var(--text-secondary);
-    text-decoration: none;
-    transition: color 0.15s;
-}
-
-.staff-breadcrumb a:hover {
-    color: var(--primary);
-}
-
-.staff-breadcrumb .sep {
-    color: var(--stroke);
-    font-size: 12px;
-}
-
-.staff-breadcrumb .current {
-    color: var(--primary);
-    font-weight: 500;
-}
-
 .staff-page-title {
     font-size: 28px;
     font-weight: 600;

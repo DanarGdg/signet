@@ -82,13 +82,6 @@ $resetAction = isset($oldInput['id']) ? base_url('/admin/pengguna/' . (int) $old
         <div class="admin-page-accent"></div>
     </header>
 
-    <nav class="admin-user-breadcrumb" aria-label="Breadcrumb">
-        <a href="<?= base_url('/admin/pengguna/mahasiswa') ?>">Pengguna</a>
-        <span aria-hidden="true">/</span>
-        <?php if ($isDetail): ?><a href="<?= base_url('/admin/pengguna/dosen') ?>">Dosen</a><span aria-hidden="true">/</span><?php endif; ?>
-        <span><?= $isDetail ? e((string) ($selectedJurusan['name'] ?? '')) : 'Dosen' ?></span>
-    </nav>
-
     <?php if (!$isDetail): ?>
         <section class="admin-card">
             <div class="admin-card-header">

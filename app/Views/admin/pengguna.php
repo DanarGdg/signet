@@ -46,12 +46,6 @@ $pageUrl = static function (int $number) use ($currentStatus, $currentRole, $cur
         <div class="admin-page-accent"></div>
     </header>
 
-    <nav class="admin-user-breadcrumb" aria-label="Breadcrumb">
-        <a href="<?= base_url('/admin/beranda') ?>">Beranda</a>
-        <span aria-hidden="true">/</span>
-        <span><?= e($currentStatus === 'nonaktif' ? 'Akun Nonaktif' : 'Pengguna') ?></span>
-    </nav>
-
     <section class="admin-card">
         <div class="admin-card-header">
             <div>
