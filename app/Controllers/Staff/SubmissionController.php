@@ -121,13 +121,11 @@ class SubmissionController extends Controller {
             : 'mahasiswa';
 
         $documentTypes = $this->model->documentTypes($ctx['doc_type_unit_ids']);
-        if ($this->isLainnyaRequestTicket($requestTicket)) {
-            $lainnyaEntry = $this->findSystemLainnyaEntry();
-            if ($lainnyaEntry !== null) {
-                $documentTypes = $this->prependSystemLainnyaType($documentTypes, $lainnyaEntry);
-                if (empty($old['document_type_id']) && !$request->query('type')) {
-                    $selectedTypeId = (int) $lainnyaEntry['id'];
-                }
+        $lainnyaEntry = $this->findSystemLainnyaEntry();
+        if ($lainnyaEntry !== null) {
+            $documentTypes = $this->appendSystemLainnyaType($documentTypes, $lainnyaEntry);
+            if ($this->isLainnyaRequestTicket($requestTicket) && empty($old['document_type_id']) && !$request->query('type')) {
+                $selectedTypeId = (int) $lainnyaEntry['id'];
             }
         }
         $activeDocTypeIds = array_map(static fn (array $t): int => (int) $t['id'], $documentTypes);
@@ -333,13 +331,9 @@ class SubmissionController extends Controller {
                     }
                     if (!$foundType) {
                         $lainnyaEntry = $this->findSystemLainnyaEntry();
-                        $fromRequestId = (int) $request->input('from_request_id', 0);
-                        if ($lainnyaEntry !== null && (int) $lainnyaEntry['id'] === $typeId && $fromRequestId > 0) {
-                            $resolvedTicket = $this->resolveProcessableRequestTicket($fromRequestId, (array) ($ctx['jurusan_unit_ids'] ?? []));
-                            if ($this->isLainnyaRequestTicket($resolvedTicket['ticket'])) {
-                                $requiresLetterNumber = false;
-                                $isSysLainnya = true;
-                            }
+                        if ($lainnyaEntry !== null && (int) $lainnyaEntry['id'] === $typeId) {
+                            $requiresLetterNumber = false;
+                            $isSysLainnya = true;
                         }
                     }
                 }
@@ -472,11 +466,9 @@ class SubmissionController extends Controller {
         }
 
         $documentTypes = $this->model->documentTypes($ctx['doc_type_unit_ids']);
-        if ($this->isLainnyaRequestTicket($linkedTicket)) {
-            $lainnyaEntry = $this->findSystemLainnyaEntry();
-            if ($lainnyaEntry !== null) {
-                $documentTypes = $this->prependSystemLainnyaType($documentTypes, $lainnyaEntry);
-            }
+        $lainnyaEntry = $this->findSystemLainnyaEntry();
+        if ($lainnyaEntry !== null) {
+            $documentTypes = $this->appendSystemLainnyaType($documentTypes, $lainnyaEntry);
         }
         $typeById = [];
         foreach ($documentTypes as $type) {
@@ -839,14 +831,14 @@ class SubmissionController extends Controller {
      * @param array<string,mixed> $lainnyaEntry
      * @return array<int, array<string,mixed>>
      */
-    private function prependSystemLainnyaType(array $documentTypes, array $lainnyaEntry): array {
+    private function appendSystemLainnyaType(array $documentTypes, array $lainnyaEntry): array {
         $lainnyaId = (int) $lainnyaEntry['id'];
         foreach ($documentTypes as $existingType) {
             if ((int) $existingType['id'] === $lainnyaId) {
                 return $documentTypes;
             }
         }
-        array_unshift($documentTypes, $lainnyaEntry);
+        $documentTypes[] = $lainnyaEntry;
         return $documentTypes;
     }
 

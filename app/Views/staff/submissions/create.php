@@ -28,20 +28,25 @@ $applicantPlaceholder = $subjectType === 'dosen' ? 'Cari nama atau NIP/NIDN dose
 $previewApplicant     = $isInternal ? 'Surat internal jurusan' : ($selectedApplicant['name'] ?? '-');
 $prodiName            = $staff['prodi_name'] ?? 'Teknik Informatika';
 
-$oldTemplateId    = (string) ($old['template_id'] ?? '');
-$selectedTemplate = '';
-$selectedTemplateVersion = '';
-foreach ($templates as $tpl) {
-    if ((string) $tpl['id'] === $oldTemplateId) {
-        $selectedTemplate        = $tpl['name'];
-        $selectedTemplateVersion = 'v' . (int) ($tpl['version'] ?? 1);
-    }
-}
-
 $selectedTypeName = '';
+$selectedTypeCode = '';
 foreach ($documentTypes as $type) {
     if ((int) $type['id'] === $selectedTypeId) {
-        $selectedTypeName = $type['name'];
+        $selectedTypeName = (string) ($type['name'] ?? '');
+        $selectedTypeCode = (string) ($type['code'] ?? '');
+    }
+}
+$isSelectedLainnya = ($selectedTypeCode === \App\Models\DocumentType::CODE_LAINNYA);
+
+$oldTemplateId    = $isSelectedLainnya ? '' : (string) ($old['template_id'] ?? '');
+$selectedTemplate = '';
+$selectedTemplateVersion = '';
+if (!$isSelectedLainnya) {
+    foreach ($templates as $tpl) {
+        if ((string) $tpl['id'] === $oldTemplateId) {
+            $selectedTemplate        = $tpl['name'];
+            $selectedTemplateVersion = 'v' . (int) ($tpl['version'] ?? 1);
+        }
     }
 }
 
@@ -262,7 +267,7 @@ foreach (preg_split('/\s+/', trim((string) $staff['name'])) as $part) {
                         <p class="ss-error" id="ssTitleError"<?= empty($errors['title']) ? ' hidden' : '' ?>><?= e($errors['title'] ?? '') ?></p>
                     </div>
 
-                    <div class="ss-field">
+                    <div class="ss-field" id="ssTemplateField"<?= $isSelectedLainnya ? ' hidden' : '' ?>>
                         <label class="ss-label" for="ssTemplate">Template <span class="ss-label-note">(opsional)</span></label>
                         <div class="ss-select-wrap">
                             <select name="template_id" id="ssTemplate" class="ss-input ss-select has-overlay" aria-label="Template">
@@ -277,7 +282,7 @@ foreach (preg_split('/\s+/', trim((string) $staff['name'])) as $part) {
                             </div>
                             <span class="ss-select-chevron"><?= $iconChevron ?></span>
                         </div>
-                        <p class="ss-error" id="ssTemplateError"<?= empty($errors['template_id']) ? ' hidden' : '' ?>><?= e($errors['template_id'] ?? '') ?></p>
+                        <p class="ss-error" id="ssTemplateError"<?= ($isSelectedLainnya || empty($errors['template_id'])) ? ' hidden' : '' ?>><?= e($isSelectedLainnya ? '' : ($errors['template_id'] ?? '')) ?></p>
                         <div class="ss-hint-row">
                             <a class="ss-link is-disabled" id="ssTemplateDownload" href="#" aria-disabled="true"><?= $iconDownload ?><span>Unduh template untuk jenis ini</span></a>
                             <span class="ss-hint-text">Daftar template mengikuti jenis dokumen.</span>
