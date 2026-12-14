@@ -45,10 +45,12 @@ class BatchSubmissionController extends Controller {
             return;
         }
 
-        $docTypeUnitIds  = $context['doc_type_unit_ids'];
-        $positionUnitIds = $context['jurusan_unit_ids'];
-        $documentTypes   = $this->staffSubmissionModel->documentTypes($docTypeUnitIds);
-        $positions       = $this->staffSubmissionModel->positionsFor($positionUnitIds);
+        $docTypeUnitIds      = $context['doc_type_unit_ids'];
+        $positionUnitIds     = $context['jurusan_unit_ids'];
+        $documentTypes       = $this->staffSubmissionModel->documentTypes($docTypeUnitIds);
+        $positions           = $this->staffSubmissionModel->positionsFor($positionUnitIds);
+        $structuralPositions = $this->staffSubmissionModel->structuralPositionsFor($positionUnitIds);
+        $availableLecturers  = $this->staffSubmissionModel->availableLecturersFor($positionUnitIds);
         $students = array_map(static fn (array $student): array => [
             'name'      => (string) $student['name'],
             'nim_nip'   => (string) $student['nim_nip'],
@@ -58,26 +60,31 @@ class BatchSubmissionController extends Controller {
 
         foreach ($documentTypes as $type) {
             $typeId = (int) $type['id'];
-            $defaultRoutesByType[$typeId] = $this->staffSubmissionModel->defaultStepsFor(
-                $typeId,
-                $positionUnitIds,
-                (int) $context['unit_id'],
-                (int) $context['jurusan_id']
+            $defaultRoutesByType[$typeId] = $this->staffSubmissionModel->enrichStepsWithStructuralPositions(
+                $this->staffSubmissionModel->defaultStepsFor(
+                    $typeId,
+                    $positionUnitIds,
+                    (int) $context['unit_id'],
+                    (int) $context['jurusan_id']
+                ),
+                $structuralPositions
             );
         }
 
         $this->render('staff.batch-submission.index', [
-            'title'               => 'Pengajuan Massal',
-            'user'                => $currentUser,
-            'unitName'            => $context['unit_name'],
-            'unitType'            => $context['unit_type'],
-            'documentTypes'       => $documentTypes,
-            'positions'           => $positions,
-            'defaultRoutesByType' => $defaultRoutesByType,
-            'maxFiles'               => $this->maxUploadedFiles(),
-            'students'               => $students,
-            'batchIdempotencyToken'  => self::generateIdempotencyToken(),
-            'breadcrumbs'            => [
+            'title'                 => 'Pengajuan Massal',
+            'user'                  => $currentUser,
+            'unitName'              => $context['unit_name'],
+            'unitType'              => $context['unit_type'],
+            'documentTypes'         => $documentTypes,
+            'positions'             => $positions,
+            'structuralPositions'   => $structuralPositions,
+            'availableLecturers'    => $availableLecturers,
+            'defaultRoutesByType'   => $defaultRoutesByType,
+            'maxFiles'              => $this->maxUploadedFiles(),
+            'students'              => $students,
+            'batchIdempotencyToken' => self::generateIdempotencyToken(),
+            'breadcrumbs'           => [
                 ['label' => 'Pengajuan Massal', 'url' => '/staff/batch'],
             ],
         ], 'staff');
@@ -332,13 +339,15 @@ class BatchSubmissionController extends Controller {
         foreach ($this->staffSubmissionModel->positionsFor($context['jurusan_unit_ids']) as $position) {
             $positions[(int) $position['id']] = $position;
         }
+        $structuralPositions = $this->staffSubmissionModel->structuralPositionsFor($context['jurusan_unit_ids']);
+        $availableLecturers  = $this->staffSubmissionModel->availableLecturersFor($context['jurusan_unit_ids']);
 
         $rawSteps = json_decode((string) ($body['route_steps'] ?? ''), true);
         if (!is_array($rawSteps)) {
             return $this->invalidBatchPayload('Alur dokumen harus memiliki 1 sampai ' . self::MAX_STEPS . ' langkah yang valid.');
         }
 
-        $validatedRoute = self::buildValidatedRouteSteps($rawSteps, $positions);
+        $validatedRoute = self::buildValidatedRouteSteps($rawSteps, $positions, $structuralPositions, $availableLecturers);
         if (!$validatedRoute['success']) {
             return $this->invalidBatchPayload((string) ($validatedRoute['message'] ?? 'Format alur dokumen tidak valid.'));
         }
@@ -458,6 +467,16 @@ class BatchSubmissionController extends Controller {
                         $remapKaprodiByStudentUnit
                     )
                 );
+                $seenStudentApprovers = [];
+                foreach ($studentRouteSteps as $resolvedStep) {
+                    $uid = (int) ($resolvedStep['approver_user_id'] ?? 0);
+                    if ($uid > 0) {
+                        if (isset($seenStudentApprovers[$uid])) {
+                            throw new \RuntimeException('Personil dosen yang sama tidak boleh dipilih lebih dari sekali dalam satu dokumen.');
+                        }
+                        $seenStudentApprovers[$uid] = true;
+                    }
+                }
             } catch (\RuntimeException $e) {
                 $this->rejectBatchFile($fileResult, $e->getMessage(), $errors, $fileResults);
                 continue;
@@ -571,15 +590,25 @@ class BatchSubmissionController extends Controller {
 
     /**
      * Memvalidasi dan menormalisasi langkah alur Pengajuan Massal:
-     * - menolak duplikasi Jabatan Struktural (kaprodi/kajur/sekjur) sambil mengizinkan multi-Dosen fungsional,
+     * - mendukung payload 2-tahap (`structural_position_id`, `lecturer_id`, `approver_user_id`, `role_label`)
+     *   maupun payload legacy (`position_id`),
+     * - menolak jabatan kosong, jabatan/dosen luar cakupan, duplikasi Jabatan Struktural,
+     *   dan duplikasi personil (`approver_user_id`) lintas jabatan & dosen sambil mengizinkan multi-Dosen berbeda,
      * - menormalkan role_label dosen fungsional menjadi kanonik `'Dosen'`,
      * - memvalidasi dan menetapkan slot `signature_marker` bernomor (`{{ttd_1}}`, `{{ttd_2}}`, dst.).
      *
      * @param array<int, mixed> $rawSteps
      * @param array<int, array<string, mixed>> $positions
+     * @param array<int, array<string, mixed>>|null $structuralPositions
+     * @param array<int, array<string, mixed>>|null $availableLecturers
      * @return array{success: bool, steps: array<int, array<string, mixed>>, message: ?string}
      */
-    public static function buildValidatedRouteSteps(array $rawSteps, array $positions): array {
+    public static function buildValidatedRouteSteps(
+        array $rawSteps,
+        array $positions,
+        ?array $structuralPositions = null,
+        ?array $availableLecturers = null
+    ): array {
         if ($rawSteps === [] || count($rawSteps) > self::MAX_STEPS) {
             return [
                 'success' => false,
@@ -588,9 +617,86 @@ class BatchSubmissionController extends Controller {
             ];
         }
 
+        if ($structuralPositions !== null && $availableLecturers !== null) {
+            $payloadForDecode = [];
+            foreach (array_values($rawSteps) as $rawStep) {
+                if (!is_array($rawStep)) {
+                    return ['success' => false, 'steps' => [], 'message' => 'Format alur dokumen tidak valid.'];
+                }
+                $actionType = (string) ($rawStep['action_type'] ?? '');
+                if (!in_array($actionType, ['sign', 'verify'], true)) {
+                    return [
+                        'success' => false,
+                        'steps'   => [],
+                        'message' => 'Pejabat atau tindakan pada alur tidak valid untuk cakupan unit Anda.',
+                    ];
+                }
+                $rawStep['action'] = $actionType;
+                $payloadForDecode[] = $rawStep;
+            }
+
+            $staffModel = new StaffSubmission();
+            $encoded = json_encode($payloadForDecode);
+            $normalizedInput = is_string($encoded) ? $staffModel->decodeRouteSteps($encoded) : [];
+            if (count($normalizedInput) !== count($payloadForDecode)) {
+                return [
+                    'success' => false,
+                    'steps'   => [],
+                    'message' => 'Pejabat atau tindakan pada alur tidak valid untuk cakupan unit Anda.',
+                ];
+            }
+
+            $validated = $staffModel->validateAndResolveRouteSteps(
+                $normalizedInput,
+                $structuralPositions,
+                $availableLecturers,
+                self::MAX_STEPS
+            );
+            if ($validated['error'] !== null) {
+                $errMsg = (string) $validated['error'];
+                $lowerErr = strtolower($errMsg);
+                $isScopeOrInvalidOfficial = str_contains($lowerErr, 'tidak valid')
+                    || str_contains($lowerErr, 'luar cakupan')
+                    || str_contains($lowerErr, 'tidak konsisten')
+                    || str_contains($lowerErr, 'belum memiliki pemegang');
+                if ($isScopeOrInvalidOfficial && !str_contains($lowerErr, 'slot penanda') && !str_contains($lowerErr, 'penanda')) {
+                    $errMsg = 'Pejabat atau tindakan pada alur tidak valid: ' . $errMsg;
+                }
+                return [
+                    'success' => false,
+                    'steps'   => [],
+                    'message' => $errMsg,
+                ];
+            }
+
+            $routeSteps = [];
+            foreach (array_values($validated['steps']) as $index => $resolved) {
+                $actionType = ($resolved['action'] ?? '') === 'sign' ? 'sign' : 'verify';
+                $isStructural = !empty($resolved['is_structural']);
+                $routeSteps[] = [
+                    'step_order'             => $index + 1,
+                    'structural_position_id' => $resolved['structural_position_id'] ?? null,
+                    'position_id'            => (int) $resolved['position_id'],
+                    'approver_user_id'       => (int) $resolved['approver_user_id'],
+                    'holder_name'            => (string) ($resolved['holder_name'] ?? ''),
+                    'role_type'              => $actionType === 'sign' ? 'penandatangan' : 'verifikator',
+                    'role_label'             => $isStructural ? (string) $resolved['role_label'] : DocumentType::ROLE_DOSEN,
+                    'action_type'            => $actionType,
+                    'signature_marker'       => $actionType === 'sign' ? ($resolved['signature_marker'] ?? null) : null,
+                ];
+            }
+
+            return [
+                'success' => true,
+                'steps'   => self::resolveRouteSignatureMarkers($routeSteps),
+                'message' => null,
+            ];
+        }
+
         $routeSteps = [];
         $usedSignatureMarkers = [];
         $seenStructuralRoles = [];
+        $seenApproverUserIds = [];
 
         foreach (array_values($rawSteps) as $index => $rawStep) {
             if (!is_array($rawStep)) {
@@ -611,8 +717,22 @@ class BatchSubmissionController extends Controller {
             }
 
             $position = $positions[(int) $positionId];
+            $approverUserId = (int) ($position['holder_user_id'] ?? 0);
+            if ($approverUserId > 0) {
+                if (isset($seenApproverUserIds[$approverUserId])) {
+                    return [
+                        'success' => false,
+                        'steps'   => [],
+                        'message' => 'Personil dosen yang sama tidak boleh dipilih lebih dari sekali dalam satu dokumen.',
+                    ];
+                }
+                $seenApproverUserIds[$approverUserId] = true;
+            }
+
+            $rawRoleLabel = isset($rawStep['role_label']) ? trim((string) $rawStep['role_label']) : '';
+            $isExplicitDosen = strcasecmp($rawRoleLabel, DocumentType::ROLE_DOSEN) === 0;
             $shortRole = (string) ($position['short_role'] ?? '');
-            $structuralRole = DocumentType::classifyStructuralRole($shortRole);
+            $structuralRole = $isExplicitDosen ? null : DocumentType::classifyStructuralRole($shortRole);
             if ($structuralRole !== null) {
                 if (isset($seenStructuralRoles[$structuralRole])) {
                     return [
@@ -649,7 +769,8 @@ class BatchSubmissionController extends Controller {
             $routeSteps[] = [
                 'step_order'       => $index + 1,
                 'position_id'      => (int) $position['id'],
-                'approver_user_id' => (int) $position['holder_user_id'],
+                'approver_user_id' => $approverUserId,
+                'holder_name'      => (string) ($position['holder_name'] ?? ''),
                 'role_type'        => $actionType === 'sign' ? 'penandatangan' : 'verifikator',
                 'role_label'       => $canonicalRoleLabel,
                 'action_type'      => $actionType,

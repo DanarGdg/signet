@@ -11,9 +11,11 @@ $templates          = $templates ?? [];
 $templatesByType    = $templatesByType ?? [];
 $defaultStepsByType = $defaultStepsByType ?? [];
 $documentTypes      = $documentTypes ?? [];
-$selectedTypeId     = (int) ($selectedTypeId ?? 0);
-$positions          = $positions ?? [];
-$initialSteps       = $initialSteps ?? [];
+$selectedTypeId      = (int) ($selectedTypeId ?? 0);
+$positions           = $positions ?? [];
+$structuralPositions = $structuralPositions ?? [];
+$availableLecturers  = $availableLecturers ?? [];
+$initialSteps        = $initialSteps ?? [];
 $subjectType        = $subjectType ?? 'mahasiswa';
 $selectedApplicant  = $selectedApplicant ?? null;
 $staff              = $staff ?? ['name' => 'Staff TU', 'role_label' => 'Staff TU', 'prodi_name' => 'Teknik Informatika'];
@@ -27,32 +29,39 @@ $applicantPlaceholder = $subjectType === 'dosen' ? 'Cari nama atau NIP/NIDN dose
 $previewApplicant     = $isInternal ? 'Surat internal jurusan' : ($selectedApplicant['name'] ?? '-');
 $prodiName            = $staff['prodi_name'] ?? 'Teknik Informatika';
 
-$oldTemplateId    = (string) ($old['template_id'] ?? '');
-$selectedTemplate = '';
-$selectedTemplateVersion = '';
-foreach ($templates as $tpl) {
-    if ((string) $tpl['id'] === $oldTemplateId) {
-        $selectedTemplate        = $tpl['name'];
-        $selectedTemplateVersion = 'v' . (int) ($tpl['version'] ?? 1);
-    }
-}
-
-$selectedTypeName = '';
+$selectedTypeName  = '';
 $isSelectedLainnya = false;
 foreach ($documentTypes as $type) {
     if ((int) $type['id'] === $selectedTypeId) {
-        $selectedTypeName = $type['name'];
-        $typeCode = strtoupper(trim((string) ($type['code'] ?? '')));
-        $typeCategory = mb_strtolower(trim((string) ($type['category'] ?? '')));
+        $selectedTypeName  = (string) ($type['name'] ?? '');
+        $typeCode          = strtoupper(trim((string) ($type['code'] ?? '')));
+        $typeCategory      = mb_strtolower(trim((string) ($type['category'] ?? '')));
         $isSelectedLainnya = ($typeCode === \App\Models\DocumentType::CODE_LAINNYA || $typeCategory === 'lainnya');
+    }
+}
+
+$oldTemplateId           = $isSelectedLainnya ? '' : (string) ($old['template_id'] ?? '');
+$selectedTemplate        = '';
+$selectedTemplateVersion = '';
+if (!$isSelectedLainnya) {
+    foreach ($templates as $tpl) {
+        if ((string) $tpl['id'] === $oldTemplateId) {
+            $selectedTemplate        = $tpl['name'];
+            $selectedTemplateVersion = 'v' . (int) ($tpl['version'] ?? 1);
+        }
     }
 }
 
 $stepsForInput = array_map(
     static function (array $s): array {
         $row = [
-            'position_id' => (int) $s['position_id'],
-            'action'      => $s['action'],
+            'structural_position_id' => !empty($s['structural_position_id']) ? (int) $s['structural_position_id'] : null,
+            'lecturer_id'            => !empty($s['lecturer_id']) ? (int) $s['lecturer_id'] : (int) ($s['position_id'] ?? 0),
+            'approver_user_id'       => !empty($s['approver_user_id'])
+                ? (int) $s['approver_user_id']
+                : (!empty($s['holder_user_id']) ? (int) $s['holder_user_id'] : null),
+            'position_id'            => (int) ($s['position_id'] ?? ($s['lecturer_id'] ?? 0)),
+            'action'                 => $s['action'],
         ];
         if (!empty($s['role_label'])) {
             $row['role_label'] = (string) $s['role_label'];
@@ -66,8 +75,10 @@ $stepsForInput = array_map(
 );
 
 $jsConfig = [
-    'positions'          => $positions,
-    'steps'              => $initialSteps,
+    'positions'           => $positions,
+    'structuralPositions' => $structuralPositions,
+    'availableLecturers'  => $availableLecturers,
+    'steps'               => $initialSteps,
     'subject'            => $subjectType,
     'isSubjectLocked'    => $isSubjectLocked,
     'applicant'          => $selectedApplicant,
@@ -244,7 +255,7 @@ foreach (preg_split('/\s+/', trim((string) $staff['name'])) as $part) {
                             </div>
                             <span class="ss-select-chevron"><?= $iconChevron ?></span>
                         </div>
-                        <p class="ss-error" id="ssTemplateError"<?= empty($errors['template_id']) ? ' hidden' : '' ?>><?= e($errors['template_id'] ?? '') ?></p>
+                        <p class="ss-error" id="ssTemplateError"<?= ($isSelectedLainnya || empty($errors['template_id'])) ? ' hidden' : '' ?>><?= e($isSelectedLainnya ? '' : ($errors['template_id'] ?? '')) ?></p>
                         <div class="ss-hint-row">
                             <a class="ss-link is-disabled" id="ssTemplateDownload" href="#" aria-disabled="true"><?= $iconDownload ?><span>Unduh template untuk jenis ini</span></a>
                             <span class="ss-hint-text">Daftar template mengikuti jenis dokumen.</span>
@@ -431,6 +442,10 @@ foreach (preg_split('/\s+/', trim((string) $staff['name'])) as $part) {
                     <label class="ss-label" for="ssModalPosition">Jabatan</label>
                     <select id="ssModalPosition" class="ss-input"></select>
                     <p class="ss-modal-hint" id="ssModalHolder"></p>
+                </div>
+                <div class="ss-field" id="ssModalDosenField" hidden>
+                    <label class="ss-label" for="ssModalDosen">Pilih Dosen <span class="ss-required">*</span></label>
+                    <select id="ssModalDosen" class="ss-input"></select>
                 </div>
                 <div class="ss-field">
                     <label class="ss-label" for="ssModalAction">Tindakan</label>

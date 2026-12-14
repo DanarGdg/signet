@@ -282,15 +282,6 @@ $hasUpperRuleSections = $editableRules !== [] || $restrictedRules !== [] || $pla
     }
 </style>
 
-<!-- Breadcrumb Navigasi Sesuai Figma -->
-<nav style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap; font-size: 14px; margin-bottom: 16px; color: #64748B;">
-    <a href="<?= base_url('/dashboard') ?>" style="color: #64748B; text-decoration: none;">Home</a>
-    <span>/</span>
-    <a href="<?= base_url('/templates') ?>" style="color: #64748B; text-decoration: none;">Template Dokumen</a>
-    <span>/</span>
-    <span style="color: #0C7D9E; font-weight: 600;"><?= e($templateName) ?></span>
-</nav>
-
 <!-- Top Header Section: Judul, Badges & 3 Tombol Aksi Lengkap Sesuai Figma #2:2 -->
 <div class="template-detail-header" style="display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 24px; flex-wrap: wrap; gap: 20px;">
     <!-- Sisi Kiri: Judul, Metadata Badges & Accent Line -->

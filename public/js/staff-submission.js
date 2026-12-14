@@ -15,27 +15,126 @@
     const positionById = {};
     positions.forEach(function (p) { positionById[String(p.id)] = p; });
 
+    const structuralPositions = cfg.structuralPositions || [];
+    const structuralById = {};
+    structuralPositions.forEach(function (sp) {
+        structuralById[String(sp.structural_position_id)] = sp;
+    });
+
+    const availableLecturers = cfg.availableLecturers || [];
+    const lecturerById = {};
+    const lecturerByUserId = {};
+    availableLecturers.forEach(function (lec) {
+        lecturerById[String(lec.id)] = lec;
+        if (lec.user_id) {
+            lecturerByUserId[String(lec.user_id)] = lec;
+        }
+    });
+
+    const DOSEN_OPTION_VALUE = '__dosen__';
     const ACTION_LABEL = { approve: 'ACC', sign: 'Tanda Tangan' };
     const MAX_STEPS = cfg.maxSteps || 8;
     const MAX_BYTES = (cfg.maxFileMb || 10) * 1024 * 1024;
 
     const NUMBERED_TTD_RE = /^\{\{ttd_[1-9]\d*\}\}$/;
 
+    function isValidStepSource(s) {
+        if (!s) return false;
+        if (s.structural_position_id && structuralById[String(s.structural_position_id)]) return true;
+        if (s.lecturer_id && lecturerById[String(s.lecturer_id)]) return true;
+        if (s.approver_user_id && lecturerByUserId[String(s.approver_user_id)]) return true;
+        if (s.holder_user_id && lecturerByUserId[String(s.holder_user_id)]) return true;
+        if (s.position_id && (lecturerById[String(s.position_id)] || positionById[String(s.position_id)])) return true;
+        return false;
+    }
+
     function normalizeStep(s) {
         const action = s.action === 'approve' || s.action === 'verify' ? 'approve' : 'sign';
         const rawMarker = typeof s.signature_marker === 'string' ? s.signature_marker.trim().toLowerCase() : '';
         const rawRole = typeof s.role_label === 'string' ? s.role_label.trim() : '';
+        const structId = s.structural_position_id ? String(s.structural_position_id) : null;
+        const sp = structId ? structuralById[structId] : null;
+        const isDosen = !sp && rawRole.toLowerCase() === 'dosen';
+
+        let lec = null;
+        if (s.approver_user_id && lecturerByUserId[String(s.approver_user_id)]) {
+            lec = lecturerByUserId[String(s.approver_user_id)];
+        } else if (s.holder_user_id && lecturerByUserId[String(s.holder_user_id)]) {
+            lec = lecturerByUserId[String(s.holder_user_id)];
+        } else if (s.lecturer_id && lecturerById[String(s.lecturer_id)]) {
+            lec = lecturerById[String(s.lecturer_id)];
+        } else if (s.position_id && lecturerById[String(s.position_id)]) {
+            lec = lecturerById[String(s.position_id)];
+        }
+        const legacyPos = s.position_id ? positionById[String(s.position_id)] : null;
+
+        const lecturerId = sp
+            ? String(sp.position_id)
+            : (lec ? String(lec.id) : (s.lecturer_id ? String(s.lecturer_id) : (s.position_id ? String(s.position_id) : '')));
+        const approverUserId = sp
+            ? String(sp.holder_user_id)
+            : (lec ? String(lec.user_id) : (s.approver_user_id ? String(s.approver_user_id) : (s.holder_user_id ? String(s.holder_user_id) : (legacyPos && legacyPos.holder_user_id ? String(legacyPos.holder_user_id) : ''))));
+
         return {
-            position_id: String(s.position_id),
+            structural_position_id: sp ? String(sp.structural_position_id) : null,
+            lecturer_id: lecturerId || null,
+            position_id: lecturerId || String(s.position_id || ''),
+            approver_user_id: approverUserId || null,
             action: action,
-            role_label: rawRole || null,
+            role_label: isDosen ? 'Dosen' : (rawRole || (sp ? sp.short_role : null)),
+            label: sp ? sp.label : (isDosen ? 'Dosen' : (s.label || (legacyPos ? legacyPos.label : rawRole))),
+            unit_name: sp ? sp.unit_name : (lec ? (lec.unit_name || '') : (s.unit_name || (legacyPos ? legacyPos.unit_name : ''))),
+            holder_name: sp ? sp.holder_name : (lec ? lec.name : (s.holder_name || (legacyPos ? legacyPos.holder_name : ''))),
             signature_marker: (action === 'sign' && NUMBERED_TTD_RE.test(rawMarker)) ? rawMarker : null
         };
     }
 
+    function resolveStepMeta(step) {
+        const sp = step.structural_position_id ? structuralById[String(step.structural_position_id)] : null;
+        if (sp) {
+            return {
+                isDosen: false,
+                roleDisplay: sp.label,
+                shortRole: sp.short_role || sp.name,
+                unitName: sp.unit_name || '',
+                holderName: sp.holder_name || '',
+                confirmLabel: sp.label
+            };
+        }
+        const isDosen = step.role_label && step.role_label.toLowerCase() === 'dosen';
+        const lec = (step.approver_user_id && lecturerByUserId[String(step.approver_user_id)])
+            || (step.lecturer_id && lecturerById[String(step.lecturer_id)])
+            || (step.position_id && lecturerById[String(step.position_id)])
+            || null;
+        const pos = step.position_id ? positionById[String(step.position_id)] : null;
+        const holderName = (lec && lec.name) || step.holder_name || (pos && pos.holder_name) || '';
+        const unitName = (lec && lec.unit_name) || step.unit_name || (pos && pos.unit_name) || '';
+
+        if (isDosen) {
+            return {
+                isDosen: true,
+                roleDisplay: 'Dosen',
+                shortRole: 'Dosen',
+                unitName: unitName,
+                holderName: holderName,
+                confirmLabel: holderName ? ('Dosen — ' + holderName) : 'Dosen'
+            };
+        }
+
+        const roleDisplay = step.label
+            || (step.role_label ? (step.role_label + (unitName ? ' — ' + unitName : '')) : (pos ? pos.label : 'Verifikator'));
+        return {
+            isDosen: false,
+            roleDisplay: roleDisplay,
+            shortRole: step.role_label || (pos && pos.short_role) || roleDisplay,
+            unitName: unitName,
+            holderName: holderName,
+            confirmLabel: roleDisplay
+        };
+    }
+
     const state = {
-        steps: (cfg.steps || []).filter(function (s) { return positionById[String(s.position_id)]; })
-            .map(normalizeStep),
+        steps: (cfg.steps || []).filter(isValidStepSource).map(normalizeStep),
         subject: cfg.subject || 'mahasiswa',
         applicant: cfg.applicant || null
     };
@@ -80,9 +179,7 @@
     }
 
     function stepsFromList(list) {
-        return (list || []).filter(function (s) {
-            return positionById[String(s.position_id)];
-        }).map(normalizeStep);
+        return (list || []).filter(isValidStepSource).map(normalizeStep);
     }
 
     function syncStepSignatureMarkers() {
@@ -193,25 +290,22 @@
         }
 
         state.steps.forEach(function (step, index) {
-            const pos = positionById[step.position_id];
+            const meta = resolveStepMeta(step);
             const row = el('div', 'ss-step' + (step.action === 'sign' ? ' ss-step--sign' : ''));
 
             const left = el('div', 'ss-step-left');
             left.appendChild(el('div', 'ss-step-num', String(index + 2)));
             const info = el('div', 'ss-step-info');
-            const roleDisplay = step.role_label
-                ? (step.role_label + (pos.unit_name ? ' — ' + pos.unit_name : ''))
-                : pos.label;
-            const roleLine = el('div', 'ss-step-role', roleDisplay);
+            const roleLine = el('div', 'ss-step-role', meta.roleDisplay);
             if (step.action === 'sign' && step.signature_marker) {
                 const slotBadge = el('code', 'ss-marker-tag', step.signature_marker);
                 slotBadge.style.marginLeft = '8px';
                 roleLine.appendChild(slotBadge);
             }
             info.appendChild(roleLine);
-            const holder = el('div', 'ss-step-holder' + (pos.holder_name ? '' : ' is-missing'));
+            const holder = el('div', 'ss-step-holder' + (meta.holderName ? '' : ' is-missing'));
             holder.innerHTML = ICON.user;
-            holder.appendChild(el('span', null, pos.holder_name || 'Belum ada pemegang jabatan'));
+            holder.appendChild(el('span', null, meta.holderName || 'Belum ada pemegang jabatan'));
             info.appendChild(holder);
             left.appendChild(info);
 
@@ -285,7 +379,7 @@
     }
 
     function missingHolders() {
-        return state.steps.filter(function (s) { return !positionById[s.position_id].holder_name; });
+        return state.steps.filter(function (s) { return !resolveStepMeta(s).holderName; });
     }
 
     function renderStatus() {
@@ -302,7 +396,7 @@
             box.appendChild(el('span', null, 'Tanda tangan mandiri: tanpa verifikasi berjenjang.'));
         } else if (missing.length) {
             box.classList.add('is-error');
-            box.textContent = 'Jabatan ' + positionById[missing[0].position_id].label + ' belum memiliki pemegang.';
+            box.textContent = 'Jabatan ' + resolveStepMeta(missing[0]).roleDisplay + ' belum memiliki pemegang.';
         } else {
             const signCount = state.steps.filter(function (s) { return s.action === 'sign'; }).length;
             const approveCount = state.steps.length - signCount;
@@ -343,10 +437,9 @@
 
         node({ num: 1, label: 'Diajukan', sub: 'Anda' });
         state.steps.forEach(function (step, i) {
-            const pos = positionById[step.position_id];
-            const roleLabel = step.role_label || pos.short_role || pos.label;
-            const subLabel = pos.unit_name || pos.holder_name || '';
-            node({ num: i + 2, label: roleLabel, sub: subLabel, action: step.action });
+            const meta = resolveStepMeta(step);
+            const subLabel = meta.isDosen ? (meta.holderName || meta.unitName) : (meta.unitName || meta.holderName || '');
+            node({ num: i + 2, label: meta.shortRole, sub: subLabel, action: step.action });
         });
         node({ num: total, label: 'Selesai', sub: 'Dokumen dapat diunduh.', muted: true, last: true });
     }
@@ -505,7 +598,10 @@
         syncStepSignatureMarkers();
         $('routeStepsInput').value = JSON.stringify(state.steps.map(function (s) {
             const payload = {
-                position_id: Number(s.position_id),
+                structural_position_id: s.structural_position_id ? Number(s.structural_position_id) : null,
+                lecturer_id: s.lecturer_id ? Number(s.lecturer_id) : (s.position_id ? Number(s.position_id) : null),
+                approver_user_id: s.approver_user_id ? Number(s.approver_user_id) : null,
+                position_id: Number(s.position_id || s.lecturer_id || 0),
                 action: s.action
             };
             if (s.role_label) {
@@ -527,48 +623,169 @@
     }
 
     /* ---------------------------------------------------------------
-       Modal tambah langkah
+       Modal tambah langkah (2-tahap: Jabatan Struktural + Pilih Dosen)
        --------------------------------------------------------------- */
+    function getUsedStepSets() {
+        const usedStruct = {};
+        const usedUsers = {};
+        state.steps.forEach(function (s) {
+            if (s.structural_position_id) {
+                usedStruct[String(s.structural_position_id)] = true;
+            }
+            if (s.approver_user_id) {
+                usedUsers[String(s.approver_user_id)] = true;
+            }
+        });
+        return { usedStruct: usedStruct, usedUsers: usedUsers };
+    }
+
+    function getUnusedLecturers(usedUsers) {
+        return availableLecturers.filter(function (lec) {
+            return !usedUsers[String(lec.user_id)];
+        });
+    }
+
+    function populateDosenSelect(usedUsers) {
+        const dosenSelect = $('ssModalDosen');
+        if (!dosenSelect) return;
+        const unused = getUnusedLecturers(usedUsers);
+        dosenSelect.innerHTML = '';
+
+        const placeholder = el('option', null, unused.length ? '-- Pilih Dosen --' : 'Tidak ada dosen yang tersedia');
+        placeholder.value = '';
+        dosenSelect.appendChild(placeholder);
+
+        unused.forEach(function (lec) {
+            const opt = el('option', null, lec.name);
+            opt.value = String(lec.id);
+            dosenSelect.appendChild(opt);
+        });
+        dosenSelect.value = '';
+    }
+
+    function syncModalSelection() {
+        const posSelect = $('ssModalPosition');
+        const holder = $('ssModalHolder');
+        const dosenField = $('ssModalDosenField');
+        const dosenSelect = $('ssModalDosen');
+        const confirmBtn = $('ssModalConfirm');
+        const val = posSelect ? posSelect.value : '';
+
+        if (val === DOSEN_OPTION_VALUE) {
+            if (holder) {
+                holder.textContent = '';
+                holder.hidden = true;
+            }
+            if (dosenField) dosenField.hidden = false;
+            const sets = getUsedStepSets();
+            populateDosenSelect(sets.usedUsers);
+            if (confirmBtn) confirmBtn.disabled = !(dosenSelect && dosenSelect.value);
+            return;
+        }
+
+        if (dosenField) dosenField.hidden = true;
+        if (dosenSelect) dosenSelect.value = '';
+
+        const sp = structuralById[val];
+        if (sp) {
+            if (holder) {
+                holder.textContent = sp.holder_name ? 'Pemegang jabatan saat ini: ' + sp.holder_name : '';
+                holder.hidden = !sp.holder_name;
+            }
+            if (confirmBtn) confirmBtn.disabled = !sp.holder_name;
+            return;
+        }
+
+        if (holder) {
+            holder.textContent = '';
+            holder.hidden = true;
+        }
+        if (confirmBtn) confirmBtn.disabled = true;
+    }
+
     function openAddStep() {
         const select = $('ssModalPosition');
-        const used = state.steps.map(function (s) { return s.position_id; });
+        const sets = getUsedStepSets();
+        const unusedLecturers = getUnusedLecturers(sets.usedUsers);
+
         select.innerHTML = '';
         let available = 0;
-        positions.forEach(function (p) {
-            if (used.indexOf(String(p.id)) !== -1) return;
-            const opt = el('option', null, p.label + (p.holder_name ? '' : ' (belum ada pemegang)'));
-            opt.value = String(p.id);
-            opt.disabled = !p.holder_name;
+
+        structuralPositions.forEach(function (sp) {
+            const spId = String(sp.structural_position_id);
+            const holderUid = String(sp.holder_user_id || '');
+            if (sets.usedStruct[spId] || (holderUid && sets.usedUsers[holderUid])) return;
+            const opt = el('option', null, sp.label);
+            opt.value = spId;
             select.appendChild(opt);
-            if (p.holder_name) available++;
+            available++;
         });
+
+        if (unusedLecturers.length > 0) {
+            const dosenOpt = el('option', null, 'Dosen');
+            dosenOpt.value = DOSEN_OPTION_VALUE;
+            select.appendChild(dosenOpt);
+            available++;
+        }
+
         if (!available) {
-            const none = el('option', null, 'Tidak ada jabatan yang tersedia');
+            const none = el('option', null, 'Tidak ada jabatan atau dosen yang tersedia');
             none.value = '';
-            select.insertBefore(none, select.firstChild);
+            select.appendChild(none);
             select.value = '';
         } else {
-            select.value = Array.prototype.filter.call(select.options, function (o) { return !o.disabled; })[0].value;
+            select.value = select.options[0].value;
         }
-        syncModalHolder();
+
+        syncModalSelection();
         openModal($('ssAddStepModal'));
     }
 
-    function syncModalHolder() {
-        const pos = positionById[$('ssModalPosition').value];
-        $('ssModalHolder').textContent = pos && pos.holder_name ? 'Pemegang jabatan saat ini: ' + pos.holder_name : '';
-    }
-
     $('ssAddStepBtn').addEventListener('click', openAddStep);
-    $('ssModalPosition').addEventListener('change', syncModalHolder);
+    $('ssModalPosition').addEventListener('change', syncModalSelection);
+    if ($('ssModalDosen')) {
+        $('ssModalDosen').addEventListener('change', function () {
+            if ($('ssModalPosition').value === DOSEN_OPTION_VALUE) {
+                $('ssModalConfirm').disabled = !this.value;
+            }
+        });
+    }
     $('ssModalConfirm').addEventListener('click', function () {
-        const id = $('ssModalPosition').value;
-        if (!id || !positionById[id]) return;
-        const pos = positionById[id];
+        const val = $('ssModalPosition').value;
+        const action = $('ssModalAction').value;
+
+        if (val === DOSEN_OPTION_VALUE) {
+            const lecId = $('ssModalDosen') ? $('ssModalDosen').value : '';
+            const lec = lecturerById[lecId];
+            if (!lecId || !lec) return;
+            state.steps.push(normalizeStep({
+                structural_position_id: null,
+                lecturer_id: lecId,
+                position_id: lecId,
+                approver_user_id: String(lec.user_id),
+                action: action,
+                role_label: 'Dosen',
+                holder_name: lec.name,
+                unit_name: lec.unit_name || '',
+                label: 'Dosen'
+            }));
+            refresh();
+            closeModal($('ssAddStepModal'));
+            return;
+        }
+
+        const sp = structuralById[val];
+        if (!val || !sp) return;
         state.steps.push(normalizeStep({
-            position_id: id,
-            action: $('ssModalAction').value,
-            role_label: pos.is_structural ? null : 'Dosen'
+            structural_position_id: String(sp.structural_position_id),
+            lecturer_id: String(sp.position_id),
+            position_id: String(sp.position_id),
+            approver_user_id: String(sp.holder_user_id),
+            action: action,
+            role_label: sp.short_role,
+            holder_name: sp.holder_name,
+            unit_name: sp.unit_name,
+            label: sp.label
         }));
         refresh();
         closeModal($('ssAddStepModal'));
@@ -642,10 +859,31 @@
         name.classList.toggle('is-placeholder', !select.value);
     }
 
+    function syncTemplateFieldVisibility(typeId) {
+        const field = $('ssTemplateField');
+        if (!field) return;
+        const isLainnya = isLainnyaDocumentType(typeId);
+        field.hidden = isLainnya;
+        const select = $('ssTemplate');
+        if (select) {
+            select.disabled = isLainnya;
+            if (isLainnya) select.value = '';
+        }
+        if (isLainnya) {
+            const err = $('ssTemplateError');
+            if (err) {
+                err.textContent = '';
+                err.hidden = true;
+            }
+            syncTemplateDisplay();
+        }
+    }
+
     function applyDocumentType(typeId) {
         selectedType = String(typeId || '');
         syncDocumentTypeDisplay();
         rebuildTemplates(selectedType);
+        syncTemplateFieldVisibility(selectedType);
         state.steps = stepsFromList(defaultStepsByType[selectedType] || []);
         $('ssDocumentTypeError').hidden = true;
         $('ssDocumentType').classList.remove('is-invalid');
@@ -1018,12 +1256,9 @@
 
         flow.appendChild(pill('Staff TU (Anda)'));
         state.steps.forEach(function (s) {
-            const pos = positionById[s.position_id];
-            const pillLabel = s.role_label
-                ? (s.role_label + (pos.unit_name ? ' — ' + pos.unit_name : ''))
-                : pos.label;
+            const meta = resolveStepMeta(s);
             flow.appendChild(arrow());
-            flow.appendChild(pill(pillLabel, ACTION_LABEL[s.action]));
+            flow.appendChild(pill(meta.confirmLabel, ACTION_LABEL[s.action]));
         });
 
         $('ssConfirmTitleText').textContent = $('ssTitle').value.trim() || '-';
@@ -1048,5 +1283,6 @@
     setPreviewApplicant();
     syncDocumentTypeDisplay();
     rebuildTemplates(selectedType, true);
+    syncTemplateFieldVisibility(selectedType);
     refresh();
 })();

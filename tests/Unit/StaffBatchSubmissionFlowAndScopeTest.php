@@ -637,12 +637,14 @@ PHP, '.tmp_staff_batch_val_');
     public function testViewDropdownShowsHolderNameOnlyInStepRowAndKeepsRoleInAddStepModal(): void {
         $html = $this->renderBatchIndexHtml(1002);
 
-        // 1. Modal Tambah Langkah (#modalPositionSelect) mempertahankan format "Jabatan — Nama Dosen"
+        // 1. Modal Tambah Langkah (#modalPositionSelect) memakai pola 2-tahap:
+        //    Jabatan Struktural aktif dalam jurusan induk + satu opsi "Dosen" + dropdown kondisional Pilih Dosen
         $modalLabels = array_values($this->extractSelectOptions($html, 'modalPositionSelect'));
         $expectedModalSnippets = [
-            'Kepala Program Studi Teknik Informatika — Bambang Warsuta, S.Kom., M.T.I.',
-            'Ketua Jurusan Teknik Informatika dan Komputer — Dr. Hata Maulana, S.Si., M.T.',
-            'Kepala Program Studi Rekayasa Keamanan Siber — Iik Muhamad Malik Matin, S.Kom., M.T.',
+            'Kaprodi Teknik Informatika',
+            'Kajur Jurusan Teknik Informatika dan Komputer',
+            'Kaprodi Rekayasa Keamanan Siber',
+            'Dosen',
         ];
         foreach ($expectedModalSnippets as $snippet) {
             $found = false;
@@ -654,9 +656,14 @@ PHP, '.tmp_staff_batch_val_');
             }
             if (!$found) {
                 throw new RuntimeException(
-                    "Dropdown modal Tambah Langkah harus mempertahankan format 'Jabatan — Nama Dosen' memuat '{$snippet}'."
+                    "Dropdown modal Tambah Langkah harus memuat jabatan struktural aktif / opsi 'Dosen': '{$snippet}'."
                 );
             }
+        }
+        if (!str_contains($html, 'id="modalDosenField"') || !str_contains($html, 'id="modalDosenSelect"') || !str_contains($html, 'id="modalPositionHolder"')) {
+            throw new RuntimeException(
+                'Modal Tambah Langkah harus menyertakan pratinjau pejabat (#modalPositionHolder) dan dropdown kondisional Pilih Dosen (#modalDosenField / #modalDosenSelect).'
+            );
         }
 
         // 2. Baris langkah Alur Dokumen (renderWorkflowSteps) menampilkan nama dosen + nama unit (bukan short_role)

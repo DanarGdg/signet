@@ -191,6 +191,9 @@ class AdminController extends Controller {
 
         $this->render('admin.pengguna', [
             'title'         => $status === 'nonaktif' ? 'Akun Nonaktif' : 'Daftar Pengguna',
+            'breadcrumbs'   => [
+                ['label' => $status === 'nonaktif' ? 'Akun Nonaktif' : 'Pengguna'],
+            ],
             'users'         => $pagination['items'],
             'pagination'    => $pagination,
             'totalUsers'    => $pagination['total'],
@@ -262,8 +265,24 @@ class AdminController extends Controller {
         $formState = $this->consumePenggunaFormState();
         $returnTo = $this->penggunaReturnTo($request->getPath() . '?' . http_build_query($request->query()));
 
+        $breadcrumbs = [
+            ['label' => 'Pengguna', 'url' => '/admin/pengguna/mahasiswa'],
+            $selectedJurusan
+                ? ['label' => 'Mahasiswa', 'url' => '/admin/pengguna/mahasiswa']
+                : ['label' => 'Mahasiswa'],
+        ];
+        if ($selectedJurusan) {
+            $breadcrumbs[] = $selectedProdi
+                ? ['label' => (string) $selectedJurusan['name'], 'url' => '/admin/pengguna/mahasiswa/' . (int) $selectedJurusan['id']]
+                : ['label' => (string) $selectedJurusan['name']];
+        }
+        if ($selectedProdi) {
+            $breadcrumbs[] = ['label' => (string) $selectedProdi['name']];
+        }
+
         $this->render('admin.pengguna-mahasiswa', array_merge([
             'title'                 => 'Mahasiswa',
+            'breadcrumbs'           => $breadcrumbs,
             'jurusans'              => $jurusans,
             'selectedJurusan'       => $selectedJurusan,
             'currentJurusanId'      => $jurusanId,
@@ -318,8 +337,11 @@ class AdminController extends Controller {
         $queryWithoutProdi = array_diff_key($request->query(), ['prodi_id' => true]);
         $returnTo = $this->penggunaReturnTo($request->getPath() . ($queryWithoutProdi !== [] ? '?' . http_build_query($queryWithoutProdi) : ''));
 
+        $breadcrumbs = $this->buildPenggunaSectionBreadcrumbs('Dosen', '/admin/pengguna/dosen', $selectedJurusan);
+
         $this->render('admin.pengguna-dosen', array_merge([
             'title'            => 'Dosen',
+            'breadcrumbs'      => $breadcrumbs,
             'jurusans'         => $jurusans,
             'selectedJurusan'  => $selectedJurusan,
             'currentJurusanId' => $jurusanId,
@@ -381,8 +403,11 @@ class AdminController extends Controller {
         $returnTo = $this->penggunaReturnTo($request->getPath() . '?' . http_build_query($request->query()));
         $staffOverview = $this->userModel->getAllUsersWithProfiles('staff_tu');
 
+        $breadcrumbs = $this->buildPenggunaSectionBreadcrumbs('Staff TU', '/admin/pengguna/staff', $selectedJurusan);
+
         $this->render('admin.pengguna-staff', array_merge([
             'title'                 => 'Staff TU',
+            'breadcrumbs'           => $breadcrumbs,
             'jurusans'              => $jurusans,
             'selectedJurusan'       => $selectedJurusan,
             'currentJurusanId'      => $jurusanId,
@@ -1106,6 +1131,25 @@ class AdminController extends Controller {
             ];
         }, $staffUsers);
         $this->json($result);
+    }
+
+    /**
+     * Susun breadcrumb standar untuk halaman daftar Pengguna (Dosen / Staff TU).
+     *
+     * @param array<string, mixed>|null $selectedJurusan
+     * @return array<int, array{label: string, url?: string}>
+     */
+    private function buildPenggunaSectionBreadcrumbs(string $sectionLabel, string $sectionUrl, ?array $selectedJurusan): array {
+        $breadcrumbs = [
+            ['label' => 'Pengguna', 'url' => '/admin/pengguna/mahasiswa'],
+            $selectedJurusan !== null
+                ? ['label' => $sectionLabel, 'url' => $sectionUrl]
+                : ['label' => $sectionLabel],
+        ];
+        if ($selectedJurusan !== null) {
+            $breadcrumbs[] = ['label' => (string) $selectedJurusan['name']];
+        }
+        return $breadcrumbs;
     }
 
     /**

@@ -71,20 +71,6 @@ $resetAction = isset($oldInput['id']) ? base_url('/admin/pengguna/' . (int) $old
         <div class="admin-page-accent"></div>
     </header>
 
-    <nav class="admin-user-breadcrumb" aria-label="Breadcrumb">
-        <a href="<?= base_url('/admin/pengguna/mahasiswa') ?>">Pengguna</a>
-        <span aria-hidden="true">/</span>
-        <span>Mahasiswa</span>
-        <?php if ($selectedJurusan): ?>
-            <span aria-hidden="true">/</span>
-            <a href="<?= base_url('/admin/pengguna/mahasiswa/' . (int) $selectedJurusan['id']) ?>"><?= e($selectedJurusan['name']) ?></a>
-        <?php endif; ?>
-        <?php if ($selectedProdi): ?>
-            <span aria-hidden="true">/</span>
-            <span><?= e($selectedProdi['name']) ?></span>
-        <?php endif; ?>
-    </nav>
-
     <?php if ((int) $currentJurusanId === 0): ?>
         <section class="admin-user-unit-grid" aria-label="Daftar Jurusan">
             <?php foreach ($jurusans as $jurusan): ?>

@@ -271,6 +271,548 @@ class StaffSubmission extends Model {
     }
 
     /**
+     * Daftar Jabatan Struktural yang terisi aktif (status definitif/plt dengan pejabat dosen aktif)
+     * dalam cakupan unit jurusan induk (Kajur, Sekretaris Jurusan, seluruh Kaprodi di bawah jurusan induk).
+     * Dipakai bersama oleh Ajukan Dokumen satuan dan Pengajuan Massal (ADR-0013 #3, ADR-0016).
+     *
+     * @param int[] $unitIds
+     * @return array<int, array<string, mixed>>
+     */
+    public function structuralPositionsFor(array $unitIds): array {
+        $units = self::normalizeUnitIds($unitIds);
+        if ($units === []) {
+            return [];
+        }
+        $marks = self::marks($units);
+        $rows = $this->rows(
+            "SELECT p.id AS structural_position_id,
+                    p.name AS position_name,
+                    p.status,
+                    p.academic_unit_id,
+                    au.name AS unit_name,
+                    au.type AS unit_type,
+                    l.id AS lecturer_id,
+                    l.user_id,
+                    l.name AS lecturer_name
+               FROM positions p
+               JOIN academic_units au ON au.id = p.academic_unit_id AND au.is_active = 1
+               JOIN lecturers l ON l.id = p.lecturer_id
+               JOIN users u ON u.id = l.user_id AND u.role = 'dosen' AND u.is_active = 1
+              WHERE p.academic_unit_id IN ({$marks})
+                AND p.status IN ('definitif', 'plt')
+                AND p.lecturer_id IS NOT NULL
+              ORDER BY (CASE WHEN au.type = 'jurusan' THEN 1 ELSE 2 END) ASC,
+                       (CASE
+                            WHEN LOWER(p.name) LIKE '%ketua%' OR LOWER(p.name) LIKE '%kajur%' THEN 1
+                            WHEN LOWER(p.name) LIKE '%sekretaris%' OR LOWER(p.name) LIKE '%sekjur%' THEN 2
+                            ELSE 3
+                        END) ASC,
+                       au.name ASC,
+                       p.id ASC",
+            $units
+        );
+
+        return array_map(static function (array $r): array {
+            $positionName = trim((string) ($r['position_name'] ?? ''));
+            $unitName = trim((string) ($r['unit_name'] ?? ''));
+            $structuralRole = DocumentType::classifyStructuralRole($positionName);
+
+            return [
+                'structural_position_id' => (int) $r['structural_position_id'],
+                'position_id'            => (int) $r['lecturer_id'],
+                'name'                   => $positionName,
+                'short_role'             => $positionName,
+                'label'                  => format_position_with_unit($positionName, $unitName),
+                'unit_name'              => $unitName,
+                'unit_type'              => (string) ($r['unit_type'] ?? ''),
+                'academic_unit_id'       => (int) $r['academic_unit_id'],
+                'holder_name'            => (string) $r['lecturer_name'],
+                'holder_user_id'         => (int) $r['user_id'],
+                'status'                 => (string) $r['status'],
+                'action_hint'            => $structuralRole === 'kajur' ? 'sign' : 'verify',
+                'is_structural'          => true,
+            ];
+        }, $rows);
+    }
+
+    /**
+     * Daftar seluruh Dosen aktif dalam cakupan unit jurusan induk
+     * (homebase pada jurusan/prodi induk, Afiliasi Mengajar lintas jurusan sesuai ADR-0017,
+     * atau sedang mengemban jabatan struktural aktif di jurusan induk), terurut alfabetis.
+     *
+     * @param int[] $unitIds
+     * @return array<int, array<string, mixed>>
+     */
+    public function availableLecturersFor(array $unitIds): array {
+        $units = self::normalizeUnitIds($unitIds);
+        if ($units === []) {
+            return [];
+        }
+        $marks = self::marks($units);
+        $params = array_merge($units, $units, $units);
+        $rows = $this->rows(
+            "SELECT DISTINCT l.id, l.user_id, l.name, l.nip,
+                    l.academic_unit_id,
+                    au.name AS unit_name
+               FROM lecturers l
+               JOIN users u ON u.id = l.user_id AND u.role = 'dosen' AND u.is_active = 1
+               LEFT JOIN academic_units au ON au.id = l.academic_unit_id
+              WHERE l.academic_unit_id IN ({$marks})
+                 OR EXISTS (
+                     SELECT 1
+                       FROM lecturer_affiliations la
+                      WHERE la.lecturer_id = l.id
+                        AND la.academic_unit_id IN ({$marks})
+                 )
+                 OR EXISTS (
+                     SELECT 1
+                       FROM positions pos
+                      WHERE pos.lecturer_id = l.id
+                        AND pos.status IN ('definitif', 'plt')
+                        AND pos.academic_unit_id IN ({$marks})
+                 )
+              ORDER BY l.name ASC, l.id ASC",
+            $params
+        );
+
+        $lecturers = array_map(static fn (array $r): array => [
+            'id'               => (int) $r['id'],
+            'lecturer_id'      => (int) $r['id'],
+            'user_id'          => (int) $r['user_id'],
+            'name'             => (string) $r['name'],
+            'nip'              => (string) ($r['nip'] ?? ''),
+            'unit_name'        => (string) ($r['unit_name'] ?? ''),
+            'academic_unit_id' => (int) ($r['academic_unit_id'] ?? 0),
+        ], $rows);
+
+        usort($lecturers, static function (array $a, array $b): int {
+            $cmp = strcmp(mb_strtolower($a['name']), mb_strtolower($b['name']));
+            return $cmp !== 0 ? $cmp : ($a['id'] <=> $b['id']);
+        });
+
+        return $lecturers;
+    }
+
+    /**
+     * Memperkaya daftar langkah (mis. dari Rute Persetujuan Default) dengan `structural_position_id`
+     * dan `approver_user_id` agar modal Tambah Langkah mengenali jabatan struktural & personil yang sudah terpakai.
+     *
+     * @param array<int, array<string, mixed>> $steps
+     * @param array<int, array<string, mixed>> $structuralPositions
+     * @return array<int, array<string, mixed>>
+     */
+    public function enrichStepsWithStructuralPositions(array $steps, array $structuralPositions): array {
+        $structByUser = [];
+        foreach ($structuralPositions as $sp) {
+            $uid = (int) ($sp['holder_user_id'] ?? 0);
+            if ($uid > 0) {
+                $structByUser[$uid][] = $sp;
+            }
+        }
+
+        foreach ($steps as &$step) {
+            $roleLabel = trim((string) ($step['role_label'] ?? ($step['short_role'] ?? '')));
+            $holderUserId = (int) ($step['holder_user_id'] ?? ($step['approver_user_id'] ?? 0));
+            $unitId = (int) ($step['academic_unit_id'] ?? 0);
+            $step['approver_user_id'] = $holderUserId > 0 ? $holderUserId : null;
+            $step['lecturer_id'] = (int) ($step['lecturer_id'] ?? ($step['position_id'] ?? 0)) ?: null;
+
+            if (strcasecmp($roleLabel, DocumentType::ROLE_DOSEN) === 0) {
+                $step['structural_position_id'] = null;
+                $step['is_structural'] = false;
+                continue;
+            }
+
+            if (!empty($step['structural_position_id'])) {
+                $step['structural_position_id'] = (int) $step['structural_position_id'];
+                $step['is_structural'] = true;
+                continue;
+            }
+
+            $stepRoleKey = DocumentType::classifyStructuralRole($roleLabel);
+            $matched = null;
+
+            // 1. Cocokkan berdasar holder_user_id + peran struktural (+ unit bila sama)
+            if ($holderUserId > 0 && !empty($structByUser[$holderUserId])) {
+                foreach ($structByUser[$holderUserId] as $sp) {
+                    $spRoleKey = DocumentType::classifyStructuralRole((string) ($sp['name'] ?? ''));
+                    if ($stepRoleKey !== null && $spRoleKey === $stepRoleKey) {
+                        if ($unitId > 0 && (int) $sp['academic_unit_id'] === $unitId) {
+                            $matched = $sp;
+                            break;
+                        }
+                        if ($matched === null) {
+                            $matched = $sp;
+                        }
+                    }
+                }
+                if ($matched === null && count($structByUser[$holderUserId]) === 1 && $stepRoleKey !== null) {
+                    $matched = $structByUser[$holderUserId][0];
+                }
+            }
+
+            // 2. Fallback: cocokkan berdasar unit + peran struktural
+            if ($matched === null && $stepRoleKey !== null && $unitId > 0) {
+                foreach ($structuralPositions as $sp) {
+                    if ((int) $sp['academic_unit_id'] === $unitId
+                        && DocumentType::classifyStructuralRole((string) ($sp['name'] ?? '')) === $stepRoleKey) {
+                        $matched = $sp;
+                        break;
+                    }
+                }
+            }
+
+            if ($matched !== null) {
+                $step['structural_position_id'] = (int) $matched['structural_position_id'];
+                $step['is_structural'] = true;
+            } else {
+                $step['structural_position_id'] = null;
+                $step['is_structural'] = false;
+            }
+        }
+        unset($step);
+
+        return $steps;
+    }
+
+    /**
+     * Membaca JSON langkah dari formulir Staff TU (mendukung payload 2-tahap baru
+     * `structural_position_id` / `lecturer_id` / `approver_user_id` maupun payload legacy `position_id`).
+     *
+     * @return array<int, array{
+     *     structural_position_id:?int,
+     *     lecturer_id:?int,
+     *     approver_user_id:?int,
+     *     position_id:int,
+     *     action:string,
+     *     role_label:?string,
+     *     signature_marker:?string
+     * }>
+     */
+    public function decodeRouteSteps(string $json): array {
+        $data = json_decode($json, true);
+        if (!is_array($data)) {
+            return [];
+        }
+
+        $steps = [];
+        foreach ($data as $row) {
+            if (!is_array($row)
+                || !isset($row['action'])
+                || !in_array($row['action'], ['sign', 'approve', 'verify'], true)) {
+                return [];
+            }
+
+            $hasStructId = array_key_exists('structural_position_id', $row) && $row['structural_position_id'] !== null && $row['structural_position_id'] !== '';
+            $hasLecturerId = array_key_exists('lecturer_id', $row) && $row['lecturer_id'] !== null && $row['lecturer_id'] !== '';
+            $hasApproverId = array_key_exists('approver_user_id', $row) && $row['approver_user_id'] !== null && $row['approver_user_id'] !== '';
+            $hasPosId = array_key_exists('position_id', $row) && $row['position_id'] !== null && $row['position_id'] !== '';
+
+            if ($hasStructId && !is_numeric($row['structural_position_id'])) {
+                return [];
+            }
+            if ($hasLecturerId && !is_numeric($row['lecturer_id'])) {
+                return [];
+            }
+            if ($hasApproverId && !is_numeric($row['approver_user_id'])) {
+                return [];
+            }
+            if ($hasPosId && !is_numeric($row['position_id'])) {
+                return [];
+            }
+
+            $structId = $hasStructId ? (int) $row['structural_position_id'] : null;
+            $lecturerId = $hasLecturerId ? (int) $row['lecturer_id'] : null;
+            $approverUserId = $hasApproverId ? (int) $row['approver_user_id'] : null;
+            $posId = $hasPosId ? (int) $row['position_id'] : 0;
+
+            if (($structId === null || $structId <= 0)
+                && ($lecturerId === null || $lecturerId <= 0)
+                && ($approverUserId === null || $approverUserId <= 0)
+                && $posId <= 0) {
+                return [];
+            }
+
+            $action = $row['action'] === 'sign' ? 'sign' : 'approve';
+            $rawRoleLabel = isset($row['role_label']) ? trim((string) $row['role_label']) : '';
+            $rawMarker = isset($row['signature_marker']) ? strtolower(trim((string) $row['signature_marker'])) : '';
+
+            $steps[] = [
+                'structural_position_id' => ($structId !== null && $structId > 0) ? $structId : null,
+                'lecturer_id'            => ($lecturerId !== null && $lecturerId > 0) ? $lecturerId : null,
+                'approver_user_id'       => ($approverUserId !== null && $approverUserId > 0) ? $approverUserId : null,
+                'position_id'            => $posId,
+                'action'                 => $action,
+                'role_label'             => $rawRoleLabel !== '' ? $rawRoleLabel : null,
+                'signature_marker'       => ($action === 'sign' && $rawMarker !== '') ? $rawMarker : null,
+            ];
+        }
+
+        return $steps;
+    }
+
+    /**
+     * Memvalidasi dan menormalisasi langkah alur terhadap daftar Jabatan Struktural aktif
+     * serta daftar Dosen aktif dalam cakupan unit jurusan induk.
+     * Menolak jabatan kosong, jabatan/dosen luar cakupan, duplikasi jabatan struktural,
+     * dan duplikasi personil (`approver_user_id`) lintas jabatan & dosen.
+     *
+     * @param array<int, array<string, mixed>> $rawSteps
+     * @param array<int, array<string, mixed>> $structuralPositions
+     * @param array<int, array<string, mixed>> $availableLecturers
+     * @return array{error:?string, steps:array<int, array<string, mixed>>}
+     */
+    public function validateAndResolveRouteSteps(
+        array $rawSteps,
+        array $structuralPositions,
+        array $availableLecturers,
+        int $maxSteps = 8
+    ): array {
+        if ($rawSteps === []) {
+            return ['error' => 'Alur harus memiliki minimal 1 langkah.', 'steps' => []];
+        }
+        if (count($rawSteps) > $maxSteps) {
+            return ['error' => 'Alur maksimal ' . $maxSteps . ' langkah.', 'steps' => []];
+        }
+        if (!in_array('sign', array_column($rawSteps, 'action'), true)) {
+            return ['error' => 'Tambahkan minimal 1 langkah Tanda Tangan.', 'steps' => []];
+        }
+
+        $structById = [];
+        $structByLecturerId = [];
+        foreach ($structuralPositions as $sp) {
+            $spId = (int) ($sp['structural_position_id'] ?? 0);
+            if ($spId > 0) {
+                $structById[$spId] = $sp;
+                $lecId = (int) ($sp['position_id'] ?? 0);
+                if ($lecId > 0) {
+                    $structByLecturerId[$lecId][] = $sp;
+                }
+            }
+        }
+
+        $lecturerById = [];
+        $lecturerByUserId = [];
+        foreach ($availableLecturers as $lec) {
+            $lecId = (int) ($lec['id'] ?? 0);
+            $uid = (int) ($lec['user_id'] ?? 0);
+            if ($lecId > 0) {
+                $lecturerById[$lecId] = $lec;
+            }
+            if ($uid > 0) {
+                $lecturerByUserId[$uid] = $lec;
+            }
+        }
+
+        $usedStructuralIds = [];
+        $usedApproverUserIds = [];
+        $usedMarkers = [];
+        $resolved = [];
+
+        foreach ($rawSteps as $step) {
+            $structId = !empty($step['structural_position_id']) ? (int) $step['structural_position_id'] : null;
+            $lecturerId = !empty($step['lecturer_id']) ? (int) $step['lecturer_id'] : null;
+            $approverUserId = !empty($step['approver_user_id']) ? (int) $step['approver_user_id'] : null;
+            $posId = (int) ($step['position_id'] ?? 0);
+            $action = ($step['action'] ?? '') === 'sign' ? 'sign' : 'approve';
+            $rawRoleLabel = isset($step['role_label']) ? trim((string) $step['role_label']) : '';
+            $marker = ($action === 'sign' && !empty($step['signature_marker'])) ? (string) $step['signature_marker'] : null;
+
+            $isExplicitDosen = strcasecmp($rawRoleLabel, DocumentType::ROLE_DOSEN) === 0;
+
+            $resolvedStep = null;
+
+            if ($structId !== null) {
+                // Langkah berbasis Jabatan Struktural eksplisit
+                if (!isset($structById[$structId])) {
+                    return [
+                        'error' => 'Jabatan struktural tidak valid, sedang kosong, atau berada di luar cakupan jurusan Anda.',
+                        'steps' => [],
+                    ];
+                }
+                if (isset($usedStructuralIds[$structId])) {
+                    return [
+                        'error' => 'Jabatan struktural yang sama tidak boleh muncul lebih dari sekali dalam alur.',
+                        'steps' => [],
+                    ];
+                }
+                $sp = $structById[$structId];
+                $holderUserId = (int) ($sp['holder_user_id'] ?? 0);
+                if ($holderUserId <= 0 || trim((string) ($sp['holder_name'] ?? '')) === '') {
+                    return [
+                        'error' => 'Jabatan ' . ($sp['label'] ?? '') . ' belum memiliki pemegang.',
+                        'steps' => [],
+                    ];
+                }
+                if (isset($usedApproverUserIds[$holderUserId])) {
+                    return [
+                        'error' => 'Personil dosen yang sama tidak boleh dipilih lebih dari sekali dalam satu dokumen.',
+                        'steps' => [],
+                    ];
+                }
+
+                $usedStructuralIds[$structId] = true;
+                $usedApproverUserIds[$holderUserId] = true;
+
+                $resolvedStep = [
+                    'structural_position_id' => $structId,
+                    'lecturer_id'            => (int) $sp['position_id'],
+                    'position_id'            => (int) $sp['position_id'],
+                    'approver_user_id'       => $holderUserId,
+                    'holder_user_id'         => $holderUserId,
+                    'holder_name'            => (string) $sp['holder_name'],
+                    'unit_name'              => (string) $sp['unit_name'],
+                    'academic_unit_id'       => (int) $sp['academic_unit_id'],
+                    'role_label'             => (string) $sp['short_role'],
+                    'short_role'             => (string) $sp['short_role'],
+                    'label'                  => (string) $sp['label'],
+                    'action'                 => $action,
+                    'signature_marker'       => $marker,
+                    'is_structural'          => true,
+                ];
+            } elseif ($isExplicitDosen || $lecturerId !== null || $approverUserId !== null) {
+                // Langkah fungsional Dosen (atau pemilihan personil eksplisit)
+                $lec = null;
+                if ($approverUserId !== null && isset($lecturerByUserId[$approverUserId])) {
+                    $lec = $lecturerByUserId[$approverUserId];
+                } elseif ($lecturerId !== null && isset($lecturerById[$lecturerId])) {
+                    $lec = $lecturerById[$lecturerId];
+                } elseif ($posId > 0 && isset($lecturerById[$posId])) {
+                    $lec = $lecturerById[$posId];
+                }
+
+                if ($lec === null) {
+                    return [
+                        'error' => 'Dosen yang dipilih tidak valid atau berada di luar cakupan jurusan Anda.',
+                        'steps' => [],
+                    ];
+                }
+                if ($approverUserId !== null && (int) $lec['user_id'] !== $approverUserId) {
+                    return [
+                        'error' => 'Identitas dosen pada langkah alur tidak konsisten.',
+                        'steps' => [],
+                    ];
+                }
+                if ($lecturerId !== null && (int) $lec['id'] !== $lecturerId) {
+                    return [
+                        'error' => 'Identitas dosen pada langkah alur tidak konsisten.',
+                        'steps' => [],
+                    ];
+                }
+
+                $targetUserId = (int) $lec['user_id'];
+                if (isset($usedApproverUserIds[$targetUserId])) {
+                    return [
+                        'error' => 'Personil dosen yang sama tidak boleh dipilih lebih dari sekali dalam satu dokumen.',
+                        'steps' => [],
+                    ];
+                }
+                $usedApproverUserIds[$targetUserId] = true;
+
+                $resolvedStep = [
+                    'structural_position_id' => null,
+                    'lecturer_id'            => (int) $lec['id'],
+                    'position_id'            => (int) $lec['id'],
+                    'approver_user_id'       => $targetUserId,
+                    'holder_user_id'         => $targetUserId,
+                    'holder_name'            => (string) $lec['name'],
+                    'unit_name'              => (string) ($lec['unit_name'] ?? ''),
+                    'academic_unit_id'       => (int) ($lec['academic_unit_id'] ?? 0),
+                    'role_label'             => DocumentType::ROLE_DOSEN,
+                    'short_role'             => DocumentType::ROLE_DOSEN,
+                    'label'                  => DocumentType::ROLE_DOSEN,
+                    'action'                 => $action,
+                    'signature_marker'       => $marker,
+                    'is_structural'          => false,
+                ];
+            } else {
+                // Kompatibilitas mundur payload legacy: hanya mengirim position_id (lecturers.id) + action
+                if ($posId <= 0 || !isset($lecturerById[$posId])) {
+                    return [
+                        'error' => 'Ada jabatan atau dosen yang tidak valid untuk jurusan ini.',
+                        'steps' => [],
+                    ];
+                }
+                $lec = $lecturerById[$posId];
+                $targetUserId = (int) $lec['user_id'];
+                if (isset($usedApproverUserIds[$targetUserId])) {
+                    return [
+                        'error' => 'Personil dosen yang sama tidak boleh dipilih lebih dari sekali dalam satu dokumen.',
+                        'steps' => [],
+                    ];
+                }
+
+                $matchedSp = null;
+                $rawRoleKey = $rawRoleLabel !== '' ? DocumentType::classifyStructuralRole($rawRoleLabel) : null;
+                if (!empty($structByLecturerId[$posId])) {
+                    foreach ($structByLecturerId[$posId] as $candidateSp) {
+                        if ($rawRoleKey === null || DocumentType::classifyStructuralRole((string) $candidateSp['name']) === $rawRoleKey) {
+                            $matchedSp = $candidateSp;
+                            break;
+                        }
+                    }
+                    if ($matchedSp === null && $rawRoleLabel === '') {
+                        $matchedSp = $structByLecturerId[$posId][0];
+                    }
+                }
+
+                if ($matchedSp !== null) {
+                    $matchedSpId = (int) $matchedSp['structural_position_id'];
+                    if (isset($usedStructuralIds[$matchedSpId])) {
+                        return [
+                            'error' => 'Jabatan struktural yang sama tidak boleh muncul lebih dari sekali dalam alur.',
+                            'steps' => [],
+                        ];
+                    }
+                    $usedStructuralIds[$matchedSpId] = true;
+                }
+                $usedApproverUserIds[$targetUserId] = true;
+
+                $finalRoleLabel = $rawRoleLabel !== ''
+                    ? $rawRoleLabel
+                    : ($matchedSp !== null ? (string) $matchedSp['short_role'] : DocumentType::ROLE_DOSEN);
+
+                $resolvedStep = [
+                    'structural_position_id' => $matchedSp !== null ? (int) $matchedSp['structural_position_id'] : null,
+                    'lecturer_id'            => (int) $lec['id'],
+                    'position_id'            => (int) $lec['id'],
+                    'approver_user_id'       => $targetUserId,
+                    'holder_user_id'         => $targetUserId,
+                    'holder_name'            => (string) $lec['name'],
+                    'unit_name'              => $matchedSp !== null ? (string) $matchedSp['unit_name'] : (string) ($lec['unit_name'] ?? ''),
+                    'academic_unit_id'       => $matchedSp !== null ? (int) $matchedSp['academic_unit_id'] : (int) ($lec['academic_unit_id'] ?? 0),
+                    'role_label'             => $finalRoleLabel,
+                    'short_role'             => $finalRoleLabel,
+                    'label'                  => $matchedSp !== null ? (string) $matchedSp['label'] : DocumentType::ROLE_DOSEN,
+                    'action'                 => $action,
+                    'signature_marker'       => $marker,
+                    'is_structural'          => $matchedSp !== null,
+                ];
+            }
+
+            if ($marker !== null) {
+                if (preg_match(DocumentType::NUMBERED_TTD_PATTERN, $marker) !== 1) {
+                    return [
+                        'error' => 'Slot penanda ' . $marker . ' tidak valid. Gunakan format bernomor seperti {{ttd_1}}, {{ttd_2}}, dst.',
+                        'steps' => [],
+                    ];
+                }
+                if (isset($usedMarkers[$marker])) {
+                    return [
+                        'error' => 'Slot penanda ' . $marker . ' dipilih oleh lebih dari satu langkah Tanda Tangan.',
+                        'steps' => [],
+                    ];
+                }
+                $usedMarkers[$marker] = true;
+            }
+
+            $resolved[] = $resolvedStep;
+        }
+
+        return ['error' => null, 'steps' => $resolved];
+    }
+
+    /**
      * Alur default dari approval_routes untuk jenis dokumen tertentu v2.
      * Langkah staff_tu dilewati; verifier_id diambil dari lecturers.id.
      * Parameter cakupan unit bersifat opsional agar kompatibel mundur.
@@ -1510,11 +2052,24 @@ class StaffSubmission extends Model {
                     throw new \RuntimeException('pejabat aktif ' . $roleLabel . ' tidak tersedia pada unit mahasiswa.');
                 }
                 $position = $matchingPositions[0];
+            } elseif ($position === null && !empty($step['approver_user_id']) && !empty($step['position_id'])) {
+                $position = [
+                    'id'             => (int) $step['position_id'],
+                    'holder_user_id' => (int) $step['approver_user_id'],
+                    'holder_name'    => (string) ($step['holder_name'] ?? ''),
+                    'short_role'     => $roleLabel !== '' ? $roleLabel : DocumentType::ROLE_DOSEN,
+                ];
             }
 
             if ($position === null) {
                 throw new \RuntimeException('pejabat alur tidak tersedia dalam cakupan unit Anda.');
             }
+
+            $resolvedRoleLabel = $targetUnitId !== null
+                ? (string) $position['short_role']
+                : (strcasecmp($roleLabel, DocumentType::ROLE_DOSEN) === 0
+                    ? DocumentType::ROLE_DOSEN
+                    : ($roleLabel !== '' ? $roleLabel : (string) $position['short_role']));
 
             $actionType = (string) $step['action_type'];
             $rawMarker = isset($step['signature_marker']) ? strtolower(trim((string) $step['signature_marker'])) : '';
@@ -1522,8 +2077,9 @@ class StaffSubmission extends Model {
                 'step_order'       => (int) $step['step_order'],
                 'position_id'      => (int) $position['id'],
                 'approver_user_id' => (int) $position['holder_user_id'],
+                'holder_name'      => (string) ($position['holder_name'] ?? ($step['holder_name'] ?? '')),
                 'role_type'        => (string) $step['role_type'],
-                'role_label'       => (string) $position['short_role'],
+                'role_label'       => $resolvedRoleLabel,
                 'action_type'      => $actionType,
                 'signature_marker' => ($actionType === 'sign' && $rawMarker !== '') ? $rawMarker : null,
             ];

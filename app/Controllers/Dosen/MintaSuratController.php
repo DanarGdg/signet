@@ -379,12 +379,16 @@ class MintaSuratController extends Controller {
             }
         }
 
+        $detailTitle = (string) ($item['title'] ?? 'Rincian Permintaan Surat');
         $sentFileSize = !empty($item['is_sent_without_official'])
             ? PermintaanDosen::resolveDirectSentFileSize($item)
             : 0;
-
         $this->render('dosen.minta-surat.detail', [
-            'title'            => $item['title'] ?? 'Rincian Permintaan Surat',
+            'title'            => $detailTitle,
+            'breadcrumbs'      => [
+                ['label' => 'Minta Surat', 'url' => '/dosen/minta-surat'],
+                ['label' => $detailTitle],
+            ],
             'user'             => $user,
             'request'          => $item,
             'relativeDaysText' => $relativeDaysText,
