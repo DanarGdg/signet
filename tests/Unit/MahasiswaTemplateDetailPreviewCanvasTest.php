@@ -88,17 +88,17 @@ class MahasiswaTemplateDetailPreviewCanvasTest {
     }
 
     /**
-     * Header detail dokumen menampilkan breadcrumb (Home / Template Dokumen / [Nama Dokumen]),
-     * judul surat, dan badge metadata (Kategori, Versi X.X, Diperbarui [Tanggal]).
+     * Header detail dokumen menampilkan judul surat dan badge metadata (Kategori, Versi X.X, Diperbarui [Tanggal])
+     * tanpa breadcrumb inline di badan halaman (breadcrumb dipusatkan di topbar).
      */
     public function testDetailHeaderRendersBreadcrumbsAndMetadataBadges(): void {
         $html = $this->renderDetailView();
 
-        if (!str_contains($html, 'Home') || !str_contains($html, 'Template Dokumen')) {
-            throw new RuntimeException("Breadcrumbs harus memuat link Home dan Template Dokumen.");
+        if (str_contains($html, '<nav ') || str_contains($html, 'Breadcrumb Navigasi')) {
+            throw new RuntimeException("Badan halaman detail template tidak boleh lagi merender breadcrumb inline.");
         }
         if (!str_contains($html, 'Surat Pengantar Magang / PKL')) {
-            throw new RuntimeException("Breadcrumbs atau judul harus menampilkan nama template.");
+            throw new RuntimeException("Judul harus menampilkan nama template.");
         }
         if (!str_contains($html, 'Magang')) {
             throw new RuntimeException("Badge kategori 'Magang' harus muncul di header.");
