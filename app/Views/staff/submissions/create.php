@@ -11,9 +11,11 @@ $templates          = $templates ?? [];
 $templatesByType    = $templatesByType ?? [];
 $defaultStepsByType = $defaultStepsByType ?? [];
 $documentTypes      = $documentTypes ?? [];
-$selectedTypeId     = (int) ($selectedTypeId ?? 0);
-$positions          = $positions ?? [];
-$initialSteps       = $initialSteps ?? [];
+$selectedTypeId      = (int) ($selectedTypeId ?? 0);
+$positions           = $positions ?? [];
+$structuralPositions = $structuralPositions ?? [];
+$availableLecturers  = $availableLecturers ?? [];
+$initialSteps        = $initialSteps ?? [];
 $subjectType        = $subjectType ?? 'mahasiswa';
 $selectedApplicant  = $selectedApplicant ?? null;
 $staff              = $staff ?? ['name' => 'Staff TU', 'role_label' => 'Staff TU', 'prodi_name' => 'Teknik Informatika'];
@@ -51,8 +53,13 @@ if (!$isSelectedLainnya) {
 $stepsForInput = array_map(
     static function (array $s): array {
         $row = [
-            'position_id' => (int) $s['position_id'],
-            'action'      => $s['action'],
+            'structural_position_id' => !empty($s['structural_position_id']) ? (int) $s['structural_position_id'] : null,
+            'lecturer_id'            => !empty($s['lecturer_id']) ? (int) $s['lecturer_id'] : (int) ($s['position_id'] ?? 0),
+            'approver_user_id'       => !empty($s['approver_user_id'])
+                ? (int) $s['approver_user_id']
+                : (!empty($s['holder_user_id']) ? (int) $s['holder_user_id'] : null),
+            'position_id'            => (int) ($s['position_id'] ?? ($s['lecturer_id'] ?? 0)),
+            'action'                 => $s['action'],
         ];
         if (!empty($s['role_label'])) {
             $row['role_label'] = (string) $s['role_label'];
@@ -66,8 +73,10 @@ $stepsForInput = array_map(
 );
 
 $jsConfig = [
-    'positions'          => $positions,
-    'steps'              => $initialSteps,
+    'positions'           => $positions,
+    'structuralPositions' => $structuralPositions,
+    'availableLecturers'  => $availableLecturers,
+    'steps'               => $initialSteps,
     'subject'            => $subjectType,
     'applicant'          => $selectedApplicant,
     'documentTypes'      => $documentTypes,
@@ -457,6 +466,10 @@ foreach (preg_split('/\s+/', trim((string) $staff['name'])) as $part) {
                     <label class="ss-label" for="ssModalPosition">Jabatan</label>
                     <select id="ssModalPosition" class="ss-input"></select>
                     <p class="ss-modal-hint" id="ssModalHolder"></p>
+                </div>
+                <div class="ss-field" id="ssModalDosenField" hidden>
+                    <label class="ss-label" for="ssModalDosen">Pilih Dosen <span class="ss-required">*</span></label>
+                    <select id="ssModalDosen" class="ss-input"></select>
                 </div>
                 <div class="ss-field">
                     <label class="ss-label" for="ssModalAction">Tindakan</label>

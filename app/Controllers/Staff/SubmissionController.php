@@ -146,21 +146,26 @@ class SubmissionController extends Controller {
             $selectedTypeId = (int) $documentTypes[0]['id'];
         }
 
+        $structuralPositions = $this->model->structuralPositionsFor($ctx['jurusan_unit_ids']);
+        $availableLecturers  = $this->model->availableLecturersFor($ctx['jurusan_unit_ids']);
+        $positions           = $this->model->positionsFor($ctx['jurusan_unit_ids']);
+
         // Data bantu per jenis dokumen agar pergantian jenis di form tidak perlu reload.
         $templatesByType    = [];
         $defaultStepsByType = [];
         foreach ($documentTypes as $type) {
             $typeId = (int) $type['id'];
             $templatesByType[$typeId]    = $this->model->templatesFor($typeId, $ctx['doc_type_unit_ids']);
-            $defaultStepsByType[$typeId] = $this->model->defaultStepsFor(
-                $typeId,
-                $ctx['jurusan_unit_ids'],
-                (int) $ctx['unit_id'],
-                (int) $ctx['jurusan_id']
+            $defaultStepsByType[$typeId] = $this->model->enrichStepsWithStructuralPositions(
+                $this->model->defaultStepsFor(
+                    $typeId,
+                    $ctx['jurusan_unit_ids'],
+                    (int) $ctx['unit_id'],
+                    (int) $ctx['jurusan_id']
+                ),
+                $structuralPositions
             );
         }
-
-        $positions = $this->model->positionsFor($ctx['jurusan_unit_ids']);
 
         $selectedApplicant = null;
         if ($subjectType !== 'internal' && !empty($old['applicant_id'])) {
@@ -185,11 +190,17 @@ class SubmissionController extends Controller {
         }
 
         // Langkah alur: pakai isian lama bila valid, jika tidak pakai default approval_routes.
-        $validPositionIds = array_map('intval', array_column($positions, 'id'));
-        $initialSteps     = [];
-        foreach ($this->decodeSteps((string) ($old['route_steps'] ?? '')) as $step) {
-            if (in_array($step['position_id'], $validPositionIds, true)) {
-                $initialSteps[] = $step;
+        $decodedOldSteps = $this->decodeSteps((string) ($old['route_steps'] ?? ''));
+        $initialSteps    = [];
+        if ($decodedOldSteps !== []) {
+            $resolvedOld = $this->model->validateAndResolveRouteSteps(
+                $decodedOldSteps,
+                $structuralPositions,
+                $availableLecturers,
+                self::MAX_STEPS
+            );
+            if ($resolvedOld['error'] === null) {
+                $initialSteps = $resolvedOld['steps'];
             }
         }
         if (empty($initialSteps)) {
@@ -217,9 +228,11 @@ class SubmissionController extends Controller {
             'selectedTypeId'     => $selectedTypeId,
             'templates'          => $templates,
             'templatesByType'    => $templatesByType,
-            'defaultStepsByType' => $defaultStepsByType,
-            'positions'          => $positions,
-            'initialSteps'       => $initialSteps,
+            'defaultStepsByType'  => $defaultStepsByType,
+            'positions'           => $positions,
+            'structuralPositions' => $structuralPositions,
+            'availableLecturers'  => $availableLecturers,
+            'initialSteps'        => $initialSteps,
             'subjectType'        => $subjectType,
             'selectedApplicant'  => $selectedApplicant,
             'fromRequestId'      => $fromRequestId,
@@ -495,19 +508,26 @@ class SubmissionController extends Controller {
         }
 
         // --- 4. Validasi alur (verification_steps) ---
-        $positions = [];
-        foreach ($this->model->positionsFor($ctx['jurusan_unit_ids']) as $position) {
-            $positions[(int) $position['id']] = $position;
-        }
+        $structuralPositions = $this->model->structuralPositionsFor($ctx['jurusan_unit_ids']);
+        $availableLecturers  = $this->model->availableLecturersFor($ctx['jurusan_unit_ids']);
 
-        $routeType    = isset($typeById[$typeId]) ? (string) $typeById[$typeId]['category'] : 'pejabat';
-        $requireSteps = $routeType !== 'tanda_tangan_mandiri';
-        $rawSteps     = $this->decodeSteps((string) ($body['route_steps'] ?? ''));
+        $routeType     = isset($typeById[$typeId]) ? (string) $typeById[$typeId]['category'] : 'pejabat';
+        $requireSteps  = $routeType !== 'tanda_tangan_mandiri';
+        $rawSteps      = $this->decodeSteps((string) ($body['route_steps'] ?? ''));
+        $resolvedSteps = [];
 
         if ($requireSteps) {
-            $stepError = $this->validateSteps($rawSteps, $positions);
-            if ($stepError !== null) {
-                $errors['route_steps'] = $stepError;
+            $validationResult = $this->model->validateAndResolveRouteSteps(
+                $rawSteps,
+                $structuralPositions,
+                $availableLecturers,
+                self::MAX_STEPS
+            );
+            if ($validationResult['error'] !== null) {
+                $errors['route_steps'] = $validationResult['error'];
+            } else {
+                $resolvedSteps = $validationResult['steps'];
+                $rawSteps = $resolvedSteps;
             }
         } else {
             // Dokumen tanda tangan mandiri tidak melewati verifikasi berjenjang.
@@ -591,14 +611,14 @@ class SubmissionController extends Controller {
         // Bangun langkah persetujuan dengan signature_marker eksplisit
         $steps = [];
         foreach ($rawSteps as $step) {
-            $position = $positions[$step['position_id']];
-            $action   = $step['action'] === 'sign' ? 'sign' : 'verify';
-            $roleLabel = !empty($step['role_label'])
-                ? (string) $step['role_label']
-                : (string) ($position['short_role'] ?? ($position['label'] ?? 'Verifikator'));
+            $action    = $step['action'] === 'sign' ? 'sign' : 'verify';
+            $roleLabel = trim((string) ($step['role_label'] ?? ''));
+            if ($roleLabel === '') {
+                $roleLabel = 'Verifikator';
+            }
 
             $steps[] = [
-                'approver_user_id' => (int) $position['holder_user_id'],
+                'approver_user_id' => (int) ($step['approver_user_id'] ?? ($step['holder_user_id'] ?? 0)),
                 'role_label'       => $roleLabel,
                 'role_type'        => $action === 'sign' ? 'penandatangan' : 'verifikator',
                 'action_type'      => $action,
@@ -697,79 +717,12 @@ class SubmissionController extends Controller {
     }
 
     /**
-     * Membaca JSON langkah dari form; menerima position_id, action, serta opsional role_label & signature_marker.
+     * Membaca JSON langkah dari form (mendukung payload 2-tahap baru maupun legacy).
      *
-     * @return array<int, array{position_id:int, action:string, role_label:?string, signature_marker:?string}>
+     * @return array<int, array<string, mixed>>
      */
     private function decodeSteps(string $json): array {
-        $data = json_decode($json, true);
-        if (!is_array($data)) {
-            return [];
-        }
-
-        $steps = [];
-        foreach ($data as $row) {
-            if (!is_array($row)
-                || !isset($row['position_id'], $row['action'])
-                || !is_numeric($row['position_id'])
-                || !in_array($row['action'], ['sign', 'approve', 'verify'], true)) {
-                return [];
-            }
-
-            $action = $row['action'] === 'sign' ? 'sign' : 'approve';
-            $rawRoleLabel = isset($row['role_label']) ? trim((string) $row['role_label']) : '';
-            $rawMarker = isset($row['signature_marker']) ? strtolower(trim((string) $row['signature_marker'])) : '';
-
-            $steps[] = [
-                'position_id'      => (int) $row['position_id'],
-                'action'           => $action,
-                'role_label'       => $rawRoleLabel !== '' ? $rawRoleLabel : null,
-                'signature_marker' => ($action === 'sign' && $rawMarker !== '') ? $rawMarker : null,
-            ];
-        }
-
-        return $steps;
-    }
-
-    /** @param array<int, array<string, mixed>> $positions */
-    private function validateSteps(array $steps, array $positions): ?string {
-        if (!$steps) {
-            return 'Alur harus memiliki minimal 1 langkah.';
-        }
-        if (count($steps) > self::MAX_STEPS) {
-            return 'Alur maksimal ' . self::MAX_STEPS . ' langkah.';
-        }
-        if (!in_array('sign', array_column($steps, 'action'), true)) {
-            return 'Tambahkan minimal 1 langkah Tanda Tangan.';
-        }
-        if (count(array_unique(array_column($steps, 'position_id'))) !== count($steps)) {
-            return 'Satu jabatan hanya boleh muncul sekali dalam alur.';
-        }
-
-        $usedMarkers = [];
-        foreach ($steps as $step) {
-            if (!isset($positions[$step['position_id']])) {
-                return 'Ada jabatan yang tidak valid untuk jurusan ini.';
-            }
-
-            $position = $positions[$step['position_id']];
-            if (empty($position['holder_name'])) {
-                return 'Jabatan ' . ($position['label'] ?? '') . ' belum memiliki pemegang.';
-            }
-
-            if ($step['action'] === 'sign' && !empty($step['signature_marker'])) {
-                $marker = (string) $step['signature_marker'];
-                if (preg_match(DocumentType::NUMBERED_TTD_PATTERN, $marker) !== 1) {
-                    return 'Slot penanda ' . $marker . ' tidak valid. Gunakan format bernomor seperti {{ttd_1}}, {{ttd_2}}, dst.';
-                }
-                if (isset($usedMarkers[$marker])) {
-                    return 'Slot penanda ' . $marker . ' dipilih oleh lebih dari satu langkah Tanda Tangan.';
-                }
-                $usedMarkers[$marker] = true;
-            }
-        }
-
-        return null;
+        return $this->model->decodeRouteSteps($json);
     }
 
     /**
