@@ -806,10 +806,23 @@
         syncTemplateDownload(select.value);
     }
 
+    function isLainnyaDocumentType(typeId) {
+        const types = Array.isArray(cfg.documentTypes) ? cfg.documentTypes : [];
+        const matched = types.find(function (t) {
+            return String(t.id) === String(typeId);
+        });
+        if (!matched) return false;
+        const code = String(matched.code || '').trim().toUpperCase();
+        const category = String(matched.category || '').trim().toLowerCase();
+        return code === 'SYS-LAINNYA' || category === 'lainnya';
+    }
+
     function rebuildTemplates(typeId, preserve) {
         const select = $('ssTemplate');
-        const previous = preserve ? select.value : '';
-        const list = templatesByType[String(typeId)] || [];
+        const templateField = $('ssTemplateField');
+        const isLainnya = isLainnyaDocumentType(typeId);
+        const previous = (!isLainnya && preserve) ? select.value : '';
+        const list = isLainnya ? [] : (templatesByType[String(typeId)] || []);
         select.innerHTML = '';
         const empty = el('option', null, 'Pilih template (opsional)');
         empty.value = '';
@@ -828,6 +841,13 @@
                 select.value = previous;
             }
         }
+        if (templateField) {
+            templateField.hidden = isLainnya;
+        }
+        select.disabled = isLainnya;
+        if (isLainnya) {
+            select.value = '';
+        }
         syncTemplateDisplay();
     }
 
@@ -842,11 +862,14 @@
     function syncTemplateFieldVisibility(typeId) {
         const field = $('ssTemplateField');
         if (!field) return;
-        const isLainnya = typeCode(typeId) === 'SYS-LAINNYA';
+        const isLainnya = isLainnyaDocumentType(typeId);
         field.hidden = isLainnya;
+        const select = $('ssTemplate');
+        if (select) {
+            select.disabled = isLainnya;
+            if (isLainnya) select.value = '';
+        }
         if (isLainnya) {
-            const select = $('ssTemplate');
-            if (select) select.value = '';
             const err = $('ssTemplateError');
             if (err) {
                 err.textContent = '';
@@ -905,11 +928,13 @@
         closeAppList();
     }
 
+    const isSubjectLocked = Boolean(cfg.isSubjectLocked) || ($('ssSubjectCards') && $('ssSubjectCards').dataset.locked === '1');
+
     function syncMeta(item) {
         const meta = $('ssApplicantMeta');
         meta.textContent = item ? item.meta : '';
         meta.hidden = !item;
-        $('ssApplicantClear').hidden = !item;
+        $('ssApplicantClear').hidden = isSubjectLocked || !item;
     }
 
     function syncTemplateDownload(id) {
@@ -920,6 +945,7 @@
     }
 
     function selectSubject(type) {
+        if (isSubjectLocked) return;
         state.subject = type;
         $('subjectTypeInput').value = type;
         document.querySelectorAll('#ssSubjectCards .ss-radio-card').forEach(function (card) {
@@ -942,9 +968,13 @@
     document.querySelectorAll('#ssSubjectCards .ss-radio-card').forEach(function (card) {
         card.addEventListener('click', function (e) {
             e.preventDefault();
+            if (isSubjectLocked) return;
             selectSubject(card.dataset.subject);
         });
-        card.querySelector('input').addEventListener('change', function () { selectSubject(card.dataset.subject); });
+        card.querySelector('input').addEventListener('change', function () {
+            if (isSubjectLocked) return;
+            selectSubject(card.dataset.subject);
+        });
     });
 
     function openAppList() {
@@ -1001,9 +1031,10 @@
         appItems[activeIdx].li.scrollIntoView({ block: 'nearest' });
     }
 
-    appInput.addEventListener('focus', function () { if (appList.hidden) searchApplicants(state.applicant ? '' : appInput.value); });
-    appInput.addEventListener('click', function () { if (appList.hidden) searchApplicants(state.applicant ? '' : appInput.value); });
+    appInput.addEventListener('focus', function () { if (isSubjectLocked) return; if (appList.hidden) searchApplicants(state.applicant ? '' : appInput.value); });
+    appInput.addEventListener('click', function () { if (isSubjectLocked) return; if (appList.hidden) searchApplicants(state.applicant ? '' : appInput.value); });
     appInput.addEventListener('input', function () {
+        if (isSubjectLocked) return;
         state.applicant = null;
         $('applicantIdInput').value = '';
         syncMeta(null);
@@ -1014,6 +1045,7 @@
         searchTimer = setTimeout(function () { searchApplicants(appInput.value); }, 250);
     });
     appInput.addEventListener('keydown', function (e) {
+        if (isSubjectLocked) return;
         if (e.key === 'ArrowDown') { e.preventDefault(); setActiveApp(activeIdx + 1); }
         else if (e.key === 'ArrowUp') { e.preventDefault(); setActiveApp(activeIdx - 1); }
         else if (e.key === 'Enter') {
@@ -1022,6 +1054,7 @@
         } else if (e.key === 'Escape') { closeAppList(); }
     });
     appInput.addEventListener('blur', function () {
+        if (isSubjectLocked) return;
         setTimeout(function () {
             closeAppList();
             appInput.value = state.applicant ? state.applicant.name : '';
@@ -1029,11 +1062,13 @@
     });
     $('ssApplicantClear').addEventListener('mousedown', function (e) {
         e.preventDefault();
+        if (isSubjectLocked) return;
         setApplicant(null);
         appInput.focus();
     });
     $('ssApplicantToggle').addEventListener('mousedown', function (e) {
         e.preventDefault();
+        if (isSubjectLocked) return;
         if (appList.hidden) { appInput.focus(); searchApplicants(''); } else { closeAppList(); }
     });
 

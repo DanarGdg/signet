@@ -1402,6 +1402,9 @@ class DocumentWorkflow {
                 'id'     => $documentId,
             ]);
 
+            // Kembalikan Tiket Permintaan Dosen tertaut (status diproses) ke status baru agar tidak menggantung (ADR-0020)
+            $notifiedTicketRequesters = self::resetLinkedLecturerRequests($db, $documentId, 'rejected', $reason);
+
             // Notifikasi ke Subjek Pemohon sekaligus Pembuat Dokumen bila berbeda (ADR-0020)
             $notifyRecipients = [];
             $applicantUid = (int) ($doc['applicant_user_id'] ?? 0);
@@ -1414,7 +1417,10 @@ class DocumentWorkflow {
             if ($creatorUid > 0 && $creatorUid !== $applicantUid && $creatorUid !== $actorUserId) {
                 $notifyRecipients[] = $creatorUid;
             }
-            $notifyRecipients = array_values(array_unique($notifyRecipients));
+            $notifyRecipients = array_values(array_diff(
+                array_unique($notifyRecipients),
+                $notifiedTicketRequesters
+            ));
 
             if ($notifyRecipients !== []) {
                 $stmtNotif = $db->prepare("
@@ -1429,9 +1435,6 @@ class DocumentWorkflow {
                     ]);
                 }
             }
-
-            // Kembalikan Tiket Permintaan Dosen tertaut (status diproses) ke status baru agar tidak menggantung (ADR-0020)
-            self::resetLinkedLecturerRequests($db, $documentId);
 
             // Audit Log
             $stmtAudit = $db->prepare("
@@ -2045,7 +2048,7 @@ class DocumentWorkflow {
             }
 
             // Sinkronkan / kembalikan status Tiket Permintaan Dosen terkait yang sedang diproses agar tidak menggantung
-            self::resetLinkedLecturerRequests($db, $documentId);
+            self::resetLinkedLecturerRequests($db, $documentId, 'withdrawn', $reason);
 
             // Audit Log
             $stmtAudit = $db->prepare("
@@ -2292,6 +2295,7 @@ class DocumentWorkflow {
             UPDATE permintaan_dosen
             SET status = 'selesai',
                 is_sent_without_official = 0,
+                sent_at = COALESCE(sent_at, NOW()),
                 updated_at = NOW()
             WHERE id = :ticket_id
               AND status NOT IN ({$finalStatusesSql})
@@ -2326,12 +2330,20 @@ class DocumentWorkflow {
     }
 
     /**
-     * Kembalikan Tiket Permintaan Dosen tertaut (status diproses) ke status baru
-     * dan putus relasi dokumennya saat dokumen ditolak permanen atau ditarik (ADR-0007, ADR-0020).
+     * Kembalikan Tiket Permintaan Dosen tertaut (status diproses) ke status baru,
+     * lepas relasi dokumen serta staf penangan, dan kirim notifikasi konteks tiket ke Dosen pemohon
+     * saat dokumen ditolak permanen atau ditarik (ADR-0007, ADR-0020).
+     *
+     * @return int[] Daftar user_id Dosen pemohon yang sudah dikirimi notifikasi tiket
      */
-    private static function resetLinkedLecturerRequests(PDO $db, int $documentId): void {
+    private static function resetLinkedLecturerRequests(
+        PDO $db,
+        int $documentId,
+        string $eventType = 'rejected',
+        string $reason = ''
+    ): array {
         $stmtTickets = $db->prepare("
-            SELECT id, status
+            SELECT id, request_code, title, requester_id, status
             FROM permintaan_dosen
             WHERE related_document_id = :doc_id
             FOR UPDATE
@@ -2339,21 +2351,57 @@ class DocumentWorkflow {
         $stmtTickets->execute(['doc_id' => $documentId]);
         $linkedTickets = $stmtTickets->fetchAll(PDO::FETCH_ASSOC) ?: [];
         if ($linkedTickets === []) {
-            return;
+            return [];
         }
 
         $stmtResetTicket = $db->prepare("
             UPDATE permintaan_dosen
             SET status = 'baru',
                 related_document_id = NULL,
+                assigned_staff_id = NULL,
                 updated_at = NOW()
             WHERE id = :ticket_id
         ");
+        $stmtNotifyRequester = $db->prepare("
+            INSERT INTO notifications (user_id, document_id, title, message, created_at)
+            VALUES (:uid, :doc_id, :title, :msg, NOW())
+        ");
+
+        $isWithdrawn = ($eventType === 'withdrawn');
+        $cleanReason = trim($reason);
+        $notifiedRequesterIds = [];
+
         foreach ($linkedTickets as $ticket) {
-            if (($ticket['status'] ?? '') === 'diproses') {
-                $stmtResetTicket->execute(['ticket_id' => (int) $ticket['id']]);
+            if (($ticket['status'] ?? '') !== 'diproses') {
+                continue;
+            }
+            $stmtResetTicket->execute(['ticket_id' => (int) $ticket['id']]);
+
+            $requesterId = (int) ($ticket['requester_id'] ?? 0);
+            if ($requesterId > 0) {
+                $ticketCode = trim((string) ($ticket['request_code'] ?? ('#' . (int) $ticket['id'])));
+                $ticketTitle = trim((string) ($ticket['title'] ?? 'Tiket Permintaan Dosen'));
+                $reasonSuffix = $cleanReason !== '' ? " Alasan: {$cleanReason}." : '';
+
+                if ($isWithdrawn) {
+                    $notifTitle = 'Pengajuan Dokumen Tiket Ditarik';
+                    $notifMsg = "Dokumen resmi untuk Tiket Permintaan Dosen {$ticketCode} ('{$ticketTitle}') ditarik oleh Staff TU.{$reasonSuffix} Staff TU akan menindaklanjuti ulang tiket Anda.";
+                } else {
+                    $notifTitle = 'Pengajuan Dokumen Tiket Ditolak';
+                    $notifMsg = "Dokumen resmi untuk Tiket Permintaan Dosen {$ticketCode} ('{$ticketTitle}') ditolak oleh pejabat.{$reasonSuffix} Staff TU akan menindaklanjuti ulang tiket Anda.";
+                }
+
+                $stmtNotifyRequester->execute([
+                    'uid'    => $requesterId,
+                    'doc_id' => $documentId,
+                    'title'  => $notifTitle,
+                    'msg'    => $notifMsg,
+                ]);
+                $notifiedRequesterIds[] = $requesterId;
             }
         }
+
+        return array_values(array_unique($notifiedRequesterIds));
     }
 
     /**

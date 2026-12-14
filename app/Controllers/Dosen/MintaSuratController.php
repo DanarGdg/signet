@@ -3,6 +3,7 @@ declare(strict_types=1);
 
 namespace App\Controllers\Dosen;
 
+use App\Exceptions\AttachmentStorageException;
 use App\Helpers\FileUpload;
 use App\Helpers\Flash;
 use App\Helpers\Session;
@@ -24,10 +25,10 @@ class MintaSuratController extends Controller {
     private AcademicUnit $unitModel;
     private User $userModel;
 
-    public function __construct() {
+    public function __construct(?PermintaanDosenService $requestService = null) {
         $this->requestModel = new PermintaanDosen();
         $this->lampiranModel = new LampiranPermintaanDosen();
-        $this->requestService = new PermintaanDosenService($this->requestModel, $this->lampiranModel);
+        $this->requestService = $requestService ?? new PermintaanDosenService($this->requestModel, $this->lampiranModel);
         $this->docTypeModel = new DocumentType();
         $this->unitModel = new AcademicUnit();
         $this->userModel = new User();
@@ -280,7 +281,7 @@ class MintaSuratController extends Controller {
 
             $requestId = (int) ($created['id'] ?? 0);
             $requestCode = (string) ($created['request_code'] ?? '');
-        } catch (\Throwable $e) {
+        } catch (AttachmentStorageException $e) {
             $storageErrors = [
                 'attachments' => $e->getMessage() !== ''
                     ? $e->getMessage()
@@ -297,6 +298,21 @@ class MintaSuratController extends Controller {
 
             Flash::set('danger', $storageErrors['attachments']);
             Session::set('validation_errors', $storageErrors);
+            Session::set('old_input', $_POST);
+            $response->redirect('/dosen/minta-surat/create');
+            return;
+        } catch (\Throwable $e) {
+            error_log('[MintaSuratController::store] ' . $e->getMessage());
+            $safeMessage = 'Terjadi kesalahan sistem saat menyimpan Tiket Permintaan Dosen. Silakan coba lagi.';
+            if ($isAjax) {
+                $response->json([
+                    'success' => false,
+                    'message' => $safeMessage,
+                ], 500);
+                return;
+            }
+
+            Flash::set('danger', $safeMessage);
             Session::set('old_input', $_POST);
             $response->redirect('/dosen/minta-surat/create');
             return;
@@ -364,6 +380,9 @@ class MintaSuratController extends Controller {
         }
 
         $detailTitle = (string) ($item['title'] ?? 'Rincian Permintaan Surat');
+        $sentFileSize = !empty($item['is_sent_without_official'])
+            ? PermintaanDosen::resolveDirectSentFileSize($item)
+            : 0;
         $this->render('dosen.minta-surat.detail', [
             'title'            => $detailTitle,
             'breadcrumbs'      => [
@@ -373,6 +392,7 @@ class MintaSuratController extends Controller {
             'user'             => $user,
             'request'          => $item,
             'relativeDaysText' => $relativeDaysText,
+            'sentFileSize'     => $sentFileSize,
         ], 'dosen');
     }
 
@@ -426,6 +446,12 @@ class MintaSuratController extends Controller {
             return;
         }
         $userId = (int) $user['id'];
+        if (ctype_digit($id) && !$this->isValidPositiveInt32($id)) {
+            $response->setStatusCode(404);
+            $this->render('errors.404', [], 'none');
+            return;
+        }
+
         $item = $this->requestModel->getDetail($id);
 
         if (!$item) {
@@ -440,7 +466,7 @@ class MintaSuratController extends Controller {
             return;
         }
 
-        if (!ctype_digit($attachmentId) || (int) $attachmentId <= 0) {
+        if (!$this->isValidPositiveInt32($attachmentId)) {
             $response->setStatusCode(404);
             $this->render('errors.404', [], 'none');
             return;
@@ -467,31 +493,19 @@ class MintaSuratController extends Controller {
         }
 
         $downloadName = trim((string) ($attachment['file_name'] ?? '')) ?: basename($targetPath);
-        $safeName = basename(str_replace(['\\', "\r", "\n", '"'], ['/', '', '', ''], $downloadName)) ?: basename($targetPath);
+        $safeName = $this->sanitizeDownloadFilename($downloadName, basename($targetPath));
         $ext = strtolower(pathinfo($targetPath, PATHINFO_EXTENSION));
-        $mime = match ($ext) {
-            'pdf'  => 'application/pdf',
-            'docx' => 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
-            'doc'  => 'application/msword',
-            'xlsx' => 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
-            'xls'  => 'application/vnd.ms-excel',
-            'png'  => 'image/png',
-            'jpg', 'jpeg' => 'image/jpeg',
-            default => 'application/octet-stream',
-        };
+        $mime = $this->resolveDownloadMimeType($ext, 'application/octet-stream');
 
         $response->setStatusCode(200);
-        if (ob_get_level()) {
-            ob_end_clean();
-        }
-        header('Content-Type: ' . $mime);
-        header('X-Content-Type-Options: nosniff');
-        header('Content-Disposition: attachment; filename="' . $safeName . '"');
-        header('Content-Length: ' . (string) filesize($targetPath));
-        header('Cache-Control: private, max-age=0, must-revalidate');
-        header('Pragma: public');
-        readfile($targetPath);
-        exit;
+        $this->emitFileResponse($targetPath, [
+            'Content-Type: ' . $mime,
+            'X-Content-Type-Options: nosniff',
+            'Content-Disposition: attachment; filename="' . $safeName . '"',
+            'Content-Length: ' . (string) filesize($targetPath),
+            'Cache-Control: private, max-age=0, must-revalidate',
+            'Pragma: public',
+        ]);
     }
 
     /**
@@ -518,35 +532,90 @@ class MintaSuratController extends Controller {
             return;
         }
 
-        $targetPath = resolve_stored_file_path($item['sent_file_path'] ?? null);
-        if (!$targetPath && !empty($item['related_document_id'])) {
-            $response->redirect('/documents/download/' . (int) $item['related_document_id']);
+        if (strtolower((string) ($item['status'] ?? '')) !== 'selesai') {
+            $response->setStatusCode(403);
+            $this->render('errors.403', [], 'none');
             return;
         }
 
-        if (!$targetPath) {
+        $sentPath = trim((string) ($item['sent_file_path'] ?? ''));
+        if ($sentPath === '') {
+            if (!empty($item['related_document_id'])) {
+                $response->redirect('/documents/download/' . (int) $item['related_document_id']);
+                return;
+            }
             $response->setStatusCode(404);
             $this->render('errors.404', [], 'none');
             return;
         }
 
+        $targetPath = PermintaanDosen::resolveDirectSentFilePath($sentPath);
+        if ($targetPath === null) {
+            $response->setStatusCode(404);
+            $this->render('errors.404', [], 'none');
+            return;
+        }
+
+        $ext = strtolower(pathinfo($targetPath, PATHINFO_EXTENSION));
         $downloadName = trim((string) ($item['sent_file_name'] ?? ''));
         if ($downloadName === '') {
             $safeCode = preg_replace('/[^a-zA-Z0-9_\-]/', '_', (string) ($item['request_code'] ?? 'surat'));
-            $downloadName = $safeCode . '.pdf';
+            $downloadName = $safeCode . ($ext !== '' ? '.' . $ext : '.pdf');
         }
-        $ext = strtolower(pathinfo($targetPath, PATHINFO_EXTENSION));
-        $mime = $ext === 'pdf' ? 'application/pdf' : 'application/octet-stream';
+        $safeName = $this->sanitizeDownloadFilename($downloadName, basename($targetPath));
+        $mime = $this->resolveDownloadMimeType($ext, 'application/octet-stream');
 
+        $response->setStatusCode(200);
+        $this->emitFileResponse($targetPath, [
+            'Content-Type: ' . $mime,
+            'X-Content-Type-Options: nosniff',
+            'Content-Disposition: attachment; filename="' . $safeName . '"',
+            'Content-Length: ' . (string) filesize($targetPath),
+            'Cache-Control: private, max-age=0, must-revalidate',
+            'Pragma: public',
+        ]);
+    }
+
+    private function isValidPositiveInt32(string $value): bool {
+        return ctype_digit($value) && strlen($value) <= 10 && (int) $value > 0 && (int) $value <= PermintaanDosen::MAX_INT32;
+    }
+
+    private function sanitizeDownloadFilename(string $filename, string $fallback): string {
+        $safeName = basename(str_replace(['\\', "\r", "\n", '"', ';'], ['/', '', '', '', '_'], $filename));
+        $safeName = preg_replace('/[\x00-\x1F\x7F]+/', '', $safeName) ?? '';
+        $safeName = trim($safeName);
+        if ($safeName === '' || $safeName === '.' || $safeName === '..') {
+            return $fallback;
+        }
+        return $safeName;
+    }
+
+    private function resolveDownloadMimeType(string $ext, string $fallback = 'application/octet-stream'): string {
+        return match (strtolower($ext)) {
+            'pdf'         => 'application/pdf',
+            'docx'        => 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+            'doc'         => 'application/msword',
+            'xlsx'        => 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+            'xls'         => 'application/vnd.ms-excel',
+            'png'         => 'image/png',
+            'jpg', 'jpeg' => 'image/jpeg',
+            default       => $fallback,
+        };
+    }
+
+    /**
+     * Mengirim header unduhan dan isi berkas fisik ke klien.
+     *
+     * @param string[] $headers
+     */
+    protected function emitFileResponse(string $filePath, array $headers): void {
         if (ob_get_level()) {
             ob_end_clean();
         }
-        header('Content-Type: ' . $mime);
-        header('Content-Disposition: attachment; filename="' . basename($downloadName) . '"');
-        header('Content-Length: ' . (string) filesize($targetPath));
-        header('Cache-Control: private, max-age=0, must-revalidate');
-        header('Pragma: public');
-        readfile($targetPath);
+        foreach ($headers as $header) {
+            header($header);
+        }
+        readfile($filePath);
         exit;
     }
 
@@ -573,7 +642,7 @@ class MintaSuratController extends Controller {
                     $homebaseJurusan = $this->unitModel->find($parentId);
                     $homebaseProdis = $this->unitModel->getProdisByJurusan($parentId);
                 } else {
-                    $homebaseProdis = [$unit];
+                    $homebaseProdis = ((int) ($unit['is_active'] ?? 1) === 1) ? [$unit] : [];
                 }
             }
         }

@@ -142,7 +142,7 @@ class AdminController extends Controller {
         }
         $jurusanId = $jurusan ? (int) $jurusan['id'] : 0;
 
-        $prodis = $jurusanId > 0 ? $this->unitModel->getProdisByJurusan($jurusanId) : [];
+        $prodis = $jurusanId > 0 ? $this->unitModel->getProdisByJurusan($jurusanId, false) : [];
         $allProdis = $this->unitModel->getAllProdis();
         $pagination = $this->paginate($prodis, (int) $request->input('page', 1), 10);
 

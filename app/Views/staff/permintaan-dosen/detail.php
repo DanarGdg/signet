@@ -19,7 +19,6 @@ $isRejectedByStaff = \App\Models\PermintaanDosen::isRejectedByStaff($item);
 $isCancelledByDosen = \App\Models\PermintaanDosen::isCancelledByDosen($item);
 $hasActiveLinkedDoc = \App\Models\PermintaanDosen::hasActiveLinkedDocument($item);
 $isFinal = \App\Models\PermintaanDosen::isFinalStatus($currentStatus);
-$hasActiveLinkedDoc = \App\Models\PermintaanDosen::hasActiveLinkedDocument($item);
 $code = $item['request_code'] ?? '-';
 $title = $item['title'] ?? '-';
 $category = \App\Models\PermintaanDosen::categoryLabel((string) ($item['document_type_category'] ?? ($item['document_type_name'] ?? '')));
@@ -245,43 +244,19 @@ $attachments = $item['attachments'] ?? [];
                         </div>
                     <?php else: ?>
                         <?php foreach ($attachments as $att): ?>
-                        <?php
-                            $ext = strtolower(pathinfo((string) $att['file_name'], PATHINFO_EXTENSION));
-                            $isPdf = ($ext === 'pdf');
-                            $extLabel = strtoupper($ext !== '' ? $ext : 'FILE');
-                            $sizeKb = round(($att['file_size'] ?? 102400) / 1024);
-                        ?>
-                        <div style="display: flex; align-items: center; justify-content: space-between; padding: 12px 16px; border: 1px solid #E2E8F0; border-radius: 6px; background: #FFFFFF;">
-                            <div style="display: flex; align-items: center; gap: 12px;">
-                                <?php if ($isPdf): ?>
-                                    <div style="width: 32px; height: 32px; border-radius: 4px; background: #FEE2E2; color: #DC2626; display: flex; align-items: center; justify-content: center; font-size: 10px; font-weight: 700;">
-                                        PDF
-                                    </div>
-                                <?php else: ?>
-                                    <div style="width: 32px; height: 32px; border-radius: 4px; background: #DCFCE7; color: #16A34A; display: flex; align-items: center; justify-content: center; font-size: 10px; font-weight: 700;">
-                                        <?= e($extLabel) ?>
-                                    </div>
-                                <?php endif; ?>
-                                <div>
-                                    <div style="font-size: 13px; font-weight: 600; color: #1E293B;"><?= e($att['file_name']) ?></div>
-                                    <div style="font-size: 11px; color: #64748B; margin-top: 1px;"><?= $sizeKb ?> KB</div>
-                                </div>
-                            </div>
-                            <div>
-                                <?php
-                                $attDownloadPath = base_url('/staff/permintaan-dosen/' . (int) ($item['id'] ?? 0) . '/lampiran/' . (int) ($att['id'] ?? 0) . '/download');
-                                ?>
-                                <a href="<?= e($attDownloadPath) ?>" style="display: inline-flex; align-items: center; gap: 6px; font-size: 12px; font-weight: 600; color: #0C7D9E; text-decoration: none;">
-                                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                                        <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
-                                        <polyline points="7 10 12 15 17 10"></polyline>
-                                        <line x1="12" y1="15" x2="12" y2="3"></line>
-                                    </svg>
-                                    <span>Unduh</span>
-                                </a>
-                            </div>
-                        </div>
-                    <?php endforeach; ?>
+                            <?php
+                            $attachmentRow = [
+                                'name'         => (string) ($att['file_name'] ?? 'Lampiran'),
+                                'size'         => isset($att['file_size']) ? (int) $att['file_size'] : 0,
+                                'ext'          => $att['file_type'] ?? null,
+                                'url'          => base_url('/staff/permintaan-dosen/' . (int) ($item['id'] ?? 0) . '/lampiran/' . (int) ($att['id'] ?? 0) . '/download'),
+                                'openInNewTab' => false,
+                                'downloadAttr' => true,
+                                'tag'          => 'div',
+                            ];
+                            include BASE_PATH . '/app/Views/components/attachment-row.php';
+                            ?>
+                        <?php endforeach; ?>
                     <?php endif; ?>
                 </div>
             </div>
@@ -411,15 +386,10 @@ $attachments = $item['attachments'] ?? [];
                         </div>
 
                         <!-- Step 3: Surat diajukan -->
-                        <div style="position: relative; margin-bottom: 24px;">
+                        <div data-step-surat-diajukan="<?= (!empty($item['related_document']) && $hasActiveLinkedDoc) ? 'active' : 'pending' ?>" style="position: relative; margin-bottom: 24px;">
                             <?php if (!empty($item['related_document']) && $hasActiveLinkedDoc): ?>
-                                <div style="position: absolute; left: -28px; top: 0; width: 22px; height: 22px; border-radius: 50%; background: #FFFFFF; border: 4px solid #0C7D9E; display: flex; align-items: center; justify-content: center; box-sizing: border-box;">
+                                <div data-step-surat-diajukan-active="1" style="position: absolute; left: -28px; top: 0; width: 22px; height: 22px; border-radius: 50%; background: #FFFFFF; border: 4px solid #0C7D9E; display: flex; align-items: center; justify-content: center; box-sizing: border-box;">
                                     <div style="width: 6px; height: 6px; border-radius: 50%; background: #F59E0B;"></div>
-                                </div>
-                                <div style="font-size: 13px; font-weight: 700; color: #1E293B;">Surat diajukan</div>
-                            <?php elseif (!empty($item['related_document'])): ?>
-                                <div style="position: absolute; left: -28px; top: 0; width: 22px; height: 22px; border-radius: 50%; background: #0C7D9E; color: #FFFFFF; display: flex; align-items: center; justify-content: center; font-size: 11px;">
-                                    &#10003;
                                 </div>
                                 <div style="font-size: 13px; font-weight: 700; color: #1E293B;">Surat diajukan</div>
                                 <div style="font-size: 11px; color: #0C7D9E; margin-top: 1px;">Sedang dalam alur persetujuan resmi</div>
