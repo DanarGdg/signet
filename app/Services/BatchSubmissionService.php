@@ -105,9 +105,12 @@ class BatchSubmissionService {
                 );
 
                 $submissionCode = $this->findSubmissionCode($connection, $documentId);
-                $firstPosition = $positions[(int) $studentRouteSteps[0]['position_id']] ?? null;
+                $firstPosition = $positions[(int) ($studentRouteSteps[0]['position_id'] ?? 0)] ?? null;
                 $firstRole = (string) $studentRouteSteps[0]['role_label'];
-                $firstSigner = $firstPosition['holder_name'] ?? $firstRole;
+                $firstSigner = (string) ($firstPosition['holder_name'] ?? ($studentRouteSteps[0]['holder_name'] ?? $firstRole));
+                if (trim($firstSigner) === '') {
+                    $firstSigner = $firstRole;
+                }
 
                 $createdDocuments[] = [
                     'id'              => $documentId,

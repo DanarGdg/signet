@@ -297,18 +297,27 @@ $unitTitle = (string) ($unitName ?? '');
         </div>
         <div class="batch-modal-body">
             <div class="batch-form-group">
-                <label class="batch-form-label">Pejabat / Peran</label>
-                <select id="modalPositionSelect" class="batch-form-input">
-                    <option value="">Pilih pejabat dalam unit Anda</option>
-                    <?php foreach ($positions as $position): ?>
-                        <option value="<?= (int) $position['id'] ?>">
-                            <?= e($position['short_role'] . ' — ' . $position['holder_name'] . ' (' . $position['unit_name'] . ')') ?>
+                <label class="batch-form-label" for="modalPositionSelect">Jabatan</label>
+                <select id="modalPositionSelect" class="batch-form-input" onchange="syncModalStepSelection()">
+                    <?php foreach (($structuralPositions ?? []) as $sp): ?>
+                        <option value="<?= (int) $sp['structural_position_id'] ?>">
+                            <?= e($sp['label']) ?>
                         </option>
                     <?php endforeach; ?>
+                    <?php if (!empty($availableLecturers)): ?>
+                        <option value="__dosen__">Dosen</option>
+                    <?php endif; ?>
+                </select>
+                <p id="modalPositionHolder" class="batch-modal-hint" style="margin: 6px 0 0 0; font-size: 12px; color: #5B6B82;" hidden></p>
+            </div>
+            <div class="batch-form-group" id="modalDosenField" hidden>
+                <label class="batch-form-label" for="modalDosenSelect">Pilih Dosen <span style="color: #DC2626;">*</span></label>
+                <select id="modalDosenSelect" class="batch-form-input" onchange="syncModalConfirmState()">
+                    <option value="">-- Pilih Dosen --</option>
                 </select>
             </div>
             <div class="batch-form-group">
-                <label class="batch-form-label">Tindakan</label>
+                <label class="batch-form-label" for="modalActionSelect">Tindakan</label>
                 <select id="modalActionSelect" class="batch-form-input">
                     <option value="verify">ACC / Verifikasi</option>
                     <option value="sign">Tanda Tangan</option>
@@ -317,7 +326,7 @@ $unitTitle = (string) ($unitName ?? '');
         </div>
         <div class="batch-modal-footer">
             <button type="button" class="btn-staff-secondary" onclick="closeAddStepModal()">Batal</button>
-            <button type="button" class="btn-staff-primary" onclick="confirmAddStep()">Tambahkan Langkah</button>
+            <button type="button" class="btn-staff-primary" id="btnConfirmAddStep" onclick="confirmAddStep()">Tambahkan Langkah</button>
         </div>
     </div>
 </div>
@@ -393,6 +402,9 @@ $unitTitle = (string) ($unitName ?? '');
 const MASTER_STUDENTS = <?= json_encode($students ?? [], JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_AMP | JSON_HEX_QUOT) ?>;
 const MASTER_DOC_TYPES = <?= json_encode($documentTypes ?? [], JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_AMP | JSON_HEX_QUOT) ?>;
 const MASTER_POSITIONS = <?= json_encode($positions ?? [], JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_AMP | JSON_HEX_QUOT) ?>;
+const STRUCTURAL_POSITIONS = <?= json_encode($structuralPositions ?? [], JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_AMP | JSON_HEX_QUOT) ?>;
+const AVAILABLE_LECTURERS = <?= json_encode($availableLecturers ?? [], JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_AMP | JSON_HEX_QUOT) ?>;
+const DOSEN_OPTION_VALUE = '__dosen__';
 const DEFAULT_ROUTES_BY_TYPE = <?= json_encode($defaultRoutesByType ?? [], JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_AMP | JSON_HEX_QUOT) ?>;
 const UNIT_NAME = <?= json_encode($unitTitle, JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_AMP | JSON_HEX_QUOT) ?>;
 const UNIT_TYPE = <?= json_encode((string) ($unitType ?? ''), JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_AMP | JSON_HEX_QUOT) ?>;
@@ -474,8 +486,15 @@ function handleDocTypeChange(value) {
     const route = DEFAULT_ROUTES_BY_TYPE[selectedDocTypeId] || [];
     currentWorkflowSteps = route.map(step => {
         const rawRole = String(step.role_label || step.short_role || 'Dosen');
+        const positionId = Number(step.position_id || step.lecturer_id) || 0;
+        const lecturerId = Number(step.lecturer_id || step.position_id) || 0;
+        const approverUserId = Number(step.approver_user_id || step.holder_user_id) || 0;
+        const structuralPositionId = step.structural_position_id ? Number(step.structural_position_id) : null;
         return {
-            positionId: Number(step.position_id) || 0,
+            structuralPositionId: structuralPositionId,
+            lecturerId: lecturerId,
+            approverUserId: approverUserId,
+            positionId: positionId,
             role: canonicalStepRole(rawRole),
             signer: String(step.holder_name || ''),
             action: step.action_type === 'sign' ? 'sign' : 'verify',
@@ -513,6 +532,62 @@ function canonicalStepRole(role) {
     return classifyStructuralRole(role) !== null ? String(role || '').trim() : 'Dosen';
 }
 
+function getStructuralPositionsList() {
+    return Array.isArray(STRUCTURAL_POSITIONS) ? STRUCTURAL_POSITIONS : [];
+}
+
+function getAvailableLecturersList() {
+    return Array.isArray(AVAILABLE_LECTURERS) ? AVAILABLE_LECTURERS : [];
+}
+
+function getMasterPositionsList() {
+    return Array.isArray(MASTER_POSITIONS) ? MASTER_POSITIONS : [];
+}
+
+function getUsedStepSets(excludeIndex = -1) {
+    const usedStruct = {};
+    const usedUsers = {};
+    currentWorkflowSteps.forEach((step, idx) => {
+        if (idx === excludeIndex) return;
+        if (step.structuralPositionId) {
+            usedStruct[String(step.structuralPositionId)] = true;
+        }
+        if (step.approverUserId) {
+            usedUsers[String(step.approverUserId)] = true;
+        }
+    });
+    return { usedStruct, usedUsers };
+}
+
+function getUnusedLecturers(usedUsers) {
+    return getAvailableLecturersList().filter(lec => !usedUsers[String(lec.user_id)]);
+}
+
+function hasDuplicateStructuralPosition(steps) {
+    const seen = new Set();
+    for (const step of steps) {
+        if (step.structuralPositionId) {
+            const key = String(step.structuralPositionId);
+            if (seen.has(key)) return true;
+            seen.add(key);
+        }
+    }
+    return false;
+}
+
+function hasDuplicateApproverUser(steps) {
+    const seen = new Set();
+    for (const step of steps) {
+        const uid = Number(step.approverUserId || 0);
+        if (uid > 0) {
+            const key = String(uid);
+            if (seen.has(key)) return true;
+            seen.add(key);
+        }
+    }
+    return false;
+}
+
 function hasDuplicateStructuralRole(steps) {
     const seen = new Set();
     for (const step of steps) {
@@ -534,9 +609,38 @@ function roleMatchesPosition(role, position) {
     return posKey === null;
 }
 
-function candidatesForStep(step) {
-    const candidates = MASTER_POSITIONS.filter(position => roleMatchesPosition(step.role, position.short_role));
-    return candidates.length ? candidates : MASTER_POSITIONS;
+function candidatesForStep(step, stepIndex = -1) {
+    const sets = getUsedStepSets(stepIndex);
+    if (classifyStructuralRole(step.role) === null) {
+        const lecturers = getAvailableLecturersList();
+        if (lecturers.length) {
+            return lecturers
+                .filter(lec => Number(lec.id) === Number(step.positionId) || !sets.usedUsers[String(lec.user_id)])
+                .map(lec => ({
+                    id: Number(lec.id),
+                    holder_name: String(lec.name || ''),
+                    unit_name: String(lec.unit_name || ''),
+                    holder_user_id: Number(lec.user_id || 0),
+                    structural_position_id: null
+                }));
+        }
+    }
+    const structuralCandidates = getStructuralPositionsList().filter(sp =>
+        roleMatchesPosition(step.role, sp.name || sp.short_role || '')
+        && (Number(sp.structural_position_id) === Number(step.structuralPositionId)
+            || (!sets.usedStruct[String(sp.structural_position_id)] && !sets.usedUsers[String(sp.holder_user_id)]))
+    );
+    if (structuralCandidates.length) {
+        return structuralCandidates.map(sp => ({
+            id: Number(sp.position_id),
+            holder_name: String(sp.holder_name || ''),
+            unit_name: String(sp.unit_name || ''),
+            holder_user_id: Number(sp.holder_user_id || 0),
+            structural_position_id: Number(sp.structural_position_id)
+        }));
+    }
+    const candidates = getMasterPositionsList().filter(position => roleMatchesPosition(step.role, position.short_role));
+    return candidates.length ? candidates : getMasterPositionsList();
 }
 
 function renderWorkflowSteps() {
@@ -546,7 +650,7 @@ function renderWorkflowSteps() {
 
     currentWorkflowSteps.forEach((step, index) => {
         const stepNum = index + 2;
-        const candidates = candidatesForStep(step);
+        const candidates = candidatesForStep(step, index);
         const options = ['<option value="">Pilih pejabat dalam unit Anda</option>'].concat(candidates.map(position => {
             const selected = Number(step.positionId) === Number(position.id) ? ' selected' : '';
             const label = String(position.holder_name || '') + (position.unit_name ? ' (' + position.unit_name + ')' : '');
@@ -585,14 +689,17 @@ function renderWorkflowSteps() {
 
     const valid = isWorkflowValid();
     const hasSignStep = currentWorkflowSteps.some(step => step.action === 'sign');
-    const duplicateStructural = hasDuplicateStructuralRole(currentWorkflowSteps);
+    const duplicateStructural = hasDuplicateStructuralPosition(currentWorkflowSteps);
+    const duplicatePerson = hasDuplicateApproverUser(currentWorkflowSteps);
     document.getElementById('stepValidationText').textContent = valid
         ? `Alur berisi ${currentWorkflowSteps.length} langkah dari pejabat unit yang tersedia.`
         : (duplicateStructural
             ? 'Jabatan struktural tidak boleh duplikat dalam satu alur.'
-            : (!hasSignStep && currentWorkflowSteps.length > 0
-                ? 'Tambahkan minimal 1 langkah Tanda Tangan pada alur pengajuan.'
-                : 'Lengkapi pejabat aktif untuk setiap langkah alur.'));
+            : (duplicatePerson
+                ? 'Personil dosen yang sama tidak boleh dipilih lebih dari sekali dalam satu alur.'
+                : (!hasSignStep && currentWorkflowSteps.length > 0
+                    ? 'Tambahkan minimal 1 langkah Tanda Tangan pada alur pengajuan.'
+                    : 'Lengkapi pejabat aktif untuk setiap langkah alur.')));
     document.getElementById('stepValidationBanner').classList.toggle('invalid', !valid);
 }
 
@@ -601,27 +708,83 @@ function isWorkflowValid() {
         && currentWorkflowSteps.length <= 8
         && currentWorkflowSteps.every(step => Number(step.positionId) > 0 && ['sign', 'verify'].includes(step.action))
         && currentWorkflowSteps.some(step => step.action === 'sign')
-        && !hasDuplicateStructuralRole(currentWorkflowSteps);
+        && !hasDuplicateStructuralPosition(currentWorkflowSteps)
+        && !hasDuplicateApproverUser(currentWorkflowSteps);
 }
 
 function updateStepPosition(index, positionId) {
     const step = currentWorkflowSteps[index];
-    const position = MASTER_POSITIONS.find(item => Number(item.id) === Number(positionId));
     if (!step) return;
-    if (position) {
-        const nextRole = canonicalStepRole(position.short_role);
-        const nextStructural = classifyStructuralRole(nextRole);
-        if (nextStructural !== null && currentWorkflowSteps.some((other, idx) => idx !== index && classifyStructuralRole(other.role) === nextStructural)) {
-            alert(`Jabatan struktural ${nextRole} tidak boleh duplikat dalam satu alur.`);
+    const numericId = Number(positionId);
+    const isDosenStep = classifyStructuralRole(step.role) === null;
+
+    if (isDosenStep) {
+        const lec = getAvailableLecturersList().find(item => Number(item.id) === numericId);
+        if (lec) {
+            const targetUid = Number(lec.user_id || 0);
+            if (targetUid > 0 && currentWorkflowSteps.some((other, idx) => idx !== index && Number(other.approverUserId || 0) === targetUid)) {
+                alert('Personil dosen yang sama tidak boleh dipilih lebih dari sekali dalam satu alur.');
+                renderWorkflowSteps();
+                return;
+            }
+            step.structuralPositionId = null;
+            step.lecturerId = Number(lec.id);
+            step.positionId = Number(lec.id);
+            step.approverUserId = targetUid;
+            step.role = 'Dosen';
+            step.signer = String(lec.name || '');
+        } else {
+            step.positionId = 0;
+            step.lecturerId = 0;
+            step.approverUserId = 0;
+            step.signer = '';
+        }
+        rotateIdempotencyKey();
+        revalidateAllFiles();
+        return;
+    }
+
+    const sp = getStructuralPositionsList().find(item => Number(item.position_id) === numericId && roleMatchesPosition(step.role, item.name || item.short_role || ''));
+    if (sp) {
+        const spId = Number(sp.structural_position_id);
+        const targetUid = Number(sp.holder_user_id || 0);
+        if (currentWorkflowSteps.some((other, idx) => idx !== index && Number(other.structuralPositionId || 0) === spId)) {
+            alert(`Jabatan struktural ${sp.short_role} tidak boleh duplikat dalam satu alur.`);
             renderWorkflowSteps();
             return;
         }
-        step.positionId = Number(position.id);
-        step.role = nextRole;
-        step.signer = position.holder_name;
+        if (targetUid > 0 && currentWorkflowSteps.some((other, idx) => idx !== index && Number(other.approverUserId || 0) === targetUid)) {
+            alert('Personil dosen yang sama tidak boleh dipilih lebih dari sekali dalam satu alur.');
+            renderWorkflowSteps();
+            return;
+        }
+        step.structuralPositionId = spId;
+        step.lecturerId = Number(sp.position_id);
+        step.positionId = Number(sp.position_id);
+        step.approverUserId = targetUid;
+        step.role = canonicalStepRole(sp.short_role || sp.name);
+        step.signer = String(sp.holder_name || '');
     } else {
-        step.positionId = 0;
-        step.signer = '';
+        const position = getMasterPositionsList().find(item => Number(item.id) === numericId);
+        if (position) {
+            const targetUid = Number(position.holder_user_id || 0);
+            if (targetUid > 0 && currentWorkflowSteps.some((other, idx) => idx !== index && Number(other.approverUserId || 0) === targetUid)) {
+                alert('Personil dosen yang sama tidak boleh dipilih lebih dari sekali dalam satu alur.');
+                renderWorkflowSteps();
+                return;
+            }
+            step.positionId = Number(position.id);
+            step.lecturerId = Number(position.id);
+            step.approverUserId = targetUid;
+            step.role = canonicalStepRole(position.short_role);
+            step.signer = String(position.holder_name || '');
+        } else {
+            step.positionId = 0;
+            step.lecturerId = 0;
+            step.approverUserId = 0;
+            step.structuralPositionId = null;
+            step.signer = '';
+        }
     }
     rotateIdempotencyKey();
     revalidateAllFiles();
@@ -653,13 +816,117 @@ function deleteStepItem(index) {
     revalidateAllFiles();
 }
 
+function populateModalDosenSelect(usedUsers) {
+    const dosenSelect = document.getElementById('modalDosenSelect');
+    if (!dosenSelect) return;
+    const unused = getUnusedLecturers(usedUsers);
+    dosenSelect.innerHTML = '';
+
+    const placeholder = document.createElement('option');
+    placeholder.value = '';
+    placeholder.textContent = unused.length ? '-- Pilih Dosen --' : 'Tidak ada dosen yang tersedia';
+    dosenSelect.appendChild(placeholder);
+
+    unused.forEach(lec => {
+        const opt = document.createElement('option');
+        opt.value = String(lec.id);
+        opt.textContent = String(lec.name || '');
+        dosenSelect.appendChild(opt);
+    });
+    dosenSelect.value = '';
+}
+
+function syncModalConfirmState() {
+    const posSelect = document.getElementById('modalPositionSelect');
+    const dosenSelect = document.getElementById('modalDosenSelect');
+    const confirmBtn = document.getElementById('btnConfirmAddStep');
+    if (!confirmBtn) return;
+    const val = posSelect ? posSelect.value : '';
+    if (val === DOSEN_OPTION_VALUE) {
+        confirmBtn.disabled = !(dosenSelect && dosenSelect.value);
+        return;
+    }
+    const sp = getStructuralPositionsList().find(item => String(item.structural_position_id) === String(val));
+    confirmBtn.disabled = !(sp && sp.holder_name);
+}
+
+function syncModalStepSelection() {
+    const posSelect = document.getElementById('modalPositionSelect');
+    const holder = document.getElementById('modalPositionHolder');
+    const dosenField = document.getElementById('modalDosenField');
+    const dosenSelect = document.getElementById('modalDosenSelect');
+    const val = posSelect ? posSelect.value : '';
+
+    if (val === DOSEN_OPTION_VALUE) {
+        if (holder) {
+            holder.textContent = '';
+            holder.hidden = true;
+        }
+        if (dosenField) dosenField.hidden = false;
+        const sets = getUsedStepSets();
+        populateModalDosenSelect(sets.usedUsers);
+        syncModalConfirmState();
+        return;
+    }
+
+    if (dosenField) dosenField.hidden = true;
+    if (dosenSelect) dosenSelect.value = '';
+
+    const sp = getStructuralPositionsList().find(item => String(item.structural_position_id) === String(val));
+    if (sp && sp.holder_name) {
+        if (holder) {
+            holder.textContent = 'Pemegang jabatan saat ini: ' + sp.holder_name;
+            holder.hidden = false;
+        }
+    } else if (holder) {
+        holder.textContent = '';
+        holder.hidden = true;
+    }
+    syncModalConfirmState();
+}
+
 function openAddStepModal() {
     if (!selectedDocTypeId) {
         alert('Pilih jenis dokumen terlebih dahulu.');
         return;
     }
     const select = document.getElementById('modalPositionSelect');
-    select.value = '';
+    const sets = getUsedStepSets();
+    const unusedLecturers = getUnusedLecturers(sets.usedUsers);
+
+    select.innerHTML = '';
+    let available = 0;
+
+    getStructuralPositionsList().forEach(sp => {
+        const spId = String(sp.structural_position_id);
+        const holderUid = String(sp.holder_user_id || '');
+        if (sets.usedStruct[spId] || (holderUid && sets.usedUsers[holderUid])) return;
+        const opt = document.createElement('option');
+        opt.value = spId;
+        opt.textContent = String(sp.label || sp.name || '');
+        select.appendChild(opt);
+        available++;
+    });
+
+    if (unusedLecturers.length > 0) {
+        const dosenOpt = document.createElement('option');
+        dosenOpt.value = DOSEN_OPTION_VALUE;
+        dosenOpt.textContent = 'Dosen';
+        select.appendChild(dosenOpt);
+        available++;
+    }
+
+    if (!available) {
+        const none = document.createElement('option');
+        none.value = '';
+        none.textContent = 'Tidak ada jabatan atau dosen yang tersedia';
+        select.appendChild(none);
+        select.value = '';
+    } else {
+        select.value = select.options[0].value;
+    }
+
+    syncModalStepSelection();
     document.getElementById('addStepModal').style.display = 'flex';
 }
 
@@ -668,27 +935,67 @@ function closeAddStepModal() {
 }
 
 function confirmAddStep() {
-    const positionId = Number(document.getElementById('modalPositionSelect').value);
-    const position = MASTER_POSITIONS.find(item => Number(item.id) === positionId);
-    if (!position) {
-        alert('Pilih pejabat aktif dari unit yang tersedia.');
-        return;
-    }
     if (currentWorkflowSteps.length >= 8) {
         alert('Maksimal 8 langkah alur.');
         return;
     }
-    const nextRole = canonicalStepRole(position.short_role);
-    const nextStructural = classifyStructuralRole(nextRole);
-    if (nextStructural !== null && currentWorkflowSteps.some(step => classifyStructuralRole(step.role) === nextStructural)) {
-        alert(`Jabatan struktural ${nextRole} tidak boleh duplikat dalam satu alur.`);
+    const val = document.getElementById('modalPositionSelect').value;
+    const action = document.getElementById('modalActionSelect').value;
+    const sets = getUsedStepSets();
+
+    if (val === DOSEN_OPTION_VALUE) {
+        const lecId = document.getElementById('modalDosenSelect') ? document.getElementById('modalDosenSelect').value : '';
+        const lec = getAvailableLecturersList().find(item => String(item.id) === String(lecId));
+        if (!lec) {
+            alert('Pilih dosen aktif dari daftar yang tersedia.');
+            return;
+        }
+        const targetUid = Number(lec.user_id || 0);
+        if (targetUid > 0 && sets.usedUsers[String(targetUid)]) {
+            alert('Personil dosen yang sama tidak boleh dipilih lebih dari sekali dalam satu alur.');
+            return;
+        }
+        currentWorkflowSteps.push({
+            structuralPositionId: null,
+            lecturerId: Number(lec.id),
+            approverUserId: targetUid,
+            positionId: Number(lec.id),
+            role: 'Dosen',
+            signer: String(lec.name || ''),
+            action: action,
+            signatureMarker: null
+        });
+        syncStepSignatureMarkers();
+        rotateIdempotencyKey();
+        closeAddStepModal();
+        revalidateAllFiles();
         return;
     }
+
+    const sp = getStructuralPositionsList().find(item => String(item.structural_position_id) === String(val));
+    if (!sp) {
+        alert('Pilih jabatan aktif dari unit yang tersedia.');
+        return;
+    }
+    const spId = Number(sp.structural_position_id);
+    const holderUid = Number(sp.holder_user_id || 0);
+    if (sets.usedStruct[String(spId)]) {
+        alert(`Jabatan struktural ${sp.short_role} tidak boleh duplikat dalam satu alur.`);
+        return;
+    }
+    if (holderUid > 0 && sets.usedUsers[String(holderUid)]) {
+        alert('Personil dosen yang sama tidak boleh dipilih lebih dari sekali dalam satu alur.');
+        return;
+    }
+
     currentWorkflowSteps.push({
-        positionId: positionId,
-        role: nextRole,
-        signer: position.holder_name,
-        action: document.getElementById('modalActionSelect').value,
+        structuralPositionId: spId,
+        lecturerId: Number(sp.position_id),
+        approverUserId: holderUid,
+        positionId: Number(sp.position_id),
+        role: canonicalStepRole(sp.short_role || sp.name),
+        signer: String(sp.holder_name || ''),
+        action: action,
         signatureMarker: null
     });
     syncStepSignatureMarkers();
@@ -828,7 +1135,11 @@ function createBatchFormData(form, files, existingQueue = null) {
     })));
     document.getElementById('hiddenRouteSteps').value = JSON.stringify(currentWorkflowSteps.map(step => {
         const payload = {
-            position_id: Number(step.positionId),
+            structural_position_id: step.structuralPositionId ? Number(step.structuralPositionId) : null,
+            lecturer_id: Number(step.lecturerId || step.positionId || 0) || null,
+            approver_user_id: Number(step.approverUserId || 0) || null,
+            position_id: Number(step.positionId || step.lecturerId || 0),
+            role_label: step.role,
             action_type: step.action
         };
         if (step.action === 'sign' && step.signatureMarker) {
@@ -1124,12 +1435,14 @@ function renderTimelinePreview() {
     card.style.display = 'block';
     container.innerHTML = '';
     currentWorkflowSteps.forEach((step, index) => {
-        const position = MASTER_POSITIONS.find(item => Number(item.id) === Number(step.positionId));
-        const candidateUnits = new Set(candidatesForStep(step).map(item => item.unit_name));
+        const position = getMasterPositionsList().find(item => Number(item.id) === Number(step.positionId));
+        const candidateUnits = new Set(candidatesForStep(step, index).map(item => item.unit_name));
         const dynamicSigner = UNIT_TYPE === 'jurusan' && candidateUnits.size > 1 && isKaprodiRole(step.role);
         const node = document.createElement('div');
         node.className = 'batch-flow-node';
-        const signerText = dynamicSigner ? 'Kaprodi sesuai unit mahasiswa' : (position ? position.holder_name : 'Pejabat belum dipilih');
+        const signerText = dynamicSigner
+            ? 'Kaprodi sesuai unit mahasiswa'
+            : (step.signer || (position ? position.holder_name : 'Pejabat belum dipilih'));
         const actionLabel = step.action === 'sign'
             ? (step.signatureMarker ? `Tanda Tangan · ${step.signatureMarker}` : 'Tanda Tangan')
             : 'ACC / Verifikasi';
