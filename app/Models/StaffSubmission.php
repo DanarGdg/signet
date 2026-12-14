@@ -2052,11 +2052,24 @@ class StaffSubmission extends Model {
                     throw new \RuntimeException('pejabat aktif ' . $roleLabel . ' tidak tersedia pada unit mahasiswa.');
                 }
                 $position = $matchingPositions[0];
+            } elseif ($position === null && !empty($step['approver_user_id']) && !empty($step['position_id'])) {
+                $position = [
+                    'id'             => (int) $step['position_id'],
+                    'holder_user_id' => (int) $step['approver_user_id'],
+                    'holder_name'    => (string) ($step['holder_name'] ?? ''),
+                    'short_role'     => $roleLabel !== '' ? $roleLabel : DocumentType::ROLE_DOSEN,
+                ];
             }
 
             if ($position === null) {
                 throw new \RuntimeException('pejabat alur tidak tersedia dalam cakupan unit Anda.');
             }
+
+            $resolvedRoleLabel = $targetUnitId !== null
+                ? (string) $position['short_role']
+                : (strcasecmp($roleLabel, DocumentType::ROLE_DOSEN) === 0
+                    ? DocumentType::ROLE_DOSEN
+                    : ($roleLabel !== '' ? $roleLabel : (string) $position['short_role']));
 
             $actionType = (string) $step['action_type'];
             $rawMarker = isset($step['signature_marker']) ? strtolower(trim((string) $step['signature_marker'])) : '';
@@ -2064,8 +2077,9 @@ class StaffSubmission extends Model {
                 'step_order'       => (int) $step['step_order'],
                 'position_id'      => (int) $position['id'],
                 'approver_user_id' => (int) $position['holder_user_id'],
+                'holder_name'      => (string) ($position['holder_name'] ?? ($step['holder_name'] ?? '')),
                 'role_type'        => (string) $step['role_type'],
-                'role_label'       => (string) $position['short_role'],
+                'role_label'       => $resolvedRoleLabel,
                 'action_type'      => $actionType,
                 'signature_marker' => ($actionType === 'sign' && $rawMarker !== '') ? $rawMarker : null,
             ];
