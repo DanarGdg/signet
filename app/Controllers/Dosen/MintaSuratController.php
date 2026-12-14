@@ -363,8 +363,13 @@ class MintaSuratController extends Controller {
             }
         }
 
+        $detailTitle = (string) ($item['title'] ?? 'Rincian Permintaan Surat');
         $this->render('dosen.minta-surat.detail', [
-            'title'            => $item['title'] ?? 'Rincian Permintaan Surat',
+            'title'            => $detailTitle,
+            'breadcrumbs'      => [
+                ['label' => 'Minta Surat', 'url' => '/dosen/minta-surat'],
+                ['label' => $detailTitle],
+            ],
             'user'             => $user,
             'request'          => $item,
             'relativeDaysText' => $relativeDaysText,

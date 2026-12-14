@@ -141,6 +141,10 @@ class TemplateController extends Controller {
 
         $this->render('mahasiswa.templates.detail', [
             'title'             => $template['name'],
+            'breadcrumbs'       => [
+                ['label' => 'Template Dokumen', 'url' => '/templates'],
+                ['label' => (string) $template['name']],
+            ],
             'template'          => $template,
             'approvalRoutes'    => $approvalRoutes,
             'routeSteps'        => $routeSteps,

@@ -25,16 +25,7 @@ $requesterName = $request['requester_name'] ?? ($user['name'] ?? 'Dosen');
 
 <div style="display: flex; flex-direction: column; gap: 20px; font-family: 'DM Sans', sans-serif;">
 
-    <!-- 1. Breadcrumb Navigasi (Figma #528:3209) -->
-    <div style="display: flex; align-items: center; gap: 8px; font-size: 14px; color: #5B6B82;">
-        <a href="<?= base_url('/dosen/dashboard') ?>" style="color: #5B6B82; text-decoration: none; transition: color 0.2s ease;">Home</a>
-        <span>/</span>
-        <a href="<?= base_url('/dosen/minta-surat') ?>" style="color: #5B6B82; text-decoration: none; transition: color 0.2s ease;">Minta Surat</a>
-        <span>/</span>
-        <span style="color: #0B1F3A; font-weight: 500;"><?= e($request['title'] ?? 'Surat Permintaan') ?></span>
-    </div>
-
-    <!-- 2. Page Header: Judul Surat + Kode Chip + Badge Status + Tombol Kembali (Figma #528:3209) -->
+    <!-- Page Header: Judul Surat + Kode Chip + Badge Status + Tombol Kembali (Figma #528:3209) -->
     <div style="display: flex; justify-content: space-between; align-items: flex-start; gap: 16px; flex-wrap: wrap;">
         <div style="display: flex; flex-direction: column; gap: 8px;">
             <h1 style="font-family: 'DM Sans', sans-serif; font-size: 28px; font-weight: 600; color: #0B1F3A; margin: 0; line-height: 1.2; letter-spacing: -0.01em;">
