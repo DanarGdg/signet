@@ -126,7 +126,7 @@ Jalur pengajuan dokumen dari Mahasiswa yang ditujukan langsung kepada Dosen pili
 _Avoid_: Direct lecturer, jalur dosen langsung
 
 **Pengajuan Bebas Template**:
-Pengajuan berkas di luar daftar **Jenis Dokumen** bertemplate resmi (`SYS-LAINNYA`)—baik oleh **Mahasiswa** dengan **Usulan Alur** **Penandatangan** yang selalu melalui pemeriksaan awal **Staff TU**, maupun secara eksklusif oleh **Staff TU** saat memproses **Tiket Permintaan Dosen** bertipe `Lainnya`—yang mewajibkan penyematan **Penanda Sistem** tanda tangan bernomor.
+Pengajuan berkas di luar daftar **Jenis Dokumen** bertemplate resmi (`SYS-LAINNYA`)—baik oleh **Mahasiswa** dengan **Usulan Alur** **Penandatangan** yang selalu melalui pemeriksaan awal **Staff TU**, maupun oleh **Staff TU** pada pengajuan satuan (reguler maupun tindak lanjut **Tiket Permintaan Dosen** bertipe `Lainnya`)—yang mewajibkan penyematan **Penanda Sistem** tanda tangan bernomor.
 _Avoid_: Dokumen lainnya, custom upload, bebas penanda
 
 **Pengalihan ke Staff TU**:
