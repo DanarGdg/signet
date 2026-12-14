@@ -472,7 +472,7 @@ $prefillNote = (string) $resolveOld('requester_note', is_array($reapply) ? (stri
                         <div style="display: flex; flex-direction: column; align-items: center; gap: 6px; text-align: center;">
                             <div style="display: flex; align-items: center; justify-content: center; gap: 4px; flex-wrap: wrap;">
                                 <span style="font-family: 'DM Sans', sans-serif; font-size: 16px; font-weight: 500; color: #0B1F3A; line-height: 21px;">
-                                    Tarik & lepas berkas PDF di sini, atau
+                                    Tarik & lepas berkas PDF, Word, atau Excel di sini, atau
                                 </span>
                                 <span style="font-family: 'DM Sans', sans-serif; font-size: 16px; font-weight: 700; color: #0C7D9E; line-height: 21px; text-decoration: underline;">
                                     Pilih Berkas
@@ -733,7 +733,7 @@ document.addEventListener('DOMContentLoaded', function() {
     // Responsif Sticky Footer terhadap Sidebar collapse (jika ada)
     window.addEventListener('resize', updateStickyFooterLeft);
     function updateStickyFooterLeft() {
-        const sidebar = document.querySelector('.sidebar-dosen-container');
+        const sidebar = document.querySelector('.sidebar');
         const footer = document.getElementById('sticky-footer-bar');
         if (sidebar && footer) {
             const width = sidebar.offsetWidth;
@@ -943,6 +943,11 @@ function handleIncomingFiles(fileList) {
             return;
         }
 
+        if (file.size <= 0) {
+            errorText = `Berkas "${file.name}" kosong (0 byte) dan tidak dapat diunggah.`;
+            return;
+        }
+
         if (file.size > maxFileSize) {
             const formatted = formatFileSize(file.size);
             errorText = `Ukuran berkas "${file.name}" (${formatted}) melebihi batas 10 MB.`;
@@ -1062,9 +1067,9 @@ function syncInputAndRender() {
 
 // Format ukuran berkas (KB / MB)
 function formatFileSize(bytes) {
-    if (!bytes || bytes === 0) return '0 KB';
+    if (!bytes || bytes <= 0) return '0 KB';
     if (bytes < 1024 * 1024) {
-        return (bytes / 1024).toFixed(0) + ' KB';
+        return Math.max(1, Math.round(bytes / 1024)) + ' KB';
     }
     return (bytes / (1024 * 1024)).toFixed(1) + ' MB';
 }
@@ -1113,6 +1118,13 @@ document.addEventListener('DOMContentLoaded', function() {
         formData.delete('attachments[]');
         stagedFiles.forEach(file => formData.append('attachments[]', file));
 
+        const restoreSubmitButton = () => {
+            submitBtn.disabled = false;
+            submitBtn.style.opacity = '1';
+            submitBtn.style.cursor = 'pointer';
+            submitBtn.innerHTML = originalBtnContent;
+        };
+
         try {
             const response = await fetch(form.action, {
                 method: 'POST',
@@ -1122,6 +1134,11 @@ document.addEventListener('DOMContentLoaded', function() {
                     'Accept': 'application/json'
                 }
             });
+
+            const contentType = response.headers.get('content-type') || '';
+            if (!contentType.toLowerCase().includes('application/json')) {
+                throw new Error('Respons server tidak valid.');
+            }
 
             const data = await response.json();
 
@@ -1137,26 +1154,22 @@ document.addEventListener('DOMContentLoaded', function() {
                 document.body.style.overflow = 'hidden';
 
                 // Reset tombol
-                submitBtn.disabled = false;
-                submitBtn.style.opacity = '1';
-                submitBtn.style.cursor = 'pointer';
-                submitBtn.innerHTML = originalBtnContent;
+                restoreSubmitButton();
             } else {
                 // Kembalikan tombol
-                submitBtn.disabled = false;
-                submitBtn.style.opacity = '1';
-                submitBtn.style.cursor = 'pointer';
-                submitBtn.innerHTML = originalBtnContent;
+                restoreSubmitButton();
 
-                if (data.errors) {
+                if (data && data.errors) {
                     showFieldErrors(data.errors);
-                } else if (data.message) {
+                } else if (data && data.message) {
                     showValidationBanner(data.message);
+                } else {
+                    showValidationBanner('Permintaan tidak dapat diproses. Silakan periksa kembali isian formulir Anda.');
                 }
             }
         } catch (error) {
-            // Jika terjadi kesalahan fetch / jaringan, fallback submit standar
-            form.submit();
+            restoreSubmitButton();
+            showValidationBanner('Gagal mengirim permintaan karena gangguan jaringan atau respons server tidak valid. Periksa daftar permintaan Anda sebelum mencoba lagi.');
         }
     });
 
@@ -1358,9 +1371,9 @@ if ($sessionModal):
 ?>
 <script>
 document.addEventListener('DOMContentLoaded', function() {
-    const code = '<?= htmlspecialchars($sessionModal['request_code'] ?? 'PMT-2026-0001') ?>';
-    const unit = '<?= htmlspecialchars($sessionModal['directed_to'] ?? 'Staff TU') ?>';
-    const reqId = '<?= htmlspecialchars((string)($sessionModal['id'] ?? '')) ?>';
+    const code = <?= json_encode((string) ($sessionModal['request_code'] ?? 'PMT-2026-0001'), JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_UNESCAPED_UNICODE) ?>;
+    const unit = <?= json_encode((string) ($sessionModal['directed_to'] ?? 'Staff TU'), JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_UNESCAPED_UNICODE) ?>;
+    const reqId = <?= json_encode((string) ($sessionModal['id'] ?? ''), JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_UNESCAPED_UNICODE) ?>;
     
     document.getElementById('modal-request-code').textContent = code;
     document.getElementById('modal-desc-unit').textContent = unit + ' akan memproses permintaan Anda. Anda mendapat pemberitahuan saat surat selesai.';

@@ -1098,7 +1098,7 @@ class StaffSubmission extends Model {
                    SELECT p.academic_unit_id
                      FROM positions p
                     WHERE p.lecturer_id = l.id
-                      AND p.status = 'active'
+                      AND p.status IN ('definitif', 'plt')
                       AND LOWER(TRIM(das.role_label)) != 'dosen'
                       AND LOWER(TRIM(das.role_label)) NOT LIKE 'dosen %'
                       AND LOWER(TRIM(das.role_label)) LIKE '%' || LOWER(TRIM(p.name)) || '%'

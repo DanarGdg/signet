@@ -200,53 +200,19 @@ $requesterName = $request['requester_name'] ?? ($user['name'] ?? 'Dosen');
                     <div style="display: flex; flex-direction: column; gap: 12px;">
                         <?php foreach ($attachments as $att): ?>
                             <?php
-                            $ext = strtolower($att['file_type'] ?? pathinfo($att['file_name'] ?? '', PATHINFO_EXTENSION));
-                            $isPdf = ($ext === 'pdf');
-                            $sizeKb = round(($att['file_size'] ?? 0) / 1024);
-                            $downloadUrl = (!empty($request['id']) && !empty($att['id']))
-                                ? base_url('/dosen/minta-surat/' . (int) $request['id'] . '/lampiran/' . (int) $att['id'] . '/download')
-                                : '#';
+                            $attachmentRow = [
+                                'name'         => (string) ($att['file_name'] ?? 'Lampiran'),
+                                'size'         => isset($att['file_size']) ? (int) $att['file_size'] : 0,
+                                'ext'          => $att['file_type'] ?? null,
+                                'url'          => (!empty($request['id']) && !empty($att['id']))
+                                    ? base_url('/dosen/minta-surat/' . (int) $request['id'] . '/lampiran/' . (int) $att['id'] . '/download')
+                                    : '#',
+                                'openInNewTab' => false,
+                                'downloadAttr' => true,
+                                'tag'          => 'div',
+                            ];
+                            include BASE_PATH . '/app/Views/components/attachment-row.php';
                             ?>
-                            <div style="display: flex; justify-content: space-between; align-items: center; padding: 12px 16px; border: 1px solid #E2E8F0; border-radius: 6px; background: #FFFFFF;">
-                                <div style="display: flex; align-items: center; gap: 14px; min-width: 0;">
-                                    <!-- Format Badge -->
-                                    <?php if ($isPdf): ?>
-                                        <div style="width: 38px; height: 44px; border-radius: 4px; background: #FFF1F0; display: flex; flex-direction: column; align-items: center; justify-content: center; color: #BA1A1A; flex-shrink: 0;">
-                                            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                                                <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path>
-                                                <polyline points="14 2 14 8 20 8"></polyline>
-                                            </svg>
-                                            <span style="font-size: 8px; font-weight: 700; margin-top: 2px; letter-spacing: 0.5px;">PDF</span>
-                                        </div>
-                                    <?php else: ?>
-                                        <div style="width: 38px; height: 44px; border-radius: 4px; background: #ECF5EF; display: flex; flex-direction: column; align-items: center; justify-content: center; color: #347554; flex-shrink: 0;">
-                                            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                                                <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path>
-                                                <polyline points="14 2 14 8 20 8"></polyline>
-                                            </svg>
-                                            <span style="font-size: 8px; font-weight: 700; margin-top: 2px; letter-spacing: 0.5px; text-transform: uppercase;"><?= e($ext) ?></span>
-                                        </div>
-                                    <?php endif; ?>
-
-                                    <!-- Filename & Filesize -->
-                                    <div style="display: flex; flex-direction: column; gap: 2px; min-width: 0;">
-                                        <span style="font-family: 'IBM Plex Mono', monospace; font-size: 14px; font-weight: 500; color: #0B1F3A; text-overflow: ellipsis; overflow: hidden; white-space: nowrap;">
-                                            <?= e($att['file_name']) ?>
-                                        </span>
-                                        <span style="font-family: 'DM Sans', sans-serif; font-size: 12px; color: #5B6B82;">
-                                            <?= $sizeKb ?> KB
-                                        </span>
-                                    </div>
-                                </div>
-
-                                <!-- Action Unduh Button -->
-                                <a href="<?= e($downloadUrl) ?>" download style="display: inline-flex; align-items: center; gap: 6px; font-family: 'DM Sans', sans-serif; font-size: 14px; font-weight: 600; color: #0C7D9E; text-decoration: none; padding: 4px 8px; flex-shrink: 0;">
-                                    <svg width="12" height="12" viewBox="0 0 12 12" fill="none" xmlns="http://www.w3.org/2000/svg">
-                                        <path d="M6 9L2.25 5.25L3.3 4.1625L5.25 6.1125V0H6.75V6.1125L8.7 4.1625L9.75 5.25L6 9M1.5 12C1.0875 12 0.734375 11.8531 0.440625 11.5594C0.146875 11.2656 0 10.9125 0 10.5V8.25H1.5V10.5H10.5V8.25H12V10.5C12 10.9125 11.8531 11.2656 11.5594 11.5594C11.2656 11.8531 10.9125 12 10.5 12H1.5V12" fill="#0C7D9E"/>
-                                    </svg>
-                                    <span>Unduh</span>
-                                </a>
-                            </div>
                         <?php endforeach; ?>
                     </div>
                 <?php endif; ?>
@@ -523,31 +489,35 @@ $requesterName = $request['requester_name'] ?? ($user['name'] ?? 'Dosen');
                         </div>
                     <?php endif; ?>
 
-                    <div style="margin-top: 16px; padding: 12px 16px; border: 1px solid #E2E8F0; border-radius: 6px; display: flex; justify-content: space-between; align-items: center; background: #FFFFFF;">
-                        <div style="display: flex; align-items: center; gap: 12px; min-width: 0;">
-                            <div style="width: 36px; height: 40px; border-radius: 4px; background: #FFF1F0; color: #BA1A1A; display: flex; flex-direction: column; align-items: center; justify-content: center; flex-shrink: 0;">
-                                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                                    <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path>
-                                    <polyline points="14 2 14 8 20 8"></polyline>
-                                </svg>
-                                <span style="font-size: 7px; font-weight: 700; margin-top: 2px;">PDF</span>
-                            </div>
-                            <div style="display: flex; flex-direction: column; gap: 2px; min-width: 0;">
-                                <span style="font-family: 'IBM Plex Mono', monospace; font-size: 14px; font-weight: 500; color: #0B1F3A; text-overflow: ellipsis; overflow: hidden; white-space: nowrap;">
-                                    <?= e($request['sent_file_name'] ?? 'Berkas_Hasil_Staff_TU.pdf') ?>
-                                </span>
-                                <span style="font-size: 12px; color: #5B6B82;">
-                                    <?= round(($request['sent_file_size'] ?? 198000) / 1024) ?> KB
-                                </span>
-                            </div>
-                        </div>
-
-                        <a href="<?= e(base_url('/dosen/minta-surat/' . urlencode((string) $request['id']) . '/download')) ?>" download style="display: inline-flex; align-items: center; gap: 6px; font-family: 'DM Sans', sans-serif; font-size: 14px; font-weight: 600; color: #0C7D9E; text-decoration: none; padding: 4px 8px; flex-shrink: 0;">
-                            <svg width="12" height="12" viewBox="0 0 12 12" fill="none" xmlns="http://www.w3.org/2000/svg">
-                                <path d="M6 9L2.25 5.25L3.3 4.1625L5.25 6.1125V0H6.75V6.1125L8.7 4.1625L9.75 5.25L6 9M1.5 12C1.0875 12 0.734375 11.8531 0.440625 11.5594C0.146875 11.2656 0 10.9125 0 10.5V8.25H1.5V10.5H10.5V8.25H12V10.5C12 10.9125 11.8531 11.2656 11.5594 11.5594C11.2656 11.8531 10.9125 12 10.5 12H1.5V12" fill="#0C7D9E"/>
-                            </svg>
-                            <span>Unduh</span>
-                        </a>
+                    <?php
+                        $sentFileName = trim((string) ($request['sent_file_name'] ?? ''));
+                        if ($sentFileName === '' && !empty($request['sent_file_path'])) {
+                            $sentFileName = basename((string) $request['sent_file_path']);
+                        }
+                        if ($sentFileName === '') {
+                            $sentFileName = 'Berkas_Hasil_Staff_TU.pdf';
+                        }
+                        $sentExt = strtolower(pathinfo($sentFileName, PATHINFO_EXTENSION));
+                        if ($sentExt === '' && !empty($request['sent_file_path'])) {
+                            $sentExt = strtolower(pathinfo((string) $request['sent_file_path'], PATHINFO_EXTENSION));
+                        }
+                        $sentFileSizeBytes = (isset($sentFileSize) && is_numeric($sentFileSize))
+                            ? (int) $sentFileSize
+                            : \App\Models\PermintaanDosen::resolveDirectSentFileSize($request);
+                    ?>
+                    <div style="margin-top: 16px;">
+                        <?php
+                        $attachmentRow = [
+                            'name'         => $sentFileName,
+                            'size'         => $sentFileSizeBytes,
+                            'ext'          => $sentExt !== '' ? $sentExt : null,
+                            'url'          => base_url('/dosen/minta-surat/' . urlencode((string) $request['id']) . '/download'),
+                            'openInNewTab' => false,
+                            'downloadAttr' => true,
+                            'tag'          => 'div',
+                        ];
+                        include BASE_PATH . '/app/Views/components/attachment-row.php';
+                        ?>
                     </div>
                 </div>
 

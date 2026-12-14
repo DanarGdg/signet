@@ -269,7 +269,8 @@ class AcademicUnit extends Model {
     /**
      * Mengambil program studi berdasarkan ID jurusan induk
      */
-    public function getProdisByJurusan(int $jurusanId): array {
+    public function getProdisByJurusan(int $jurusanId, bool $onlyActive = true): array {
+        $activeFilter = $onlyActive ? ' AND p.is_active = 1' : '';
         $stmt = $this->db->prepare("
             SELECT p.*,
                    j.name AS parent_name,
@@ -281,7 +282,7 @@ class AcademicUnit extends Model {
             LEFT JOIN users u ON p.admin_user_id = u.id
             LEFT JOIN staff st ON u.id = st.user_id
             LEFT JOIN admins adm ON u.id = adm.user_id
-            WHERE p.parent_id = :jurusan_id AND p.type = 'prodi'
+            WHERE p.parent_id = :jurusan_id AND p.type = 'prodi'{$activeFilter}
             ORDER BY p.id ASC
         ");
         $stmt->execute(['jurusan_id' => $jurusanId]);
