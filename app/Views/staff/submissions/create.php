@@ -38,9 +38,13 @@ foreach ($templates as $tpl) {
 }
 
 $selectedTypeName = '';
+$isSelectedLainnya = false;
 foreach ($documentTypes as $type) {
     if ((int) $type['id'] === $selectedTypeId) {
         $selectedTypeName = $type['name'];
+        $typeCode = strtoupper(trim((string) ($type['code'] ?? '')));
+        $typeCategory = mb_strtolower(trim((string) ($type['category'] ?? '')));
+        $isSelectedLainnya = ($typeCode === \App\Models\DocumentType::CODE_LAINNYA || $typeCategory === 'lainnya');
     }
 }
 
@@ -141,7 +145,6 @@ foreach (preg_split('/\s+/', trim((string) $staff['name'])) as $part) {
                 : '-';
             $ticketRecipient = trim((string) ($requestTicket['target_recipient'] ?? ''));
             $ticketNote = trim((string) ($requestTicket['requester_note'] ?? ''));
-            $ticketAttachments = $requestTicket['attachments'] ?? [];
             $ticketUnit = trim((string) ($requestTicket['requester_unit'] ?? ''));
             ?>
             <section class="ss-ticket-card" aria-labelledby="ssTicketSummaryTitle">
@@ -188,31 +191,6 @@ foreach (preg_split('/\s+/', trim((string) $staff['name'])) as $part) {
                         <div class="ss-ticket-note-text"><?= e($ticketNote) ?></div>
                     </div>
                 <?php endif; ?>
-
-                <div class="ss-ticket-attachments">
-                    <h3 class="ss-ticket-att-title">Lampiran Referensi dari Dosen</h3>
-                    <?php if (empty($ticketAttachments)): ?>
-                        <p class="ss-ticket-att-empty">Tidak ada lampiran referensi dari dosen.</p>
-                    <?php else: ?>
-                        <ul class="ss-ticket-att-list">
-                            <?php foreach ($ticketAttachments as $att): ?>
-                                <?php
-                                $attId = (int) ($att['id'] ?? 0);
-                                $attachmentRow = [
-                                    'name'         => (string) ($att['file_name'] ?? 'Lampiran'),
-                                    'size'         => isset($att['file_size']) ? (int) $att['file_size'] : 0,
-                                    'ext'          => $att['file_type'] ?? null,
-                                    'url'          => base_url('/staff/permintaan-dosen/' . $fromRequestId . '/lampiran/' . $attId . '/download'),
-                                    'openInNewTab' => true,
-                                    'downloadAttr' => false,
-                                    'tag'          => 'li',
-                                ];
-                                include BASE_PATH . '/app/Views/components/attachment-row.php';
-                                ?>
-                            <?php endforeach; ?>
-                        </ul>
-                    <?php endif; ?>
-                </div>
             </section>
         <?php endif; ?>
 
@@ -251,10 +229,10 @@ foreach (preg_split('/\s+/', trim((string) $staff['name'])) as $part) {
                         <p class="ss-error" id="ssTitleError"<?= empty($errors['title']) ? ' hidden' : '' ?>><?= e($errors['title'] ?? '') ?></p>
                     </div>
 
-                    <div class="ss-field">
+                    <div class="ss-field" id="ssTemplateField"<?= $isSelectedLainnya ? ' hidden' : '' ?>>
                         <label class="ss-label" for="ssTemplate">Template <span class="ss-label-note">(opsional)</span></label>
                         <div class="ss-select-wrap">
-                            <select name="template_id" id="ssTemplate" class="ss-input ss-select has-overlay" aria-label="Template">
+                            <select name="template_id" id="ssTemplate" class="ss-input ss-select has-overlay" aria-label="Template"<?= $isSelectedLainnya ? ' disabled' : '' ?>>
                                 <option value="">Pilih template (opsional)</option>
                                 <?php foreach ($templates as $tpl): ?>
                                     <option value="<?= (int) $tpl['id'] ?>" data-version="v<?= (int) ($tpl['version'] ?? 1) ?>"<?= (string) $tpl['id'] === $oldTemplateId ? ' selected' : '' ?>><?= e($tpl['name']) ?></option>

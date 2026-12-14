@@ -589,10 +589,23 @@
         syncTemplateDownload(select.value);
     }
 
+    function isLainnyaDocumentType(typeId) {
+        const types = Array.isArray(cfg.documentTypes) ? cfg.documentTypes : [];
+        const matched = types.find(function (t) {
+            return String(t.id) === String(typeId);
+        });
+        if (!matched) return false;
+        const code = String(matched.code || '').trim().toUpperCase();
+        const category = String(matched.category || '').trim().toLowerCase();
+        return code === 'SYS-LAINNYA' || category === 'lainnya';
+    }
+
     function rebuildTemplates(typeId, preserve) {
         const select = $('ssTemplate');
-        const previous = preserve ? select.value : '';
-        const list = templatesByType[String(typeId)] || [];
+        const templateField = $('ssTemplateField');
+        const isLainnya = isLainnyaDocumentType(typeId);
+        const previous = (!isLainnya && preserve) ? select.value : '';
+        const list = isLainnya ? [] : (templatesByType[String(typeId)] || []);
         select.innerHTML = '';
         const empty = el('option', null, 'Pilih template (opsional)');
         empty.value = '';
@@ -610,6 +623,13 @@
             if (hasPrevious) {
                 select.value = previous;
             }
+        }
+        if (templateField) {
+            templateField.hidden = isLainnya;
+        }
+        select.disabled = isLainnya;
+        if (isLainnya) {
+            select.value = '';
         }
         syncTemplateDisplay();
     }

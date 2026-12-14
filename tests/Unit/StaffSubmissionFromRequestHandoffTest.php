@@ -221,13 +221,9 @@ PHP);
         $this->assertTrue(str_contains($html, '20 Desember 2026'), 'Tenggat Dibutuhkan Paling Lambat harus tampil dalam format tanggal Indonesia.');
         $this->assertTrue(str_contains($html, $requesterNote), 'Catatan pemohon harus tampil pada ringkasan.');
 
-        // 2. Lampiran Referensi dari Dosen (tautan unduh terautentikasi, target _blank, TIDAK auto-attach ke slot PDF)
-        $this->assertTrue(str_contains($html, 'Lampiran Referensi dari Dosen'), 'Heading Lampiran Referensi dari Dosen harus tampil.');
-        $expectedAtt1Url = base_url('/staff/permintaan-dosen/' . $ticketId . '/lampiran/' . $att1Id . '/download');
-        $expectedAtt2Url = base_url('/staff/permintaan-dosen/' . $ticketId . '/lampiran/' . $att2Id . '/download');
-        $this->assertTrue(str_contains($html, $expectedAtt1Url) && str_contains($html, 'tor_seminar.pdf'), 'Tautan unduh lampiran PDF referensi harus tampil.');
-        $this->assertTrue(str_contains($html, $expectedAtt2Url) && str_contains($html, 'jadwal_acara.docx'), 'Tautan unduh lampiran DOCX referensi harus tampil.');
-        $this->assertTrue(str_contains($html, 'target="_blank"'), 'Tautan unduh lampiran referensi harus membuka tab/unduhan baru tanpa menghilangkan isian form.');
+        // 2. Panel Ringkasan Tiket tidak perlu menampilkan Lampiran Referensi dari Dosen (tetap dapat dilihat di detail tiket)
+        $this->assertTrue(!str_contains($html, 'Lampiran Referensi dari Dosen'), 'Heading Lampiran Referensi dari Dosen tidak boleh tampil pada formulir Buat Surat.');
+        $this->assertTrue(!str_contains($html, 'ss-ticket-attachments'), 'Blok ss-ticket-attachments tidak boleh dirender pada formulir Buat Surat.');
 
         // Slot Berkas PDF resmi harus kosong tanpa prefilled_file_path
         $this->assertTrue(!str_contains($html, 'name="prefilled_file_path"'), 'Slot Berkas PDF resmi tidak boleh memiliki input prefilled_file_path.');

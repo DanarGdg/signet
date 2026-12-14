@@ -287,7 +287,27 @@ PHP;
         $this->assertStandardAttachmentMarkup($staffDetailHtml, 'Detail Staff TU', '/staff/permintaan-dosen/' . $ticketId . '/lampiran/');
 
         $staffCreateHtml = $this->renderStaffCreate(2, $ticketId);
-        $this->assertStandardAttachmentMarkup($staffCreateHtml, 'Buat Surat Staff TU', '/staff/permintaan-dosen/' . $ticketId . '/lampiran/');
+        $this->assertFalse(
+            str_contains($staffCreateHtml, 'Lampiran Referensi dari Dosen') || str_contains($staffCreateHtml, 'ss-ticket-attachments'),
+            'Formulir Buat Surat Staff TU tidak boleh merender blok Lampiran Referensi dari Dosen.'
+        );
+
+        // Tiket kategori Lainnya (Bebas Template) harus menyembunyikan dan menonaktifkan field Template (opsional)
+        $lainnyaTicketId = $this->insertTempTicket([
+            'requester_id'            => 7,
+            'target_academic_unit_id' => 2,
+            'document_type_category'  => 'Lainnya',
+            'status'                  => 'baru',
+        ]);
+        $staffCreateLainnyaHtml = $this->renderStaffCreate(2, $lainnyaTicketId);
+        $this->assertTrue(
+            (bool) preg_match('/id="ssTemplateField"[^>]*\bhidden\b/', $staffCreateLainnyaHtml),
+            'Field Template (opsional) harus tersembunyi (hidden) saat jenis dokumen Lainnya (Bebas Template) terpilih.'
+        );
+        $this->assertTrue(
+            (bool) preg_match('/id="ssTemplate"[^>]*\bdisabled\b/', $staffCreateLainnyaHtml),
+            'Select ssTemplate harus disabled saat jenis dokumen Lainnya (Bebas Template) terpilih.'
+        );
     }
 
     /**
