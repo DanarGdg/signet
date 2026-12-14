@@ -456,6 +456,49 @@ PHP, '.tmp_t04_batch_val_');
             'documents_data' => '[]',
         ]);
         $this->assertSame(false, $outOfScopeDosen['success'] ?? null, 'Dosen luar jurusan tanpa afiliasi harus ditolak.');
+
+        // 6. Dua jabatan Kaprodi berbeda prodi (structural_position_id & approver_user_id berbeda) harus lolos validasi alur
+        $kaprodiList = array_values(array_filter(
+            $structList,
+            static fn (array $sp): bool => DocumentType::classifyStructuralRole((string) ($sp['name'] ?? '')) === 'kaprodi'
+        ));
+        $kaprodiOther = null;
+        foreach ($kaprodiList as $sp) {
+            if ((int) $sp['structural_position_id'] !== (int) $kaprodiTi['structural_position_id']
+                && (int) $sp['holder_user_id'] !== (int) $kaprodiTi['holder_user_id']) {
+                $kaprodiOther = $sp;
+                break;
+            }
+        }
+        $this->assertTrue($kaprodiOther !== null, 'Harus ada minimal 2 posisi Kaprodi berbeda dalam cakupan JTIK.');
+
+        $twoDistinctKaprodi = $this->runBatchValidate(1002, [
+            'document_type_id' => (string) $magangTiId,
+            'route_steps'      => json_encode([
+                [
+                    'structural_position_id' => (int) $kaprodiTi['structural_position_id'],
+                    'lecturer_id'            => (int) $kaprodiTi['position_id'],
+                    'approver_user_id'       => (int) $kaprodiTi['holder_user_id'],
+                    'position_id'            => (int) $kaprodiTi['position_id'],
+                    'role_label'             => (string) $kaprodiTi['short_role'],
+                    'action_type'            => 'verify',
+                ],
+                [
+                    'structural_position_id' => (int) $kaprodiOther['structural_position_id'],
+                    'lecturer_id'            => (int) $kaprodiOther['position_id'],
+                    'approver_user_id'       => (int) $kaprodiOther['holder_user_id'],
+                    'position_id'            => (int) $kaprodiOther['position_id'],
+                    'role_label'             => (string) $kaprodiOther['short_role'],
+                    'action_type'            => 'sign',
+                    'signature_marker'       => '{{ttd_1}}',
+                ],
+            ]),
+            'documents_data' => '[]',
+        ]);
+        $this->assertTrue(
+            str_contains((string) ($twoDistinctKaprodi['message'] ?? ''), 'berkas PDF'),
+            'Dua jabatan Kaprodi berbeda (structural_position_id & approver_user_id berbeda) harus lolos validasi rute dan lanjut ke cek berkas PDF, didapat: ' . json_encode($twoDistinctKaprodi)
+        );
     }
 
     /**

@@ -618,7 +618,7 @@ class BatchSubmissionController extends Controller {
         }
 
         if ($structuralPositions !== null && $availableLecturers !== null) {
-            $normalizedInput = [];
+            $payloadForDecode = [];
             foreach (array_values($rawSteps) as $rawStep) {
                 if (!is_array($rawStep)) {
                     return ['success' => false, 'steps' => [], 'message' => 'Format alur dokumen tidak valid.'];
@@ -631,46 +631,21 @@ class BatchSubmissionController extends Controller {
                         'message' => 'Pejabat atau tindakan pada alur tidak valid untuk cakupan unit Anda.',
                     ];
                 }
-
-                $structId = isset($rawStep['structural_position_id']) && is_numeric($rawStep['structural_position_id'])
-                    ? (int) $rawStep['structural_position_id']
-                    : null;
-                $lecturerId = isset($rawStep['lecturer_id']) && is_numeric($rawStep['lecturer_id'])
-                    ? (int) $rawStep['lecturer_id']
-                    : null;
-                $approverUserId = isset($rawStep['approver_user_id']) && is_numeric($rawStep['approver_user_id'])
-                    ? (int) $rawStep['approver_user_id']
-                    : null;
-                $positionId = isset($rawStep['position_id']) && is_numeric($rawStep['position_id'])
-                    ? (int) $rawStep['position_id']
-                    : 0;
-
-                if (($structId === null || $structId <= 0)
-                    && ($lecturerId === null || $lecturerId <= 0)
-                    && ($approverUserId === null || $approverUserId <= 0)
-                    && $positionId <= 0) {
-                    return [
-                        'success' => false,
-                        'steps'   => [],
-                        'message' => 'Pejabat atau tindakan pada alur tidak valid untuk cakupan unit Anda.',
-                    ];
-                }
-
-                $rawRoleLabel = isset($rawStep['role_label']) ? trim((string) $rawStep['role_label']) : '';
-                $rawMarker = isset($rawStep['signature_marker']) ? strtolower(trim((string) $rawStep['signature_marker'])) : '';
-
-                $normalizedInput[] = [
-                    'structural_position_id' => ($structId !== null && $structId > 0) ? $structId : null,
-                    'lecturer_id'            => ($lecturerId !== null && $lecturerId > 0) ? $lecturerId : null,
-                    'approver_user_id'       => ($approverUserId !== null && $approverUserId > 0) ? $approverUserId : null,
-                    'position_id'            => $positionId,
-                    'action'                 => $actionType === 'sign' ? 'sign' : 'approve',
-                    'role_label'             => $rawRoleLabel !== '' ? $rawRoleLabel : null,
-                    'signature_marker'       => ($actionType === 'sign' && $rawMarker !== '') ? $rawMarker : null,
-                ];
+                $rawStep['action'] = $actionType;
+                $payloadForDecode[] = $rawStep;
             }
 
             $staffModel = new StaffSubmission();
+            $encoded = json_encode($payloadForDecode);
+            $normalizedInput = is_string($encoded) ? $staffModel->decodeRouteSteps($encoded) : [];
+            if (count($normalizedInput) !== count($payloadForDecode)) {
+                return [
+                    'success' => false,
+                    'steps'   => [],
+                    'message' => 'Pejabat atau tindakan pada alur tidak valid untuk cakupan unit Anda.',
+                ];
+            }
+
             $validated = $staffModel->validateAndResolveRouteSteps(
                 $normalizedInput,
                 $structuralPositions,
@@ -695,23 +670,9 @@ class BatchSubmissionController extends Controller {
             }
 
             $routeSteps = [];
-            $seenStructuralRoles = [];
             foreach (array_values($validated['steps']) as $index => $resolved) {
                 $actionType = ($resolved['action'] ?? '') === 'sign' ? 'sign' : 'verify';
                 $isStructural = !empty($resolved['is_structural']);
-                if ($isStructural) {
-                    $structuralRoleKey = DocumentType::classifyStructuralRole((string) ($resolved['role_label'] ?? ''));
-                    if ($structuralRoleKey !== null) {
-                        if (isset($seenStructuralRoles[$structuralRoleKey])) {
-                            return [
-                                'success' => false,
-                                'steps'   => [],
-                                'message' => 'Jabatan struktural ' . (string) $resolved['role_label'] . ' tidak boleh duplikat dalam satu alur.',
-                            ];
-                        }
-                        $seenStructuralRoles[$structuralRoleKey] = true;
-                    }
-                }
                 $routeSteps[] = [
                     'step_order'             => $index + 1,
                     'structural_position_id' => $resolved['structural_position_id'] ?? null,

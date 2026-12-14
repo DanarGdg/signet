@@ -308,10 +308,10 @@ $unitTitle = (string) ($unitName ?? '');
                         <option value="__dosen__">Dosen</option>
                     <?php endif; ?>
                 </select>
-                <p id="modalPositionHolder" class="batch-modal-hint" style="margin: 6px 0 0 0; font-size: 12px; color: #5B6B82;" hidden></p>
+                <p id="modalPositionHolder" class="batch-modal-hint" hidden></p>
             </div>
             <div class="batch-form-group" id="modalDosenField" hidden>
-                <label class="batch-form-label" for="modalDosenSelect">Pilih Dosen <span style="color: #DC2626;">*</span></label>
+                <label class="batch-form-label" for="modalDosenSelect">Pilih Dosen <span class="batch-form-required">*</span></label>
                 <select id="modalDosenSelect" class="batch-form-input" onchange="syncModalConfirmState()">
                     <option value="">-- Pilih Dosen --</option>
                 </select>
@@ -581,18 +581,6 @@ function hasDuplicateApproverUser(steps) {
         const uid = Number(step.approverUserId || 0);
         if (uid > 0) {
             const key = String(uid);
-            if (seen.has(key)) return true;
-            seen.add(key);
-        }
-    }
-    return false;
-}
-
-function hasDuplicateStructuralRole(steps) {
-    const seen = new Set();
-    for (const step of steps) {
-        const key = classifyStructuralRole(step.role);
-        if (key !== null) {
             if (seen.has(key)) return true;
             seen.add(key);
         }

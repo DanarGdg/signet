@@ -322,8 +322,10 @@ const c2 = matchStudentFromFilename('4332301001-Danar Mahasiswa.pdf');
 const c3 = matchStudentFromFilename('4332301001 Danar (1).pdf');
 const c4 = matchStudentFromFilename('210741_Siti Rahma.pdf');
 const c5 = matchStudentFromFilename('9999999999_Bukan_Mahasiswa.pdf');
-const dupCheck = hasDuplicateStructuralRole([{ role: 'Kaprodi' }, { role: 'Kepala Program Studi' }]);
-const multiDosenCheck = hasDuplicateStructuralRole([{ role: 'Dosen' }, { role: 'Dosen' }, { role: 'Kajur' }]);
+const dupCheck = hasDuplicateStructuralPosition([{ structuralPositionId: 10 }, { structuralPositionId: 10 }]);
+const distinctKaprodiCheck = hasDuplicateStructuralPosition([{ structuralPositionId: 10 }, { structuralPositionId: 11 }]);
+const multiDosenCheck = hasDuplicateStructuralPosition([{ structuralPositionId: null }, { structuralPositionId: null }, { structuralPositionId: 10 }]);
+const dupUserCheck = hasDuplicateApproverUser([{ approverUserId: 5 }, { approverUserId: 5 }]);
 console.log(JSON.stringify({
     c1Nim: c1 && c1.student.nim_nip, c1Exact: c1 && c1.exact, c1Warn: c1 && c1.warning,
     c2Nim: c2 && c2.student.nim_nip, c2Exact: c2 && c2.exact,
@@ -331,7 +333,9 @@ console.log(JSON.stringify({
     c4Nim: c4 && c4.student.nim_nip, c4Exact: c4 && c4.exact,
     c5Null: c5 === null,
     dupCheck,
+    distinctKaprodiCheck,
     multiDosenCheck,
+    dupUserCheck,
     canonDosen: canonicalStepRole('Dosen Penguji / Pembimbing'),
     canonKajur: canonicalStepRole('Kajur'),
 }));
@@ -366,8 +370,10 @@ JS;
             $this->assertSame(true, $out['c3HasWarn'] ?? null, 'JS nama parsial + (1) harus menghasilkan peringatan non-pemblokir.');
             $this->assertSame('210741', $out['c4Nim'] ?? null, 'JS harus mendukung panjang NIM aktif dari database.');
             $this->assertSame(true, $out['c5Null'] ?? null, 'JS tidak boleh mencocokkan NIM di luar cakupan.');
-            $this->assertSame(true, $out['dupCheck'] ?? null, 'JS harus mendeteksi duplikasi jabatan struktural.');
+            $this->assertSame(true, $out['dupCheck'] ?? null, 'JS harus mendeteksi duplikasi jabatan struktural yang sama.');
+            $this->assertSame(false, $out['distinctKaprodiCheck'] ?? null, 'JS harus mengizinkan dua jabatan struktural berbeda.');
             $this->assertSame(false, $out['multiDosenCheck'] ?? null, 'JS harus mengizinkan multi-Dosen.');
+            $this->assertSame(true, $out['dupUserCheck'] ?? null, 'JS harus mendeteksi duplikasi personil approver_user_id.');
             $this->assertSame('Dosen', $out['canonDosen'] ?? null, 'JS harus menormalkan dosen fungsional ke Dosen.');
             $this->assertSame('Kajur', $out['canonKajur'] ?? null, 'JS harus mempertahankan label jabatan struktural.');
         } finally {

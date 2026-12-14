@@ -337,15 +337,7 @@ class AdminController extends Controller {
         $queryWithoutProdi = array_diff_key($request->query(), ['prodi_id' => true]);
         $returnTo = $this->penggunaReturnTo($request->getPath() . ($queryWithoutProdi !== [] ? '?' . http_build_query($queryWithoutProdi) : ''));
 
-        $breadcrumbs = [
-            ['label' => 'Pengguna', 'url' => '/admin/pengguna/mahasiswa'],
-            $selectedJurusan
-                ? ['label' => 'Dosen', 'url' => '/admin/pengguna/dosen']
-                : ['label' => 'Dosen'],
-        ];
-        if ($selectedJurusan) {
-            $breadcrumbs[] = ['label' => (string) $selectedJurusan['name']];
-        }
+        $breadcrumbs = $this->buildPenggunaSectionBreadcrumbs('Dosen', '/admin/pengguna/dosen', $selectedJurusan);
 
         $this->render('admin.pengguna-dosen', array_merge([
             'title'            => 'Dosen',
@@ -411,15 +403,7 @@ class AdminController extends Controller {
         $returnTo = $this->penggunaReturnTo($request->getPath() . '?' . http_build_query($request->query()));
         $staffOverview = $this->userModel->getAllUsersWithProfiles('staff_tu');
 
-        $breadcrumbs = [
-            ['label' => 'Pengguna', 'url' => '/admin/pengguna/mahasiswa'],
-            $selectedJurusan
-                ? ['label' => 'Staff TU', 'url' => '/admin/pengguna/staff']
-                : ['label' => 'Staff TU'],
-        ];
-        if ($selectedJurusan) {
-            $breadcrumbs[] = ['label' => (string) $selectedJurusan['name']];
-        }
+        $breadcrumbs = $this->buildPenggunaSectionBreadcrumbs('Staff TU', '/admin/pengguna/staff', $selectedJurusan);
 
         $this->render('admin.pengguna-staff', array_merge([
             'title'                 => 'Staff TU',
@@ -1147,6 +1131,25 @@ class AdminController extends Controller {
             ];
         }, $staffUsers);
         $this->json($result);
+    }
+
+    /**
+     * Susun breadcrumb standar untuk halaman daftar Pengguna (Dosen / Staff TU).
+     *
+     * @param array<string, mixed>|null $selectedJurusan
+     * @return array<int, array{label: string, url?: string}>
+     */
+    private function buildPenggunaSectionBreadcrumbs(string $sectionLabel, string $sectionUrl, ?array $selectedJurusan): array {
+        $breadcrumbs = [
+            ['label' => 'Pengguna', 'url' => '/admin/pengguna/mahasiswa'],
+            $selectedJurusan !== null
+                ? ['label' => $sectionLabel, 'url' => $sectionUrl]
+                : ['label' => $sectionLabel],
+        ];
+        if ($selectedJurusan !== null) {
+            $breadcrumbs[] = ['label' => (string) $selectedJurusan['name']];
+        }
+        return $breadcrumbs;
     }
 
     /**
